@@ -14,16 +14,16 @@ export async function updateAuthSession(request: NextRequest) {
   const origin = getAppOrigin();
   const canonical = new URL(origin);
   const path = request.nextUrl.pathname;
-  const accountRoute = path === '/login' || path.startsWith('/auth/') || path === '/live';
   const requestHost = request.headers.get('host') || request.nextUrl.host;
 
-  // localhost y 127.0.0.1 no comparten cookies. OAuth usa siempre APP_URL.
+  // Normalizar tambien el inicio antes de renderizar sus enlaces de Next.
+  // Cambiar de origen solo al navegar al login hace fallar el fetch de RSC.
+  // localhost y 127.0.0.1 no comparten cookies; toda la web usa APP_URL.
   // NextURL normaliza las IP de loopback; Host conserva el nombre del navegador.
-  if (
-    accountRoute &&
-    (requestHost !== canonical.host || request.nextUrl.protocol !== canonical.protocol)
-  ) {
-    const target = new URL(path + request.nextUrl.search, origin);
+  if (requestHost !== canonical.host || request.nextUrl.protocol !== canonical.protocol) {
+    const target = new URL(origin);
+    target.pathname = path;
+    target.search = request.nextUrl.search;
     response = NextResponse.redirect(target, 307);
     response.headers.set('Cache-Control', 'private, no-store');
     return response;

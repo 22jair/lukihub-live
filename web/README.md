@@ -12,7 +12,7 @@ No hay cliente Supabase de navegador en esta etapa. Por eso las cookies pueden s
 
 src/proxy.ts excluye overlays, shared y recursos estaticos. features/auth/proxy.ts renueva tokens, conserva todas las cookies y cabeceras de cache entregadas por Supabase y marca las respuestas privadas con no-store. No comparte clientes entre solicitudes. La pagina /live realiza ademas su propia comprobacion de usuario.
 
-APP_URL define un origen canonico. Los accesos de cuenta desde 127.0.0.1 se redirigen a localhost en desarrollo para conservar la cookie PKCE; Host se consulta porque NextURL normaliza las IP de loopback. No se construye el callback a partir de cabeceras de host o de un next arbitrario enviado por el cliente. En produccion configura APP_URL con HTTPS y conserva el Host y protocolo externos en el proxy de despliegue.
+APP_URL define un origen canonico. Todas las paginas de la web, incluido el inicio, se redirigen a localhost en desarrollo antes de renderizar cuando se abren desde 127.0.0.1. Asi la navegacion de Next no cambia de origen al cargar el login y se conserva la cookie PKCE. Los overlays y sus recursos quedan fuera de este proxy. Host se consulta porque NextURL normaliza las IP de loopback. No se construye el callback a partir de cabeceras de host o de un next arbitrario enviado por el cliente. En produccion configura APP_URL con HTTPS y conserva el Host y protocolo externos en el proxy de despliegue.
 
 Esta etapa no cambia la autenticacion del backend de eventos ni su almacenamiento temporal. El logout termina la sesion de la web; detener TikTok y controlar fuentes por usuario se implementara en el punto 4. La base no recibe tablas nuevas.
 

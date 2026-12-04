@@ -284,16 +284,36 @@ test('Auth: proxy conserva cookies y cabeceras al renovar mas de una vez', async
   assert.equal(response.headers.get('expires'), '0');
 });
 
-test('Auth: OAuth usa el mismo host para no perder la cookie PKCE', async () => {
+test('Auth: el inicio usa el host canonico antes de navegar al login con RSC', async () => {
   const context = createAuthEnvironment();
   const { updateAuthSession } = context.load(authRoot + 'proxy.ts');
-  const response = await updateAuthSession(
-    new NextRequest('http://127.0.0.1:3000/login', {
-      headers: { host: '127.0.0.1:3000' },
-    }),
-  );
-  assert.equal(response.headers.get('location'), 'http://localhost:3000/login');
+  for (const path of [
+    '/',
+    '/?category=christmas',
+    '/login',
+    '/live',
+    '/auth/callback?code=test-code',
+  ]) {
+    const response = await updateAuthSession(
+      new NextRequest('http://127.0.0.1:3000' + path, {
+        headers: { host: '127.0.0.1:3000' },
+      }),
+    );
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.get('location'), 'http://localhost:3000' + path);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  }
   assert.equal(context.calls.length, 0);
+
+  for (const path of ['/', '/login?_rsc=test', '/live?_rsc=test']) {
+    const response = await updateAuthSession(
+      new NextRequest('http://localhost:3000' + path, {
+        headers: { host: 'localhost:3000', rsc: '1' },
+      }),
+    );
+    assert.equal(response.headers.get('location'), null);
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+  }
 });
 
 test('Auth: el panel exige sesion y la cabecera muestra solo la identidad verificada', async () => {
