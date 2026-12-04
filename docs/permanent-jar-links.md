@@ -4,7 +4,7 @@ El enlace contiene overlay y key; se crea una vez por cuenta y tipo gift-jar. La
 
 ## Resolución
 
-1. /live obtiene o crea el enlace mediante la sesión verificada de Supabase.
+1. /panel/overlays/jarra obtiene o crea el enlace mediante la sesión verificada de Supabase.
 2. POST /api/live/session verifica el login vigente y pide a Node una sesión temporal de esa cuenta mediante una orden firmada.
 3. bind_live_runtime asocia las credenciales solo si coinciden propietario, login y versión vigente.
 4. La fuente llama GET /api/overlay-source/[id] con su clave en Authorization. Next usa un cliente anónimo sin cookies y la cabecera x-overlay-key.

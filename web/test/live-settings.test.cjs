@@ -60,14 +60,7 @@ function setup() {
     {
       'server-only': {},
       './lifecycle': lifecycle,
-      '../../features/live/lifecycle': lifecycle,
-      '../../features/live/links-repository': {
-        getOrCreateJarLink: async () => ({
-          id: '12345678-1234-4234-8234-123456789abc',
-          key: 'a'.repeat(64),
-          session: null,
-        }),
-      },
+      '../live/lifecycle': lifecycle,
       '../auth/server': authModule,
       '../../features/auth/server': authModule,
       'next/cache': {
@@ -133,7 +126,10 @@ test('Live settings: guarda por identidad verificada, recupera al volver y no ac
   assert.equal((await save(' @jair ', { user_id: 'account-b' })).status, 'saved');
   assert.equal((await repository.getLiveSettings('account-a')).username, 'jair');
   setAuth({ status: 'anonymous', user: null });
-  await assert.rejects(save('overwrite'), (error) => error.target === '/login');
+  await assert.rejects(
+    save('overwrite'),
+    (error) => error.target === '/login?next=%2Fpanel%2Fconfiguracion%2Fconexiones',
+  );
   setAuth({ status: 'authenticated', user: { id: 'account-a' } });
   assert.equal((await repository.getLiveSettings('account-a')).username, 'jair');
   setAuth({ status: 'authenticated', user: { id: 'account-b' } });
@@ -145,7 +141,12 @@ test('Live settings: guarda por identidad verificada, recupera al volver y no ac
   assert.equal(write.row.user_id, 'account-a');
   assert.equal(write.options.onConflict, 'user_id');
   assert.ok(calls.some((call) => call.method === 'client' && call.writeCookies));
-  assert.ok(calls.some((call) => call.method === 'revalidate' && call.path === '/live'));
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.method === 'revalidate' && call.path === '/panel/configuracion/conexiones',
+    ),
+  );
 });
 
 test('Live settings: guardar vacio quita el usuario sin borrar la cuenta', async () => {
@@ -172,10 +173,12 @@ test('Live settings: valida antes de escribir y no anuncia exito si falla la bas
   assert.equal(context.calls.filter((call) => call.method === 'upsert').length, writes);
 });
 
-test('Live settings: /live entrega el usuario guardado y distingue una caida de una cuenta nueva', async () => {
+test('Live settings: Conexiones entrega el usuario guardado y distingue una caida de una cuenta nueva', async () => {
   const context = setup();
   await context.save('saved.user');
-  const { default: Page } = context.load('../src/app/live/page.tsx');
+  const { default: Page } = context.load(
+    '../src/app/panel/configuracion/conexiones/page.tsx',
+  );
   const page = await Page();
   const children = React.Children.toArray(page.props.children);
   const panel = children.find((child) => child.props?.initialUsername === 'saved.user');
@@ -207,8 +210,8 @@ test('Live settings: el formulario guarda sin conectar y permite guardar con el 
         ],
       },
       '../settings-actions': { saveLiveSettings },
-      '../use-live-session': {
-        useLiveSession: () => ({
+      '../../studio/live-session-provider': {
+        useStudioLive: () => ({
           connection: 'disconnected',
           status: null,
           pendingCommand: null,

@@ -572,3 +572,22 @@ noscript a {
     transition: none !important;
   }
 }
+
+.landing-section {
+  padding: 32px 0;
+  border-top: 1px solid var(--line);
+}
+
+.landing-section p,
+.landing-section li {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.landing-section ol {
+  padding-inline-start: 24px;
+}
+
+.landing-section:last-child {
+  margin-bottom: 30px;
+}

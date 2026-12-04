@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { studioConnections, studioLogin } from '../studio/routes';
 import { getLiveAccess } from './lifecycle';
 import { normalizeTikTokUsername } from './settings';
 import type { SaveLiveSettingsState } from './settings';
@@ -13,8 +14,9 @@ export async function saveLiveSettings(
 ): Promise<SaveLiveSettingsState> {
   // Cada accion verifica la identidad; nunca acepta un propietario del formulario.
   const auth = await getLiveAccess();
-  if (auth.status === 'anonymous') redirect('/login');
-  if (auth.status === 'replaced') redirect('/login?error=session-replaced');
+  if (auth.status === 'anonymous') redirect(studioLogin(studioConnections));
+  if (auth.status === 'replaced')
+    redirect(studioLogin(studioConnections, 'session-replaced'));
   if (auth.status !== 'active') {
     return {
       status: 'error',
@@ -39,6 +41,6 @@ export async function saveLiveSettings(
     };
   }
 
-  revalidatePath('/live');
+  revalidatePath(studioConnections);
   return { status: 'saved', message: 'Configuración guardada.', username };
 }

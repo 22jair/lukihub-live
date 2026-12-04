@@ -226,17 +226,24 @@ test('Las páginas se renderizan en servidor sin necesitar window ni abrir socke
       '../settings-actions': { saveLiveSettings: async (state) => state },
     },
   );
-  const { default: Home } = load('../src/app/page.tsx');
+  const { default: Home } = load('../src/app/(public)/page.tsx');
   const { LiveConnectionPanel } = load(liveRoot + 'components/live-connection-panel.tsx');
+  const { StudioLiveSession } = load('../src/features/studio/live-session-provider.tsx');
   const catalog = renderToStaticMarkup(React.createElement(Home));
-  const panel = renderToStaticMarkup(React.createElement(LiveConnectionPanel));
+  const panel = renderToStaticMarkup(
+    React.createElement(
+      StudioLiveSession,
+      {},
+      React.createElement(LiveConnectionPanel, { initialUsername: '' }),
+    ),
+  );
 
   assert.match(catalog, /El árbol de los mods/);
   assert.match(catalog, /La bombonera de Navidad/);
   assert.equal((catalog.match(/<article/g) || []).length, 2);
-  assert.match(panel, /Buscando el servidor de eventos/);
+  assert.match(catalog, /href="\/panel\/overlays\/jarra"/);
+  assert.match(catalog, /href="\/panel\/sonidos"/);
   assert.match(panel, /name="username"/);
-  assert.match(panel, /role="alert"/);
-  assert.match(panel, /Preparando tu sesión/);
+  assert.doesNotMatch(panel, /Enviar regalo de prueba/);
   assert.doesNotMatch(panel, /href=.*live=1/);
 });
