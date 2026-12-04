@@ -177,6 +177,19 @@
   gap: 16px;
 }
 
+.overlayDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+@media (max-width: 1000px) {
+  .overlayDetail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .narrow {
   max-width: 720px;
 }

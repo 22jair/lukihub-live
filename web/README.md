@@ -44,6 +44,8 @@ Los motores actuales controlan nodos, animación, geometría y física directame
 
 El panel manual ?panel=1 permite probar cada escena sin montar la aplicación. La conexión se administra en /panel/configuracion/conexiones. Los iconos del simulador son muestras; las imágenes reales proceden de los eventos de TikTok y tienen respaldo local si fallan.
 
+El catálogo usa `OverlayPreview` para mostrar escenas en la portada, el listado y la página de configuración. Registra el enlace de demostración en `preview` dentro de `src/features/catalog/overlays.ts`. Las escenas que usan `OverlayPanel` pueden declarar `?preview=1` para que el componente obtenga sus acciones y controles de simulación.
+
 Si una escena necesita edición o composición en React, su motor debe recibir un elemento raíz y exponer mount, operaciones y destroy. Un componente lo monta con ref y efecto; React controla el contenedor y el motor sus nodos internos. No cargar los scripts actuales directamente dentro de React: hoy dependen del documento completo.
 
 ## Configuración y pruebas

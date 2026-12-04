@@ -1,0 +1,93 @@
+.preview {
+  min-width: 0;
+  width: 100%;
+}
+
+.stage {
+  display: grid;
+  height: clamp(220px, 26vw, 300px);
+  overflow: hidden;
+  border: 1px solid #ffffff16;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 42%, #50434a 0%, transparent 70%), #231f25;
+}
+
+.stage iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.preview[data-interactive='true'] {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fffefa;
+}
+
+.preview[data-interactive='true'] .stage {
+  height: clamp(300px, 50vw, 470px);
+  border-width: 0;
+  border-radius: 0;
+}
+
+.controls {
+  padding: 18px 20px 20px;
+}
+
+.controls h2 {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.controls p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.controls fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.controls label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.controls select,
+.controls input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions button:not(:disabled) {
+  cursor: pointer;
+}
+
+.controls fieldset:disabled {
+  opacity: 0.7;
+}
