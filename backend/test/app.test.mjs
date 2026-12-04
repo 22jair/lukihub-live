@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createControlHeaders } from '../src/security/control-proof.mjs';
+import {
+  createAudioToken,
+  createControlHeaders,
+} from '../src/security/control-proof.mjs';
 import { createApplication } from '../src/app.mjs';
 import { loadConfig } from '../src/config.mjs';
 import {
@@ -100,6 +103,36 @@ test('Aplicación: crea una sesión bajo demanda y conecta HTTP con su WebSocket
   assert.equal(system.timers.intervals.size, 0);
   assert.equal(browser.client.terminated, true);
   await assert.rejects(system.app.start(), /cerrando/);
+});
+
+test('Aplicación: simula un emote desde el panel sin conectar TikTok', async (t) => {
+  const system = setup();
+  t.after(() => system.app.close());
+  const browser = await system.createBrowser();
+  assert.equal((await browser.command('/emote-simulate')).code, 409);
+
+  const { id, controlToken } = browser.credentials;
+  const token = createAudioToken('a'.repeat(64), id, controlToken);
+  system.server.emit(
+    'upgrade',
+    { url: `/events?session=${id}&token=${token}&channel=audio`, headers: {} },
+    {},
+    Buffer.alloc(0),
+  );
+  const source = system.sockets.lastClient;
+  const catalog = await browser.command('/emote-catalog');
+  assert.equal(catalog.data.audioReady, true);
+  assert.equal(catalog.data.status.state, 'disconnected');
+  assert.equal((await browser.command('/emote-simulate')).code, 200);
+  assert.deepEqual(source.messages.at(-1), {
+    type: 'audio-emotes',
+    creatorId: 'demo',
+    ids: ['demo'],
+  });
+  assert.equal(
+    browser.client.messages.some((event) => event.type === 'audio-emotes'),
+    false,
+  );
 });
 
 test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos ni controles', async () => {

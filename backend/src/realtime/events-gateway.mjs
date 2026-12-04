@@ -11,6 +11,8 @@ class EventsGateway {
   #socketServer;
   #sessions;
   #clients = new Map();
+  #audioSources = new Map();
+  #controlSecret;
   #allowedOrigins;
   #maxBufferedBytes;
   #timers;
@@ -24,6 +26,7 @@ class EventsGateway {
     httpServer,
     socketServer,
     sessions,
+    controlSecret,
     allowedOrigins,
     heartbeatMs,
     maxBufferedBytes,
@@ -32,6 +35,7 @@ class EventsGateway {
     this.#httpServer = httpServer;
     this.#socketServer = socketServer;
     this.#sessions = sessions;
+    this.#controlSecret = controlSecret;
     this.#allowedOrigins = allowedOrigins;
     this.#maxBufferedBytes = maxBufferedBytes;
     this.#timers = timers;
@@ -51,15 +55,30 @@ class EventsGateway {
     }
 
     const message = JSON.stringify(event);
+    if (event.type.startsWith('audio-')) {
+      const source = this.#audioSources.get(sessionId);
+      if (source) {
+        this.#sendToClient(source, message);
+      }
+      return;
+    }
 
     for (const [client, membership] of this.#clients) {
-      if (membership.sessionId === sessionId) {
+      if (
+        membership.sessionId === sessionId &&
+        (!membership.audio || event.type === 'status')
+      ) {
         this.#sendToClient(client, message);
       }
     }
   }
 
+  hasAudioSource(sessionId) {
+    return this.#audioSources.get(sessionId)?.readyState === OPEN;
+  }
+
   revoke(sessionId) {
+    this.#audioSources.delete(sessionId);
     for (const [client, membership] of this.#clients) {
       if (membership.sessionId === sessionId) {
         client.close(4401, 'Sesion de Live cerrada');
@@ -98,18 +117,20 @@ class EventsGateway {
       throw new RequestError('Origen de fuente no permitido.', 403);
     }
 
-    const entry = this.#sessions.authorizeView(
-      url.searchParams.get('session'),
-      url.searchParams.get('token'),
-    );
-    return { entry, replay: url.searchParams.get('replay') !== '0' };
+    const id = url.searchParams.get('session');
+    const token = url.searchParams.get('token');
+    const audio = url.searchParams.get('channel') === 'audio';
+    const entry = audio
+      ? this.#sessions.authorizeAudio(id, token, this.#controlSecret)
+      : this.#sessions.authorizeView(id, token);
+    return { entry, audio, replay: !audio && url.searchParams.get('replay') !== '0' };
   }
 
   #handleUpgrade(request, socket, head) {
     try {
-      const { entry, replay } = this.#authorizeUpgrade(request);
+      const { entry, replay, audio } = this.#authorizeUpgrade(request);
       this.#socketServer.handleUpgrade(request, socket, head, (client) => {
-        this.#socketServer.emit('connection', client, entry, { replay });
+        this.#socketServer.emit('connection', client, entry, { replay, audio });
       });
     } catch (error) {
       if (error instanceof RequestError && [401, 403].includes(error.status)) {
@@ -128,7 +149,7 @@ class EventsGateway {
     }
   }
 
-  #handleConnection(client, entry, { replay = true } = {}) {
+  #handleConnection(client, entry, { replay = true, audio = false } = {}) {
     if (this.#closed || !entry) {
       client.terminate();
       return;
@@ -136,10 +157,14 @@ class EventsGateway {
 
     try {
       const release = this.#sessions.retain(entry.id);
-      this.#clients.set(client, { sessionId: entry.id });
+      this.#clients.set(client, { sessionId: entry.id, audio });
       client.once('close', () => {
         this.#clients.delete(client);
         release();
+        if (this.#audioSources.get(entry.id) === client) {
+          this.#audioSources.delete(entry.id);
+          this.#promoteAudioSource(entry.id);
+        }
       });
       client.alive = true;
       client.on('pong', () => {
@@ -147,12 +172,36 @@ class EventsGateway {
       });
       client.on('error', ignoreClientError);
       this.#sendToClient(client, JSON.stringify(entry.session.status));
+      if (audio) {
+        if (this.#audioSources.has(entry.id)) {
+          this.#sendAudioState(client, false);
+        } else {
+          this.#promoteAudioSource(entry.id);
+        }
+      }
       if (replay) {
         this.#sendToClient(client, JSON.stringify(entry.session.jarState));
       }
     } catch {
       client.terminate();
     }
+  }
+
+  #promoteAudioSource(id) {
+    if (this.#closed) {
+      return;
+    }
+    for (const [client, membership] of this.#clients) {
+      if (membership.sessionId === id && membership.audio && client.readyState === OPEN) {
+        this.#audioSources.set(id, client);
+        this.#sendAudioState(client, true);
+        return;
+      }
+    }
+  }
+
+  #sendAudioState(client, active) {
+    this.#sendToClient(client, JSON.stringify({ type: 'audio-source', active }));
   }
 
   #sendToClient(client, message) {

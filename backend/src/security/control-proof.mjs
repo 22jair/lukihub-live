@@ -1,5 +1,12 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { RequestError } from '../errors.mjs';
+
+export function createAudioToken(secret, id, controlToken) {
+  const binding = createHash('sha256').update(controlToken).digest('hex');
+  return createHmac('sha256', secret)
+    .update(`audio-source:\n${id}\n${binding}`)
+    .digest('hex');
+}
 
 export function createControlHeaders(secret, body, timestamp = Date.now()) {
   const time = String(timestamp);

@@ -1,0 +1,17 @@
+:root {
+  color-scheme: dark;
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  font:
+    14px system-ui,
+    sans-serif;
+}
+
+#debug {
+  padding: 14px;
+  color: #fff;
+  background: #18312a;
+}

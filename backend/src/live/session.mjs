@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RequestError } from '../errors.mjs';
+import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
 
 function parseUsername(input) {
   const username = String(input ?? '')
@@ -30,6 +31,7 @@ class LiveSession {
   #subscribers = new Set();
   #currentAttempt = null;
   #jarGifts = new Map();
+  #emotes = new EmoteSession();
   #status = {
     type: 'status',
     state: 'disconnected',
@@ -49,6 +51,35 @@ class LiveSession {
       type: 'jar-state',
       gifts: [...this.#jarGifts.values()].map((gift) => ({ ...gift })),
     };
+  }
+
+  get emoteCatalog() {
+    return {
+      observed: this.#emotes.catalog,
+      creatorIdentified: Boolean(this.#currentAttempt?.creatorId),
+      status: this.status,
+    };
+  }
+
+  notifyAudioRulesChanged() {
+    this.#publish({ type: 'audio-rules-changed' });
+  }
+
+  testAudio(creatorId, emoteId) {
+    this.#publish({
+      type: 'audio-emotes',
+      creatorId,
+      ids: [emoteId],
+      test: true,
+    });
+  }
+
+  simulateEmote() {
+    this.#publish({
+      type: 'audio-emotes',
+      creatorId: DEMO_EMOTE.creatorId,
+      ids: [DEMO_EMOTE.id],
+    });
   }
 
   clearJar() {
@@ -130,9 +161,11 @@ class LiveSession {
 
     const handlers = this.#createEventHandlers(attempt);
     attempt.unsubscribe = attempt.connector.subscribe(handlers);
-    await attempt.connector.connect();
+    const room = await attempt.connector.connect();
 
     if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+      attempt.creatorId = room?.creatorId;
+      attempt.roomId = room?.roomId;
       this.#setStatus('connected', attempt.username);
     }
   }
@@ -140,6 +173,7 @@ class LiveSession {
   #createEventHandlers(attempt) {
     return {
       gift: (event) => this.#publishGift(attempt, event),
+      emotes: (message) => this.#publishEmotes(attempt, message),
       disconnected: () => this.#finishAttempt(attempt, 'disconnected'),
       ended: () => this.#finishAttempt(attempt, 'ended'),
       error: () => this.#reportConnectionError(attempt),
@@ -148,6 +182,26 @@ class LiveSession {
 
   #publishGift(attempt, event) {
     if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+      this.#publish(event);
+    }
+  }
+
+  #publishEmotes(attempt, message) {
+    if (
+      !this.#isCurrentAttempt(attempt) ||
+      attempt.finished ||
+      !attempt.creatorId ||
+      this.#status.state !== 'connected'
+    ) {
+      return;
+    }
+    const event = this.#emotes.receive({
+      ...message,
+      roomId: message.roomId || attempt.roomId,
+      creatorId: attempt.creatorId,
+      username: attempt.username,
+    });
+    if (event) {
       this.#publish(event);
     }
   }

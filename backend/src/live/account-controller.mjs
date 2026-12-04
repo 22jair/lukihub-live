@@ -10,6 +10,10 @@ const actions = new Set([
   'disconnect',
   'simulate',
   'clear',
+  'emote-catalog',
+  'emote-rules-changed',
+  'emote-simulate',
+  'emote-test',
 ]);
 
 function expired() {
@@ -38,13 +42,15 @@ class AccountController {
   #accounts = new Map();
   #sessions;
   #revokeSources;
+  #hasAudioSource;
 
-  constructor({ sessions, revokeSources }) {
+  constructor({ sessions, revokeSources, hasAudioSource = () => false }) {
     this.#sessions = sessions;
     this.#revokeSources = revokeSources;
+    this.#hasAudioSource = hasAudioSource;
   }
 
-  async execute({ action, account, username, previousSessionId }) {
+  async execute({ action, account, username, previousSessionId, payload }) {
     if (!actions.has(action)) {
       throw new RequestError('Accion no encontrada.', 404);
     }
@@ -78,9 +84,39 @@ class AccountController {
       return session.simulate();
     } else if (action === 'clear') {
       return session.clearJar();
+    } else if (action.startsWith('emote-')) {
+      return this.#executeEmoteAction(action, credentials.id, session, payload);
     }
     this.#assertCurrent(account.userId, current);
     return session.status;
+  }
+
+  #executeEmoteAction(action, id, session, payload) {
+    const audioReady = this.#hasAudioSource(id);
+    if (action === 'emote-catalog') {
+      return { ...session.emoteCatalog, audioReady };
+    }
+    if (action === 'emote-rules-changed') {
+      session.notifyAudioRulesChanged();
+      return { audioReady };
+    }
+    if (!audioReady) {
+      throw new RequestError('Abre primero tu fuente de audio.', 409);
+    }
+    if (action === 'emote-simulate') {
+      session.simulateEmote();
+    } else {
+      const { creatorId, emoteId } = payload ?? {};
+      if (
+        ![creatorId, emoteId].every(
+          (value) => typeof value === 'string' && /^(demo|[1-9]\d{0,29})$/.test(value),
+        )
+      ) {
+        throw new RequestError('Emote no valido.', 400);
+      }
+      session.testAudio(creatorId, emoteId);
+    }
+    return { audioReady };
   }
 
   #assertCurrent(userId, current) {

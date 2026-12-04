@@ -23,9 +23,11 @@ npm run dev:backend
 npm run dev:web
 ```
 
-Abrir http://localhost:3000/login, continuar con Google y entrar a /live. Las migraciones ya están aplicadas al proyecto de pruebas; en otro proyecto, aplicar supabase/migrations/ en orden. En Supabase autorizar APP_URL/auth/callback; Google usa el callback HTTPS de Supabase.
+Abrir http://localhost:3000/login, continuar con Google y entrar a /live. Aplicar las migraciones pendientes de supabase/migrations/ en orden al proyecto de pruebas. En Supabase, autorizar APP_URL/auth/callback. Google usa el callback HTTPS de Supabase.
 
 ## Flujo actual
+
+Para configurar y probar la fuente de audio de stickers del chat, consulta [Sonidos de emotes](docs/emote-sounds.md).
 
 1. **Login y sesión:** Google mediante Supabase, cookies HttpOnly y validación de identidad en Next. La cuenta puede compartirse con LukiHub principal, aunque cada dominio requiere su integración.
 2. **Configuración:** guardar el usuario de TikTok por cuenta. Guardar no conecta TikTok. Los pagos y la personalización quedan para etapas posteriores.

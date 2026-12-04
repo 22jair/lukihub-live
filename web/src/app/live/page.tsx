@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getLiveAccess } from '../../features/live/lifecycle';
 import { getAppOrigin } from '../../features/auth/config';
@@ -41,6 +42,9 @@ export default async function LivePage() {
         Ingresa el usuario de TikTok que está transmitiendo y abre la jarra en LIVE
         Studio.
       </p>
+      <Link className="secondary-link" href="/live/sonidos">
+        Configurar sonidos de emotes
+      </Link>
       {settings.ok && link ? (
         <LiveConnectionPanel
           key={state.user.id}
