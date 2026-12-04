@@ -1,6 +1,7 @@
 import { getAppOrigin } from '../../../../features/auth/config';
-import { getAuthState } from '../../../../features/auth/server';
+import { getLiveAccess } from '../../../../features/live/lifecycle';
 import { ensureJarRuntime } from '../../../../features/live/jar-runtime';
+import { LiveControlError } from '../../../../features/live/backend-control';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -11,17 +12,26 @@ export async function POST(request: Request) {
   if (request.headers.get('origin') !== getAppOrigin()) {
     return Response.json({ error: 'Origen no permitido.' }, { status: 403, headers });
   }
-  const auth = await getAuthState();
-  if (auth.status !== 'authenticated') {
+  const auth = await getLiveAccess();
+  if (auth.status !== 'active') {
     return Response.json(
-      { error: 'Inicia sesión para preparar tu jarra.' },
+      {
+        error: 'Inicia sesión para preparar tu jarra.',
+        code:
+          auth.status === 'unavailable' ? 'LIVE_UNAVAILABLE' : 'LIVE_SESSION_REPLACED',
+      },
       { status: auth.status === 'unavailable' ? 503 : 401, headers },
     );
   }
   try {
-    const session = await ensureJarRuntime(auth.user.id, request.signal);
-    return Response.json(session, { headers });
-  } catch {
+    const session = await ensureJarRuntime(auth.account, request.signal);
+    return Response.json({ id: session.id, viewToken: session.viewToken }, { headers });
+  } catch (error) {
+    if (error instanceof LiveControlError && error.code === 'LIVE_SESSION_REPLACED')
+      return Response.json(
+        { error: error.message, code: error.code },
+        { status: 401, headers },
+      );
     return Response.json(
       {
         error:

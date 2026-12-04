@@ -10,6 +10,8 @@ function createModuleLoader(browser = {}, modules = {}) {
     console,
     URL,
     URLSearchParams,
+    TextDecoder,
+    TextEncoder,
     AbortController,
     AbortSignal,
     Error,

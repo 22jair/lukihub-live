@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { getAppOrigin, getAuthConfig } from './config';
 import { createServerAuthClient } from './server';
+import { stopLiveSession } from '../live/lifecycle';
 
 export async function signInWithGoogle() {
   if (!getAuthConfig()) {
@@ -33,6 +34,7 @@ export async function signOut() {
   let failed = false;
 
   try {
+    await stopLiveSession();
     const supabase = await createServerAuthClient(true);
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     failed = Boolean(error);

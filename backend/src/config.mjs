@@ -36,12 +36,19 @@ function readWebOrigin(value) {
 export function loadConfig(env = process.env) {
   const port = readPort(env.PORT);
   const webOrigin = readWebOrigin(env.WEB_ORIGIN);
+  const controlSecret = env.LIVE_CONTROL_SECRET || '';
+  if (!/^[a-f0-9]{64}$/.test(controlSecret)) {
+    throw new Error(
+      'Configura LIVE_CONTROL_SECRET con la misma clave privada de 64 caracteres hexadecimales en web y backend.',
+    );
+  }
 
   return Object.freeze({
     host: '127.0.0.1',
     port,
     allowedOrigins: new Set([webOrigin, 'http://localhost:3000']),
     signApiKey: env.SIGN_API_KEY || '',
+    controlSecret,
     maxBodyBytes: 2048,
     maxBufferedBytes: 1024 * 1024,
     heartbeatMs: 30000,

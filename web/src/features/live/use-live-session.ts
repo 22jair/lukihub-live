@@ -3,16 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { describeCommandError, getSessionEventsUrl, sendLiveCommand } from './api';
 import { getAccountSession } from './browser-session';
-import type {
-  BackendConnection,
-  BrowserSession,
-  LiveCommand,
-  LiveStatus,
-} from './protocol';
+import { LiveSessionChangedError } from './protocol';
+import type { BackendConnection, ViewSession, LiveCommand, LiveStatus } from './protocol';
 import { subscribeToLiveStatus } from './status-connection';
 
 interface ReadySession {
-  credentials: BrowserSession;
+  credentials: ViewSession;
 }
 
 export function useLiveSession(permanentJarUrl = '') {
@@ -58,6 +54,10 @@ export function useLiveSession(permanentJarUrl = '') {
           },
         );
       } catch (cause) {
+        if (!controller.signal.aborted && cause instanceof LiveSessionChangedError) {
+          window.location.assign('/login?error=session-replaced');
+          return;
+        }
         if (!controller.signal.aborted) {
           setConnection('disconnected');
           setError(describeCommandError(cause));
@@ -86,7 +86,7 @@ export function useLiveSession(permanentJarUrl = '') {
     setError('');
 
     try {
-      await sendLiveCommand(ready.credentials, command, username, controller.signal);
+      await sendLiveCommand(command, username, controller.signal);
 
       if (!controller.signal.aborted && command === 'simulate') {
         setNotice('Regalo de prueba enviado solo a tu jarra. Debe estar abierta.');
@@ -95,6 +95,10 @@ export function useLiveSession(permanentJarUrl = '') {
         setNotice('Se vaciaron las fuentes de tu jarra.');
       }
     } catch (cause) {
+      if (!controller.signal.aborted && cause instanceof LiveSessionChangedError) {
+        window.location.assign('/login?error=session-replaced');
+        return;
+      }
       if (!controller.signal.aborted) {
         setError(describeCommandError(cause));
       }

@@ -36,6 +36,7 @@
   let timer;
   let disposed = false;
   let resolution;
+  let socketSession;
   let running = false;
   let retry = 1000;
   let liveState = 'esperando estado';
@@ -79,21 +80,13 @@
   }
 
   function restoreState(event) {
-    if (!Array.isArray(event.gifts)) return;
+    // Cada apertura empieza vacia. Solo un vaciado explicito modifica la fuente.
+    if (!Array.isArray(event.gifts) || event.gifts.length !== 0) return;
     GiftJar.clear();
     pending.clear();
     seen.clear();
 
-    for (const gift of event.gifts) {
-      if (
-        typeof gift?.giftId === 'string' &&
-        Number.isSafeInteger(gift.count) &&
-        gift.count > 0
-      ) {
-        enqueue(gift, gift.count, true);
-      }
-    }
-    report('Fuente conectada. Contenido de la jarra sincronizado.');
+    report('Jarra vaciada. Esperando nuevos regalos.');
   }
 
   function receiveEvent(message) {
@@ -208,8 +201,13 @@
 
   function openSocket(credentials) {
     if (disposed) return;
+    if (socketSession && socketSession !== credentials.session) {
+      restoreState({ gifts: [] });
+    }
+    socketSession = credentials.session;
     report('Abriendo conexión de la fuente.');
     const query = new URLSearchParams(credentials);
+    query.set('replay', '0');
     let current;
 
     try {

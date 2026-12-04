@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { getAuthState } from '../auth/server';
+import { getLiveAccess } from './lifecycle';
 import { normalizeTikTokUsername } from './settings';
 import type { SaveLiveSettingsState } from './settings';
 import { storeLiveSettings } from './settings-repository';
@@ -12,9 +12,10 @@ export async function saveLiveSettings(
   formData: FormData,
 ): Promise<SaveLiveSettingsState> {
   // Cada accion verifica la identidad; nunca acepta un propietario del formulario.
-  const auth = await getAuthState();
-  if (auth.status === 'anonymous' || auth.status === 'unconfigured') redirect('/login');
-  if (auth.status !== 'authenticated') {
+  const auth = await getLiveAccess();
+  if (auth.status === 'anonymous') redirect('/login');
+  if (auth.status === 'replaced') redirect('/login?error=session-replaced');
+  if (auth.status !== 'active') {
     return {
       status: 'error',
       message: 'No pudimos verificar tu sesión. Intenta otra vez.',

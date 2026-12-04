@@ -53,6 +53,27 @@ function createAuthEnvironment(options = {}) {
   };
   const modules = {
     'server-only': {},
+    '../live/lifecycle': {
+      stopLiveSession: async () => {
+        calls.push({ method: 'stopLiveSession' });
+        if (options.stopError) throw options.stopError;
+      },
+    },
+    '../../../features/live/lifecycle': {
+      activateLiveSession: async () => {
+        calls.push({ method: 'activateLiveSession' });
+      },
+    },
+    '../../features/live/lifecycle': {
+      getLiveAccess: async () =>
+        currentUser
+          ? {
+              status: 'active',
+              user: { ...currentUser, displayName: 'Jair' },
+              account: { userId: currentUser.id, sessionId: 'login', version: 1 },
+            }
+          : { status: 'anonymous', user: null, account: null },
+    },
     '../../features/live/links-repository': {
       getOrCreateJarLink: async () => ({
         id: '12345678-1234-4234-8234-123456789abc',
@@ -246,6 +267,10 @@ test('Auth: callback exige un codigo valido e ignora destinos externos', async (
   );
   assert.equal(response.headers.get('location'), 'http://localhost:3000/live');
   assert.equal(response.status, 303);
+  assert.equal(
+    context.calls.filter((call) => call.method === 'activateLiveSession').length,
+    1,
+  );
 });
 
 test('Auth: logout cierra la sesion actual y comunica fallos del proveedor', async () => {
@@ -265,7 +290,23 @@ test('Auth: logout cierra la sesion actual y comunica fallos del proveedor', asy
       context.calls.find((call) => call.method === 'signOut').input.scope,
       'local',
     );
+    assert.ok(
+      context.calls.findIndex((call) => call.method === 'stopLiveSession') <
+        context.calls.findIndex((call) => call.method === 'signOut'),
+    );
   }
+});
+
+test('Auth: un fallo al detener TikTok conserva la sesion para reintentar el cierre', async () => {
+  const context = createAuthEnvironment({
+    stopError: new Error('Backend no disponible'),
+  });
+  const { signOut } = context.load(authRoot + 'actions.ts');
+  await assert.rejects(signOut(), (error) => error.target === '/login?error=signout');
+  assert.equal(
+    context.calls.some((call) => call.method === 'signOut'),
+    false,
+  );
 });
 
 test('Auth: proxy conserva cookies y cabeceras al renovar mas de una vez', async () => {

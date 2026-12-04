@@ -4,10 +4,28 @@ export type LiveState = (typeof liveStates)[number];
 export type BackendConnection = 'connecting' | 'connected' | 'disconnected';
 export type LiveCommand = 'connect' | 'disconnect' | 'simulate' | 'clear';
 
-export interface BrowserSession {
+export interface ViewSession {
   id: string;
-  controlToken: string;
   viewToken: string;
+}
+
+export interface BrowserSession extends ViewSession {
+  controlToken: string;
+}
+
+export class LiveSessionChangedError extends Error {}
+
+export function parseViewSession(value: unknown): ViewSession | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (
+    typeof data.id !== 'string' ||
+    !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.id) ||
+    typeof data.viewToken !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(data.viewToken)
+  )
+    return null;
+  return { id: data.id, viewToken: data.viewToken };
 }
 
 export function parseBrowserSession(value: unknown): BrowserSession | null {

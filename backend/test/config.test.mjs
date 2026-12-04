@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.mjs';
 
 test('Config: valores locales predeterminados y origen canonico', () => {
-  const defaults = loadConfig({});
+  const defaults = loadConfig({ LIVE_CONTROL_SECRET: 'a'.repeat(64) });
   assert.equal(defaults.port, 4100);
   assert.equal(defaults.host, '127.0.0.1');
   assert.ok(defaults.allowedOrigins.has('http://127.0.0.1:3000'));
   assert.ok(
-    loadConfig({ WEB_ORIGIN: 'http://localhost:3000/' }).allowedOrigins.has(
-      'http://localhost:3000',
-    ),
+    loadConfig({
+      WEB_ORIGIN: 'http://localhost:3000/',
+      LIVE_CONTROL_SECRET: 'a'.repeat(64),
+    }).allowedOrigins.has('http://localhost:3000'),
   );
 });
 

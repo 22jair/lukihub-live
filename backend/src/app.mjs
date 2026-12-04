@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createLiveSession } from './live/session.mjs';
 import { createSessionRegistry } from './live/session-registry.mjs';
+import { createAccountController } from './live/account-controller.mjs';
 import { createRequestHandler } from './http/request-handler.mjs';
 import { createEventsGateway } from './realtime/events-gateway.mjs';
 import { createTikTokConnectorFactory } from './tiktok/connector.mjs';
@@ -93,8 +94,14 @@ export function createApplication({
   const sessions = createSessionRegistry({
     createSession: () => createLiveSession({ createConnector }),
   });
-  const handleRequest = createRequestHandler({
+  let gateway;
+  const accounts = createAccountController({
     sessions,
+    revokeSources: (id) => gateway.revoke(id),
+  });
+  const handleRequest = createRequestHandler({
+    accounts,
+    controlSecret: config.controlSecret,
     allowedOrigins: config.allowedOrigins,
     maxBodyBytes: config.maxBodyBytes,
   });
@@ -103,7 +110,7 @@ export function createApplication({
     noServer: true,
     maxPayload: config.maxBodyBytes,
   });
-  const gateway = createEventsGateway({
+  gateway = createEventsGateway({
     httpServer: server,
     socketServer,
     sessions,

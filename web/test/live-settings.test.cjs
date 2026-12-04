@@ -45,10 +45,22 @@ function setup() {
       };
     },
   };
+  const lifecycle = {
+    getLiveAccess: async () =>
+      auth.status === 'authenticated'
+        ? {
+            status: 'active',
+            user: auth.user,
+            account: { userId: auth.user.id, sessionId: 'login', version: 1 },
+          }
+        : { status: auth.status, user: null, account: null },
+  };
   const { load } = createModuleLoader(
     { FormData, process: { env: { APP_URL: 'http://localhost:3000' } } },
     {
       'server-only': {},
+      './lifecycle': lifecycle,
+      '../../features/live/lifecycle': lifecycle,
       '../../features/live/links-repository': {
         getOrCreateJarLink: async () => ({
           id: '12345678-1234-4234-8234-123456789abc',

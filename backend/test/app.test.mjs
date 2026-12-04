@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createControlHeaders } from '../src/security/control-proof.mjs';
 import { createApplication } from '../src/app.mjs';
 import { loadConfig } from '../src/config.mjs';
 import {
@@ -22,7 +24,7 @@ function setup(
   const timers = fakeTimers();
   let handler;
   const app = createApplication({
-    config: loadConfig({}),
+    config: loadConfig({ LIVE_CONTROL_SECRET: 'a'.repeat(64) }),
     createConnector,
     createSocketServer: () => sockets,
     createHttpServer: (callback) => {
@@ -33,29 +35,35 @@ function setup(
   });
 
   async function createBrowser() {
+    const account = { userId: randomUUID(), sessionId: randomUUID(), version: 1 };
+    const body = { action: 'session', account };
     const response = await request(handler, {
       method: 'POST',
-      url: '/sessions',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
+      url: '/control',
+      headers: {
+        'content-type': 'application/json',
+        ...createControlHeaders('a'.repeat(64), body),
+      },
+      body: JSON.stringify(body),
     });
-    assert.equal(response.code, 201);
+    assert.equal(response.code, 200);
     const credentials = response.data;
-    const command = (path, body = {}) =>
-      request(handler, {
+    const command = (path, args = {}) => {
+      const payload = { action: path.slice(1), account, ...args };
+      return request(handler, {
         method: 'POST',
-        url: path,
+        url: '/control',
         headers: {
           'content-type': 'application/json',
-          'x-session-id': credentials.id,
-          authorization: `Bearer ${credentials.controlToken}`,
+          ...createControlHeaders('a'.repeat(64), payload),
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
       });
+    };
 
     const url = `/events?session=${credentials.id}&token=${credentials.viewToken}`;
     server.emit('upgrade', { url, headers: {} }, {}, Buffer.alloc(0));
-    return { credentials, command, client: sockets.lastClient };
+    return { credentials, command, account, client: sockets.lastClient };
   }
 
   return {
@@ -125,7 +133,7 @@ test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos
 
   const forgedControl = await request(system.handler, {
     method: 'POST',
-    url: '/disconnect',
+    url: '/control',
     body: '{}',
     headers: {
       'content-type': 'application/json',
