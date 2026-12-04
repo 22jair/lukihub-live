@@ -1,0 +1,178 @@
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.loginLink,
+.signOut {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.loginLink:hover,
+.signOut:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.signOut:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #ad472c14;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.name,
+.email {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.email {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.page {
+  max-width: 540px;
+  padding-block: 72px 96px;
+}
+
+.card {
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fffdf9;
+  box-shadow: 0 12px 40px #20252105;
+}
+
+.title {
+  margin: 18px 0;
+  font-size: clamp(34px, 6vw, 48px);
+  letter-spacing: -2px;
+  line-height: 1.1;
+}
+
+.description {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.googleButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 18px;
+  border: 1px solid #747775;
+  border-radius: 8px;
+  background: white;
+  color: #1f1f1f;
+  font:
+    500 15px 'Segoe UI',
+    Arial,
+    sans-serif;
+  cursor: pointer;
+}
+
+.googleButton:hover {
+  background: #f4f5f2;
+}
+
+.googleButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.error,
+.notice {
+  padding: 12px 14px;
+  margin: 0 0 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.error {
+  color: #873824;
+  background: #ad472c0d;
+  border: 1px solid #ad472c30;
+}
+
+.notice {
+  color: #42513d;
+  background: #62745a0d;
+  border: 1px solid #62745a30;
+}
+
+.footnote {
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 720px) {
+  .headerActions {
+    gap: 12px;
+  }
+
+  .account {
+    justify-content: flex-end;
+  }
+
+  .email {
+    max-width: 150px;
+  }
+
+  .card {
+    padding: 24px;
+  }
+
+  .page {
+    padding-block: 40px 64px;
+  }
+}

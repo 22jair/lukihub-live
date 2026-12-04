@@ -2,6 +2,20 @@
 
 La aplicación usa Next.js App Router, React y TypeScript. El catálogo y la conexión con TikTok son parte de la aplicación React. El árbol y la jarra son documentos autónomos servidos desde public/. Esta separación es intencional y se explica abajo.
 
+## Login y sesion
+
+features/auth/ contiene la primera etapa de Supabase Auth. config.ts valida el proyecto, la clave publishable y APP_URL; supabase.ts crea un cliente de servidor por solicitud; server.ts adapta las cookies y valida la identidad con getUser(), deduplicando esa lectura dentro del render mediante React.cache. No se autoriza con getSession() ni con user_metadata. El nombre de presentacion solo se utiliza como texto.
+
+Los Server Actions de actions.ts inician Google con PKCE y cierran la sesion actual. /auth/callback intercambia el codigo y solo redirige a destinos internos fijos. /login muestra errores propios, sin reflejar errores externos o tokens. Los componentes de cuenta y login se renderizan en el servidor; SubmitButton es Client Component unicamente para mostrar el estado pendiente del formulario.
+
+No hay cliente Supabase de navegador en esta etapa. Por eso las cookies pueden ser HttpOnly. Si mas adelante se incorpora createBrowserClient, hay que revisar esta decision: el SDK de navegador necesita leer su almacenamiento. No cambiar HttpOnly sin adaptar el flujo completo. Se usa el nombre de cookie predeterminado de Supabase para que las aplicaciones que comparten este proyecto puedan integrar la misma identidad.
+
+src/proxy.ts excluye overlays, shared y recursos estaticos. features/auth/proxy.ts renueva tokens, conserva todas las cookies y cabeceras de cache entregadas por Supabase y marca las respuestas privadas con no-store. No comparte clientes entre solicitudes. La pagina /live realiza ademas su propia comprobacion de usuario.
+
+APP_URL define un origen canonico. Los accesos de cuenta desde 127.0.0.1 se redirigen a localhost en desarrollo para conservar la cookie PKCE; Host se consulta porque NextURL normaliza las IP de loopback. No se construye el callback a partir de cabeceras de host o de un next arbitrario enviado por el cliente. En produccion configura APP_URL con HTTPS y conserva el Host y protocolo externos en el proxy de despliegue.
+
+Esta etapa no cambia la autenticacion del backend de eventos ni su almacenamiento temporal. El logout termina la sesion de la web; detener TikTok y controlar fuentes por usuario se implementara en el punto 4. La base no recibe tablas nuevas.
+
 ## Mapa del código
 
 | Ubicación | Responsabilidad |
@@ -42,7 +56,7 @@ Una URL genérica de jarra solo muestra la escena. El catálogo dirige Conectar 
 
 Recargar /live reutiliza la sesión si el backend todavía la conserva. Si expiró o el backend reinició, se genera otra y hay que actualizar la fuente de LIVE Studio. Un error temporal del servidor no se interpreta como una sesión vencida. Si sessionStorage está bloqueado, el panel puede trabajar en memoria, pero no conservará las credenciales al recargar.
 
-Una pestaña duplicada puede heredar sessionStorage y compartir la sesión. Para probar cuentas independientes, abre /live en una pestaña nueva sin duplicar la anterior o en otro navegador. No se exige login de LukiHub ni de TikTok: se conecta al LIVE público del nombre ingresado.
+Una pestaña duplicada puede heredar sessionStorage y compartir la sesión. Para probar cuentas independientes, abre /live en una pestaña nueva sin duplicar la anterior o en otro navegador. La pagina /live exige login de LukiHub. La conexion de TikTok sigue siendo la sesion anonima de prueba de este backend: asociarla al uid autenticado corresponde al punto 4. Se conecta al LIVE publico del nombre ingresado.
 
 ## Diagnóstico de fuentes externas
 

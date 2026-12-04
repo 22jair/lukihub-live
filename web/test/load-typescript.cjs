@@ -5,7 +5,7 @@ const { createRequire } = require('node:module');
 const ts = require('typescript');
 
 // Ejecuta los módulos reales con sus importaciones. No sustituye sus implementaciones.
-function createModuleLoader(browser = {}) {
+function createModuleLoader(browser = {}, modules = {}) {
   const context = vm.createContext({
     console,
     URL,
@@ -42,6 +42,10 @@ function createModuleLoader(browser = {}) {
     const nativeRequire = createRequire(filename);
 
     function importModule(specifier) {
+      if (Object.hasOwn(modules, specifier)) {
+        return modules[specifier];
+      }
+
       if (specifier.endsWith('.css')) {
         return { __esModule: true, default: {} };
       }
