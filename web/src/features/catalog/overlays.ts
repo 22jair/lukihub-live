@@ -8,7 +8,7 @@ export interface Overlay {
   readonly studioName: string;
   readonly studioPath: string;
   readonly source: string | null;
-  readonly panel: string;
+  readonly preview: string;
 }
 
 export const GIFT_JAR_ROUTE = '/overlays/bombonera-navidad/index.html?demo=0&live=1';
@@ -26,7 +26,7 @@ export const modTree = {
   studioName: 'Árbol de la comunidad',
   studioPath: '/panel/overlays/arbol',
   source: '/overlays/arbol-navideno/index.html',
-  panel: '/overlays/arbol-navideno/index.html?panel=1',
+  preview: '/overlays/arbol-navideno/index.html?preview=1',
 } as const satisfies Overlay;
 
 export const giftJar = {
@@ -40,7 +40,7 @@ export const giftJar = {
   studioName: 'Jarra de regalos',
   studioPath: '/panel/overlays/jarra',
   source: null,
-  panel: '/overlays/bombonera-navidad/index.html?panel=1',
+  preview: '/overlays/bombonera-navidad/index.html?preview=1',
 } as const satisfies Overlay;
 
 export const overlays = [modTree, giftJar] as const;

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { OverlayPreview } from '../../../features/catalog/components/overlay-preview';
 import { overlays } from '../../../features/catalog/overlays';
 import { getStudioAccess } from '../../../features/studio/access';
 import { studioOverlays } from '../../../features/studio/routes';
@@ -21,18 +22,11 @@ export default async function StudioOverlaysPage() {
           <article className={styles.card} key={overlay.id}>
             <h2>{overlay.studioName}</h2>
             <p>{overlay.description}</p>
+            <OverlayPreview name={overlay.studioName} src={overlay.preview} />
             <div className={styles.actions}>
               <Link className="primary-link" href={overlay.studioPath}>
                 Configurar
               </Link>
-              <a
-                className="secondary-link"
-                href={overlay.panel}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Probar efectos
-              </a>
             </div>
           </article>
         ))}

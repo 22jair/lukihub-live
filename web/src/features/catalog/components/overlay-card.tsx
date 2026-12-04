@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import type { Overlay } from '../overlays';
+import { OverlayPreview } from './overlay-preview';
 
 export function OverlayCard({ overlay }: { overlay: Overlay }) {
   return (
     <article className="overlay-card" aria-labelledby={`title-${overlay.id}`}>
+      <OverlayPreview name={overlay.name} src={overlay.preview} />
       <div className="card-info">
         <div className="card-heading">
           <span className="eyebrow">{overlay.category}</span>
@@ -19,9 +21,6 @@ export function OverlayCard({ overlay }: { overlay: Overlay }) {
           <Link className="primary-link" href={overlay.studioPath} prefetch={false}>
             Configurar
           </Link>
-          <a className="secondary-link" href={overlay.panel}>
-            Probar efectos
-          </a>
         </div>
       </div>
     </article>

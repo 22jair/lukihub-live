@@ -553,3 +553,27 @@ test('Bombonera: centra el lienzo compacto en fuentes anchas, altas y pequeñas'
     assert.equal(page.context.GiftJar.scene.style.transform, variant.transform);
   }
 });
+
+test('La vista previa reutiliza las acciones locales del árbol y la jarra', async () => {
+  const tree = load('arbol-navideno', { search: '?preview=1', reduced: true });
+  const treeControls = tree.context.OverlayPreviewControls;
+  assert.equal(tree.document.querySelector('.overlay-panel'), null);
+  assert.equal(treeControls.participants.length, 12);
+  assert.ok(treeControls.actions.some((action) => action.id === 'present'));
+  assert.equal(await treeControls.run('present', 0), true);
+  assert.ok(tree.document.querySelector('.presence-pearl'));
+  treeControls.reset();
+  assert.equal(tree.document.querySelector('.presence-pearl'), null);
+
+  const jar = load('bombonera-navidad', { search: '?preview=1&demo=0', reduced: true });
+  const jarControls = jar.context.OverlayPreviewControls;
+  assert.equal(jarControls.participants.length, 0);
+  const [gift] = jarControls.fields;
+  gift.onChange(gift.choices.at(-1).value);
+  assert.equal(gift.getValue(), gift.choices.at(-1).value);
+  assert.equal(await jarControls.run('drop', 0), true);
+  assert.equal(jar.context.GiftJar.count, 1);
+  jarControls.reset();
+  assert.equal(jar.context.GiftJar.count, 0);
+  assert.equal(load('arbol-navideno').context.OverlayPreviewControls, undefined);
+});

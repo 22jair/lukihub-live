@@ -17,7 +17,10 @@ export function GiftJarPanel({ jarUrl }: { jarUrl: string }) {
   return (
     <section className={styles.card} aria-label="Configurar jarra de regalos">
       <OverlaySource url={jarUrl} openLabel="Abrir mi jarra" privateLink />
-      <p>También puedes probar la jarra antes de conectar TikTok.</p>
+      <p>
+        Envía un regalo de prueba a la fuente de transmisión después de añadirla a LIVE
+        Studio u OBS.
+      </p>
       <div className={styles.actions}>
         <button
           className="secondary-link"

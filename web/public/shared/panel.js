@@ -16,6 +16,25 @@
     runLabel = 'Ejecutar acción →',
   }) {
     const params = new URLSearchParams(location.search);
+    if (params.get('preview') === '1' && !params.has('live') && !params.has('overlay')) {
+      // The same-origin React preview uses the scene's local simulation controller.
+      window.OverlayPreviewControls = Object.freeze({
+        actions: Object.entries(actions).map(([id, action]) => ({
+          id,
+          label: action.title,
+        })),
+        participants: profiles.map((profile) => profile.label || profile.name),
+        fields,
+        run: controller.execute,
+        reset: () => {
+          if (!controller.busy) reset();
+        },
+        resetLabel,
+        subscribe: controller.subscribe,
+      });
+      return null;
+    }
+
     if (params.get('panel') !== '1' || params.get('overlay') === '1') return null;
     document.body.classList.add('overlay-panel-mode');
     document.body.style.setProperty('--scene-width', `${size.width}px`);
