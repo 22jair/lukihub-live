@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import styles from '../../features/live/components/live-connection-panel.module.css';
 import { redirect } from 'next/navigation';
 import { getLiveAccess } from '../../features/live/lifecycle';
 import { getAppOrigin } from '../../features/auth/config';
@@ -18,7 +18,7 @@ export default async function LivePage() {
 
   if (state.status === 'unavailable') {
     return (
-      <main className="page-width live-page">
+      <main className={styles.page}>
         <p role="alert">
           No pudimos preparar tu sesión de Live. Comprueba la conexión y el backend.
         </p>
@@ -36,15 +36,15 @@ export default async function LivePage() {
   ]);
 
   return (
-    <main className="page-width live-page">
-      <h1>Conecta tu live.</h1>
-      <p>
-        Ingresa el usuario de TikTok que está transmitiendo y abre la jarra en LIVE
-        Studio.
-      </p>
-      <Link className="secondary-link" href="/live/sonidos">
-        Configurar sonidos de emotes
-      </Link>
+    <main className={styles.page}>
+      <header className={styles.intro}>
+        <h1>
+          Conecta tu <em>LIVE</em>
+        </h1>
+        <p>
+          Vincula tu cuenta de TikTok para recibir regalos y stickers en tus overlays.
+        </p>
+      </header>
       {settings.ok && link ? (
         <LiveConnectionPanel
           key={state.user.id}
