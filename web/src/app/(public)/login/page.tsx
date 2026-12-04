@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { signInWithGoogle, signOut } from '../../features/auth/actions';
-import { getAuthState } from '../../features/auth/server';
-import { SubmitButton } from '../../features/auth/components/submit-button';
-import styles from '../../features/auth/components/auth.module.css';
+import { signInWithGoogle, signOut } from '../../../features/auth/actions';
+import { getAuthState } from '../../../features/auth/server';
+import { SubmitButton } from '../../../features/auth/components/submit-button';
+import styles from '../../../features/auth/components/auth.module.css';
+
+import { studioDestination } from '../../../features/studio/routes';
 
 export const metadata: Metadata = {
   title: 'Iniciar sesión',
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 interface LoginPageProps {
-  searchParams: Promise<{ error?: string; state?: string }>;
+  searchParams: Promise<{ error?: string; state?: string; next?: string }>;
 }
 
 const messages: Record<string, string> = {
@@ -28,13 +30,14 @@ const messages: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const [params, state] = await Promise.all([searchParams, getAuthState()]);
+  const destination = studioDestination(params.next);
   const errorCode = typeof params.error === 'string' ? params.error : '';
   const signOutFailed = errorCode === 'signout';
   const reauthenticate =
     errorCode === 'session-replaced' || errorCode === 'live-unavailable';
 
   if (state.status === 'authenticated' && !signOutFailed && !reauthenticate) {
-    redirect('/live');
+    redirect(destination);
   }
 
   const unavailable = state.status === 'unavailable';
@@ -62,8 +65,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </p>
         ) : null}
         {errorCode === 'live-unavailable' ? (
-          <a href="/live" className={styles.loginLink}>
-            Reintentar el panel de Live
+          <a href={destination} className={styles.loginLink}>
+            Reintentar Mi estudio
           </a>
         ) : null}
         {params.state === 'signed-out' && state.status === 'anonymous' ? (
@@ -79,6 +82,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </form>
         ) : (
           <form action={signInWithGoogle}>
+            <input type="hidden" name="next" value={destination} />
             <SubmitButton
               className={styles.googleButton}
               pendingLabel="Abriendo Google…"

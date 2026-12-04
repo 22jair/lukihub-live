@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { OverlayResolutionGuide } from '../../../components/overlay-resolution-guide';
 import type { Overlay } from '../overlays';
 
 export function OverlayCard({ overlay }: { overlay: Overlay }) {
@@ -16,17 +15,10 @@ export function OverlayCard({ overlay }: { overlay: Overlay }) {
             <li key={feature}>{feature}</li>
           ))}
         </ul>
-        <OverlayResolutionGuide size={overlay.size} />
         <div className="card-actions">
-          {overlay.route === '/live' ? (
-            <Link className="primary-link" href={overlay.route}>
-              Conectar mi jarra
-            </Link>
-          ) : (
-            <a className="primary-link" href={overlay.route}>
-              Abrir overlay
-            </a>
-          )}
+          <Link className="primary-link" href={overlay.studioPath} prefetch={false}>
+            Configurar
+          </Link>
           <a className="secondary-link" href={overlay.panel}>
             Probar efectos
           </a>

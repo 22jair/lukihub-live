@@ -42,7 +42,7 @@ diagnostics.js usa sintaxis ES5 para informar incluso si un motor posterior fall
 
 Los motores actuales controlan nodos, animación, geometría y física directamente. Convertir cada posición física en estado de React añadiría renders sin aportar una función al MVP. Tampoco hace falta cargar React, navegación o el panel dentro de LIVE Studio. El diseño y los motores del árbol y de la jarra se conservan.
 
-El panel manual ?panel=1 permite probar cada escena sin montar la aplicación. No reemplaza /live, que sí es React y administra la conexión. Los iconos del simulador son muestras; las imágenes reales proceden de los eventos de TikTok y tienen respaldo local si fallan.
+El panel manual ?panel=1 permite probar cada escena sin montar la aplicación. La conexión se administra en /panel/configuracion/conexiones. Los iconos del simulador son muestras; las imágenes reales proceden de los eventos de TikTok y tienen respaldo local si fallan.
 
 Si una escena necesita edición o composición en React, su motor debe recibir un elemento raíz y exponer mount, operaciones y destroy. Un componente lo monta con ref y efecto; React controla el contenedor y el motor sus nodos internos. No cargar los scripts actuales directamente dentro de React: hoy dependen del documento completo.
 

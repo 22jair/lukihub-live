@@ -58,13 +58,6 @@ function createAuthEnvironment(options = {}) {
         calls.push({ method: 'stopLiveSession' });
         if (options.stopError) throw options.stopError;
       },
-    },
-    '../../../features/live/lifecycle': {
-      activateLiveSession: async () => {
-        calls.push({ method: 'activateLiveSession' });
-      },
-    },
-    '../../features/live/lifecycle': {
       getLiveAccess: async () =>
         currentUser
           ? {
@@ -74,15 +67,10 @@ function createAuthEnvironment(options = {}) {
             }
           : { status: 'anonymous', user: null, account: null },
     },
-    '../../features/live/links-repository': {
-      getOrCreateJarLink: async () => ({
-        id: '12345678-1234-4234-8234-123456789abc',
-        key: 'a'.repeat(64),
-        session: null,
-      }),
-    },
-    '../../features/live/settings-repository': {
-      getLiveSettings: async () => ({ ok: true, username: '' }),
+    '../../../features/live/lifecycle': {
+      activateLiveSession: async () => {
+        calls.push({ method: 'activateLiveSession' });
+      },
     },
     'next/headers': { cookies: async () => cookieStore },
     'next/navigation': {
@@ -265,12 +253,41 @@ test('Auth: callback exige un codigo valido e ignora destinos externos', async (
       'http://localhost:3000/auth/callback?code=valid-code&next=https://evil.example',
     ),
   );
-  assert.equal(response.headers.get('location'), 'http://localhost:3000/live');
+  assert.equal(response.headers.get('location'), 'http://localhost:3000/panel');
   assert.equal(response.status, 303);
   assert.equal(
     context.calls.filter((call) => call.method === 'activateLiveSession').length,
     1,
   );
+});
+
+test('Auth: conserva el destino del estudio tras entrar con Google', async () => {
+  const context = createAuthEnvironment();
+  const path = '/panel/overlays/jarra';
+  const { signInWithGoogle } = context.load(authRoot + 'actions.ts');
+  const { GET } = context.load('../src/app/auth/callback/route.ts');
+  const { STUDIO_DESTINATION_COOKIE: key } = context.load(
+    authRoot + 'studio-destination-cookie.ts',
+  );
+  const form = new FormData();
+  form.set('next', path);
+  await assert.rejects(signInWithGoogle(form), (error) =>
+    error.target.includes('provider=google'),
+  );
+  assert.equal(context.cookieValues.get(key), path);
+  const response = await GET(
+    new NextRequest('http://localhost:3000/auth/callback?code=valid-code', {
+      headers: { cookie: key + '=' + encodeURIComponent(path) },
+    }),
+  );
+  assert.equal(response.headers.get('location'), 'http://localhost:3000' + path);
+  assert.equal(response.cookies.get(key).maxAge, 0);
+
+  form.set('next', '//evil.example');
+  await assert.rejects(signInWithGoogle(form), (error) =>
+    error.target.includes('provider=google'),
+  );
+  assert.equal(context.cookieValues.get(key), '/panel');
 });
 
 test('Auth: logout cierra la sesion actual y comunica fallos del proveedor', async () => {
@@ -369,8 +386,8 @@ test('Auth: el inicio usa el host canonico antes de navegar al login con RSC', a
 
 test('Auth: el panel exige sesion y la cabecera muestra solo la identidad verificada', async () => {
   const context = createAuthEnvironment();
-  const { default: LivePage } = context.load('../src/app/live/page.tsx');
-  await assert.rejects(LivePage(), (error) => error.target === '/login');
+  const { default: StudioPage } = context.load('../src/app/panel/page.tsx');
+  await assert.rejects(StudioPage(), (error) => error.target === '/login');
 
   context.setUser({ ...user, user_metadata: { full_name: '<script>nombre</script>' } });
   const { AccountMenu } = context.load(authRoot + 'components/account-menu.tsx');
@@ -380,6 +397,6 @@ test('Auth: el panel exige sesion y la cabecera muestra solo la identidad verifi
   assert.doesNotMatch(html, /<script>nombre/);
   assert.match(html, /&lt;script&gt;/);
 
-  const page = await LivePage();
+  const page = await StudioPage();
   assert.ok(React.isValidElement(page));
 });

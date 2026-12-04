@@ -1,13 +1,17 @@
 'use server';
 
+import { cookies } from 'next/headers';
+import { studioDestination, studioLogin } from '../studio/routes';
+import { STUDIO_DESTINATION_COOKIE } from './studio-destination-cookie';
 import { redirect } from 'next/navigation';
 import { getAppOrigin, getAuthConfig } from './config';
 import { createServerAuthClient } from './server';
 import { stopLiveSession } from '../live/lifecycle';
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(formData?: FormData) {
+  const destination = studioDestination(formData?.get('next'));
   if (!getAuthConfig()) {
-    redirect('/login?error=configuration');
+    redirect(studioLogin(destination, 'configuration'));
   }
 
   let target: string | null = null;
@@ -21,13 +25,23 @@ export async function signInWithGoogle() {
         skipBrowserRedirect: true,
       },
     });
-    if (!error) target = data.url;
+    if (!error && data.url) {
+      const cookieStore = await cookies();
+      cookieStore.set(STUDIO_DESTINATION_COOKIE, destination, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: new URL(getAppOrigin()).protocol === 'https:',
+        path: '/auth/callback',
+        maxAge: 600,
+      });
+      target = data.url;
+    }
   } catch {
     // Se muestra un mensaje propio, sin filtrar tokens ni errores del proveedor.
   }
 
   // redirect lanza una excepcion interna de Next; permanece fuera del try/catch.
-  redirect(target || '/login?error=signin');
+  redirect(target || studioLogin(destination, 'signin'));
 }
 
 export async function signOut() {

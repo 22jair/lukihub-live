@@ -5,13 +5,14 @@ import { describeCommandError, getSessionEventsUrl, sendLiveCommand } from './ap
 import { getAccountSession } from './browser-session';
 import { LiveSessionChangedError } from './protocol';
 import type { BackendConnection, ViewSession, LiveCommand, LiveStatus } from './protocol';
+import { studioDestination, studioLogin } from '../studio/routes';
 import { subscribeToLiveStatus } from './status-connection';
 
 interface ReadySession {
   credentials: ViewSession;
 }
 
-export function useLiveSession(permanentJarUrl = '') {
+export function useLiveSession() {
   const [ready, setReady] = useState<ReadySession | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<LiveStatus | null>(null);
@@ -55,7 +56,9 @@ export function useLiveSession(permanentJarUrl = '') {
         );
       } catch (cause) {
         if (!controller.signal.aborted && cause instanceof LiveSessionChangedError) {
-          window.location.assign('/login?error=session-replaced');
+          window.location.assign(
+            studioLogin(studioDestination(window.location.pathname), 'session-replaced'),
+          );
           return;
         }
         if (!controller.signal.aborted) {
@@ -96,7 +99,9 @@ export function useLiveSession(permanentJarUrl = '') {
       }
     } catch (cause) {
       if (!controller.signal.aborted && cause instanceof LiveSessionChangedError) {
-        window.location.assign('/login?error=session-replaced');
+        window.location.assign(
+          studioLogin(studioDestination(window.location.pathname), 'session-replaced'),
+        );
         return;
       }
       if (!controller.signal.aborted) {
@@ -124,7 +129,6 @@ export function useLiveSession(permanentJarUrl = '') {
     notice,
     error,
     runCommand,
-    jarUrl: permanentJarUrl || null,
     isReady: ready !== null,
     retryInitialization,
   };

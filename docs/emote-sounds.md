@@ -1,15 +1,15 @@
 # Sonidos de emotes
 
-El formulario está en `/live/sonidos`. El enlace de la fuente es privado y usa la conexión a TikTok del panel `/live`. La fuente reproduce audio en un documento HTML independiente.
+El formulario está en `/panel/sonidos`. El enlace de la fuente es privado y usa la conexión a TikTok del panel `/panel/configuracion/conexiones`. La fuente reproduce audio en un documento HTML independiente.
 
 ## Prueba en local
 
 1. Comprueba que el Supabase configurado en `web/.env.local` tenga [la migración de sonidos](../supabase/migrations/20261204160915_create_emote_sounds.sql). Aplica también [la migración de biblioteca](../supabase/migrations/20261204205109_create_live_audio_library.sql), que incorpora los archivos ya asociados. Si es un proyecto nuevo, aplica primero las migraciones anteriores. La migración agrega las tablas y el bucket privado. Usa tu clave publishable y los mismos ajustes de Google que ya usa la app.
-2. Desde la raíz, corre `npm run dev:backend` y `npm run dev:web` en dos terminales. Entra con Google y abre `/live/sonidos` en el origen de `APP_URL`.
+2. Desde la raíz, corre `npm run dev:backend` y `npm run dev:web` en dos terminales. Entra con Google y abre `/panel/sonidos` en el origen de `APP_URL`.
 3. Sube un MP3 de hasta 2 MB a **Mis audios**. En **Mis stickers**, selecciona **Sticker de prueba**, elige el archivo de tu biblioteca y guarda. Puedes asignar el mismo archivo a varios stickers. Eliminar una regla conserva el MP3. **Escuchar aquí** permite revisar el volumen en el panel.
 4. Usa **Abrir prueba en navegador** y espera a que la fuente aparezca conectada. Pulsa **Simular sticker de prueba** en el panel. Si el navegador bloquea el sonido, pulsa **Reintentar audio** en la fuente y repite el envío.
 5. Abre una segunda copia. Comprueba que muestre **En espera** y que solo suene la primera. Cierra la primera copia y repite el envío para probar el relevo.
-6. Para probar con TikTok, conecta la cuenta en `/live` y vuelve a **Sonidos de emotes**. Pide a un espectador con acceso que envíe el sticker. Espera a que aparezca en el selector, asigna el clip y vuelve a enviar el mismo sticker. Prueba también un regalo y un comentario con un emoji normal.
+6. Para probar con TikTok, conecta la cuenta en `/panel/configuracion/conexiones` y vuelve a **Sonidos de emotes**. Pide a un espectador con acceso que envíe el sticker. Espera a que aparezca en el selector, asigna el clip y vuelve a enviar el mismo sticker. Prueba también un regalo y un comentario con un emoji normal.
 
 En TikTok LIVE Studio añade la URL de **Copiar enlace** como fuente **Enlace** con audio habilitado. En OBS usa **Fuente de navegador** y comprueba la salida del mezclador. Cierra primero la copia de prueba del navegador para liberar el reproductor. Para probar en la PC que emite, la URL local tiene que ser accesible desde esa misma PC.
 

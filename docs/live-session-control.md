@@ -53,13 +53,13 @@ La migración está aplicada al proyecto Supabase de pruebas. En otro proyecto, 
 
 Cerrar sesión guarda primero el estado inactivo y espera que Node confirme la desconexión. Si Node o la red fallan, la pantalla informa del error y conserva la sesión web para reintentar. No presenta un cierre exitoso mientras el proveedor podría seguir conectado. Si Node sigue vivo pero es inaccesible, una fuente ya conectada podría recibir hasta que llegue la orden de cierre; no hay una transacción distribuida entre Supabase y Node.
 
-El mismo criterio se aplica al reemplazo del login: si falla la comunicación interna, se muestra el error y se puede reintentar desde /live. Guardar configuración no conecta TikTok. No se implementó expiración automática del proveedor por cerrar pestañas, ni un temporizador para validar periódicamente la sesión de Google en Node. La revocación aquí cubre el cierre explícito y el login nuevo de Live.
+El mismo criterio se aplica al reemplazo del login: si falla la comunicación interna, se muestra el error y se puede reintentar desde /panel/configuracion/conexiones. Guardar configuración no conecta TikTok. No se implementó expiración automática del proveedor por cerrar pestañas, ni un temporizador para validar periódicamente la sesión de Google en Node. La revocación aquí cubre el cierre explícito y el login nuevo de Live.
 
 Supabase guarda cuenta, configuración, enlace y estado de control; **no guarda regalos**. Node aún mantiene su acumulado agregado para compatibilidad con clientes antiguos. Las fuentes nuevas piden replay=0: no se calcula ni se transfiere una copia del acumulado al abrir. Quitar también esa retención de Node queda pendiente en TODO.md.
 
 ## Pruebas manuales
 
-1. Reiniciar web y backend. Entrar en /live y abrir la jarra. Enviar un regalo de prueba.
+1. Reiniciar web y backend. Entrar en /panel/overlays/jarra y abrir la jarra. Enviar un regalo de prueba.
 2. Abrir la misma URL en incógnito: debe empezar vacía sin borrar la primera. El próximo regalo debe aparecer en ambas.
 3. Recargar solo la segunda fuente: vuelve a cero. Cortar y reconectar su socket sin recargar conserva sus regalos locales, sin recuperar los perdidos durante el corte.
 4. Iniciar Google en otro navegador con la misma cuenta: el proveedor anterior se detiene. El panel antiguo debe pedir login y el nuevo debe requerir Conectar LIVE. La URL debe ser idéntica.

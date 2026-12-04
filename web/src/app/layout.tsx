@@ -1,26 +1,20 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { SiteFooter } from '../components/site-footer';
-import { SiteHeader } from '../components/site-header';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'LukiHub Live · Overlays para tu comunidad',
+    default: 'LukiHub Live · Overlays y sonidos para tu directo',
     template: '%s · LukiHub Live',
   },
   description:
-    'Un árbol para tu comunidad y una jarra de regalos para tus transmisiones en vivo.',
+    'Overlays y sonidos que reaccionan a los regalos y stickers de tu TikTok LIVE.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <body>
-        <SiteHeader />
-        {children}
-        <SiteFooter />
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

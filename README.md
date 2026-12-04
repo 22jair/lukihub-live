@@ -23,7 +23,7 @@ npm run dev:backend
 npm run dev:web
 ```
 
-Abrir http://localhost:3000/login, continuar con Google y entrar a /live. Aplicar las migraciones pendientes de supabase/migrations/ en orden al proyecto de pruebas. En Supabase, autorizar APP_URL/auth/callback. Google usa el callback HTTPS de Supabase.
+Abrir http://localhost:3000/login, continuar con Google y entrar a Mi estudio en /panel. Aplicar las migraciones pendientes de supabase/migrations/ en orden al proyecto de pruebas. En Supabase, autorizar APP_URL/auth/callback. Google usa el callback HTTPS de Supabase.
 
 ## Flujo actual
 
@@ -54,11 +54,11 @@ Supabase guarda configuración, enlace y estado de sesión; no guarda regalos. N
 | Fuente | URL                                                      | Tamaño recomendado                 |
 | ------ | -------------------------------------------------------- | ---------------------------------- |
 | Árbol  | http://127.0.0.1:3000/overlays/arbol-navideno/index.html | 360 × 590; más nitidez: 720 × 1180 |
-| Jarra  | Copiar el enlace personal desde /live                    | 420 × 680; más nitidez: 840 × 1360 |
+| Jarra  | Copiar el enlace personal desde /panel/overlays/jarra     | 420 × 680; más nitidez: 840 × 1360 |
 
 Cada escena mantiene ?panel=1 para sus pruebas manuales. La jarra solo abre WebSocket con live=1 y credenciales válidas. Vaciar mi jarra limpia todas las fuentes conectadas de esa sesión.
 
-Si falla una fuente, abrir el diagnóstico desde /live. Con debug=1 informa de conexión, enlace inválido y origen rechazado. El enlace normal muestra solo la jarra.
+Si falla una fuente, abrir el diagnóstico desde /panel/overlays/jarra. Con debug=1 informa de conexión, enlace inválido y origen rechazado. El enlace normal muestra solo la jarra.
 
 ## Límites del piloto
 
