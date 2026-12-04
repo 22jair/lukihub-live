@@ -4,6 +4,8 @@ Solo el arbol de la comunidad y la jarra de regalos. El piloto funciona en una P
 
 ## Estructura minima
 
+Las decisiones pendientes sobre el historial y la memoria de la jarra están en [TODO.md](TODO.md).
+
 | Carpeta | Contenido |
 | --- | --- |
 | web/ | Aplicacion Next.js/React para catalogo y conexion; escenas autonomas HTML/CSS/JavaScript para LIVE Studio. |
