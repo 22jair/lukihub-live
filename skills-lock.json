@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "skills": {
+    "analyze-feature-requests": {
+      "source": "phuryn/pm-skills",
+      "sourceType": "github",
+      "skillPath": "pm-product-discovery/skills/analyze-feature-requests/SKILL.md",
+      "computedHash": "dbf58d384cdf248e5f11fcfddf2a00d9ea0913958cb600976a5d6b0e4b8e0023"
+    },
+    "create-prd": {
+      "source": "phuryn/pm-skills",
+      "sourceType": "github",
+      "skillPath": "pm-execution/skills/create-prd/SKILL.md",
+      "computedHash": "95a4d8b01131e507dd5a11710740d679cecad87debdc0b33d3367eaefce2c8da"
+    },
+    "information-architecture": {
+      "source": "owl-listener/designer-skills",
+      "sourceType": "github",
+      "skillPath": "ux-strategy/skills/information-architecture/SKILL.md",
+      "computedHash": "46fa01cb73fa184ef981a27e573d5b2eedb49e42d074cc9504c56ec12695fc83"
+    },
+    "product-strategy": {
+      "source": "phuryn/pm-skills",
+      "sourceType": "github",
+      "skillPath": "pm-product-strategy/skills/product-strategy/SKILL.md",
+      "computedHash": "1046a3f07b319296e6552b3dbc5f64455bc7cdf6677c28988f611619b2b66afd"
+    }
+  }
+}
