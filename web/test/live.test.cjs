@@ -174,6 +174,25 @@ test('Los comandos conservan rutas, datos y cancelación HTTP', async () => {
   assert.ok(requests.every((request) => request.signal.aborted));
 });
 
+test('El panel conecta al dominio publico con WSS y mantiene el puerto local de desarrollo', () => {
+  const { load } = createModuleLoader();
+  const { getSessionEventsUrl } = load(liveRoot + 'api.ts');
+  const session = { id: 'session-id', viewToken: 'read-only' };
+  for (const [origin, target] of [
+    ['https://live.example.test', 'wss://live.example.test'],
+    ['https://live.example.test:8443', 'wss://live.example.test:8443'],
+    ['http://localhost:3000', 'ws://localhost:4100'],
+    ['http://127.0.0.1:3000', 'ws://127.0.0.1:4100'],
+    ['http://[::1]:3000', 'ws://[::1]:4100'],
+  ]) {
+    const url = new URL(getSessionEventsUrl(origin, session));
+    assert.equal(url.origin, target);
+    assert.equal(url.pathname, '/events');
+    assert.equal(url.searchParams.get('token'), session.viewToken);
+    assert.equal(url.searchParams.get('replay'), '0');
+  }
+});
+
 test('Los errores de la API se muestran sin confundirlos con fallos de red', async () => {
   const { load, context } = createModuleLoader({
     window: { location: { hostname: '127.0.0.1' } },

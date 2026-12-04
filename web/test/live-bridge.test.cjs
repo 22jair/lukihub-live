@@ -11,9 +11,11 @@ test('La jarra recibe eventos, conserva cantidades y descarta duplicados', async
     location: {
       search: '?live=1',
       hostname: '127.0.0.1',
+      origin: 'http://127.0.0.1:3000',
       hash: '#session=own-session&token=own-view-key',
     },
     URLSearchParams,
+    URL,
     WebSocket: class {
       constructor(url) {
         this.url = url;

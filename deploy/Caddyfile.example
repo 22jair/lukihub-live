@@ -1,0 +1,14 @@
+# Sustituir live.example.com por el subdominio definitivo.
+# Solo para un VPS donde este proxy administre los puertos 80 y 443.
+live.example.com {
+	encode zstd gzip
+
+	# Caddy conserva el upgrade de WebSocket. La API /control no se publica.
+	handle /events {
+		reverse_proxy 127.0.0.1:4100
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}

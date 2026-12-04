@@ -21,7 +21,8 @@ function viewer(
   let cleared = 0;
   let leave;
   const context = {
-    location: { search, hash, hostname: '127.0.0.1' },
+    location: { search, hash, origin: options.origin || 'http://127.0.0.1:3000' },
+    URL,
     URLSearchParams,
     AbortController,
     fetch: options.fetch,
@@ -206,6 +207,17 @@ test('Una clave vencida informa el motivo y no reconecta indefinidamente', () =>
   source.sockets[0].onclose({ code: 4401 });
   assert.match(source.messages.at(-1), /Enlace vencido o incorrecto/);
   assert.equal(source.retries.size, 0);
+});
+
+test('La fuente publicada usa WSS en su dominio y conserva las claves de lectura', () => {
+  const source = viewer(undefined, '', { origin: 'https://live.example.test' });
+  const url = new URL(source.sockets[0].url);
+  assert.equal(url.origin, 'wss://live.example.test');
+  assert.equal(url.pathname, '/events');
+  assert.equal(url.searchParams.get('session'), 'source-session');
+  assert.equal(url.searchParams.get('token'), 'view-key');
+  assert.equal(url.searchParams.get('replay'), '0');
+  source.leave();
 });
 
 test('La fuente avisa de un enlace incompleto antes de intentar conectar', () => {

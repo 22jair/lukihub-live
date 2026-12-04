@@ -1,0 +1,20 @@
+[Unit]
+Description=LukiHub Live Next.js web
+After=network-online.target lukihub-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lukihub
+Group=lukihub
+WorkingDirectory=/opt/lukihub-live/web
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/lukihub-live/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
