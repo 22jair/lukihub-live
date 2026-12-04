@@ -1,0 +1,24 @@
+{
+  "name": "@lukihub/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"next.config.ts\" \"test/**/*.cjs\" \"public/overlays/bombonera-navidad/{live,gifts,script,diagnostics}.js\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"next.config.ts\" \"test/**/*.cjs\" \"public/overlays/bombonera-navidad/{live,gifts,script,diagnostics}.js\""
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "prettier": "^3.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}

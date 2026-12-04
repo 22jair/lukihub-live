@@ -1,0 +1,112 @@
+# Web de LukiHub Live
+
+La aplicación usa Next.js App Router, React y TypeScript. El catálogo y la conexión con TikTok son parte de la aplicación React. El árbol y la jarra son documentos autónomos servidos desde public/. Esta separación es intencional y se explica abajo.
+
+## Mapa del código
+
+| Ubicación | Responsabilidad |
+| --- | --- |
+| src/app/layout.tsx | Idioma, metadatos comunes, cabecera, pie y estilos generales. |
+| src/app/page.tsx | Composición de la portada, renderizada en el servidor. |
+| src/app/live/page.tsx | Ruta /live y sus metadatos; no se indexa. |
+| src/components/ | Cabecera y pie compartidos. |
+| src/features/catalog/ | Datos tipados del catálogo y componentes de colección y tarjeta. |
+| src/features/live/components/ | Formulario React y estilos propios mediante CSS Modules. |
+| src/features/live/use-live-session.ts | Estado de la interfaz, comandos y limpieza al desmontar. |
+| src/features/live/api.ts | URLs locales, cabeceras de sesión, solicitudes HTTP y mensajes de error. |
+| src/features/live/browser-session.ts | Recupera o crea la sesión de la pestaña y construye el enlace de jarra con clave de lectura. |
+| src/features/live/protocol.ts | Tipos, validación de estados recibidos y textos para mostrarlos. |
+| src/features/live/status-connection.ts | WebSocket, reconexión y cierre de recursos. No depende de React. |
+| public/overlays/ | Documentos y motores del árbol y la jarra. |
+| public/shared/ | Física, efectos, perfiles y panel de pruebas compartidos entre escenas. |
+
+La ruta anterior /live.html redirige a /live para conservar los enlaces existentes. Ya no existe un segundo panel hecho con HTML y manipulación directa del DOM.
+
+## Qué usa React y por qué
+
+El catálogo, las tarjetas y el layout son Server Components: no necesitan estado del navegador. Next.js entrega su contenido renderizado y solo añade la interactividad necesaria para navegar.
+
+El formulario de TikTok es un Client Component porque tiene estado, eventos y un WebSocket. La interfaz usa un hook; las solicitudes y el transporte tienen módulos propios. Cada pestaña nueva tiene credenciales propias, guardadas en sessionStorage, y un WebSocket autorizado para su sesión. El backend mantiene una sesión de TikTok por cada identidad anónima.
+
+El WebSocket es la fuente del estado de TikTok. Las respuestas HTTP confirman acciones y muestran errores, pero no reemplazan un estado más reciente recibido por el socket. El estado de la conexión con el backend se representa por separado: perder el backend no debe seguir mostrando que todo está conectado.
+
+Al desmontar el panel se cierra el socket, se cancela su temporizador de reconexión y se aborta la solicitud HTTP activa. Esto también permite el montaje y desmontaje adicional de React Strict Mode sin dejar conexiones duplicadas.
+
+## Cómo se separan dos navegadores
+
+El panel solicita POST /sessions al backend y recibe un identificador, una clave de control y otra de lectura. HTTP envía el identificador y la clave de control en cabeceras; el socket del panel y la jarra usan la clave de lectura. El servidor comprueba las credenciales y distribuye eventos solo a los sockets de esa sesión.
+
+La URL nueva de la jarra contiene el identificador y la clave de lectura en los parámetros session y token de la consulta. No incluye la clave que permite conectar, desconectar o simular. Así la fuente no depende de conservar un fragmento al procesar la URL. Los enlaces antiguos con # siguen siendo compatibles. La consulta sí llega al servidor web: contiene una clave de lectura temporal y debe omitirse de registros públicos. El HTML y las respuestas de las escenas usan Referrer-Policy: no-referrer para no enviarla como referente al cargar recursos. Compartir ese enlace permite observar la misma sesión; no debe tratarse como un enlace público.
+
+Una URL genérica de jarra solo muestra la escena. El catálogo dirige Conectar mi jarra a /live para generar el enlace correcto; el panel manual de efectos sigue funcionando sin sesión.
+
+Recargar /live reutiliza la sesión si el backend todavía la conserva. Si expiró o el backend reinició, se genera otra y hay que actualizar la fuente de LIVE Studio. Un error temporal del servidor no se interpreta como una sesión vencida. Si sessionStorage está bloqueado, el panel puede trabajar en memoria, pero no conservará las credenciales al recargar.
+
+Una pestaña duplicada puede heredar sessionStorage y compartir la sesión. Para probar cuentas independientes, abre /live en una pestaña nueva sin duplicar la anterior o en otro navegador. No se exige login de LukiHub ni de TikTok: se conecta al LIVE público del nombre ingresado.
+
+## Diagnóstico de fuentes externas
+
+diagnostics.js se ejecuta antes de los motores y usa sintaxis ES5 para poder informar incluso si un script posterior no se puede ejecutar. Solo muestra texto con debug=1. live.js distingue enlace incompleto, conexión abierta, restauración del contenido, recepción de regalos, fallo de red y rechazo de sesión u origen (cierres 4401 y 4403).
+
+El modo normal sigue mostrando solo la jarra. No se leen cookies ni sessionStorage en la escena: el enlace contiene toda la autorización de lectura.
+
+## Por qué las escenas conservan HTML, CSS y JavaScript
+
+El árbol y la jarra se abren como fuentes web independientes en LIVE Studio u OBS. No necesitan el menú, el catálogo ni navegación interna de la aplicación. Conservar sus documentos evita cargar el runtime de React y los estilos de la aplicación en esa fuente; no implica que HTML sea siempre más rápido que React.
+
+Los motores actuales controlan nodos, animaciones, geometría y acumulación de regalos directamente. Convertir cada posición de la física en estado de React añadiría renders sin aportar una función al MVP. Reutilizar estos motores también permite servir la escena desde otro framework o un servidor estático, siempre que siga disponible el backend que recibe los eventos.
+
+El panel manual ?panel=1 pertenece al documento de pruebas de cada motor. Se mantiene para probar efectos sin montar la aplicación y para poder trasladar una escena completa. No sustituye al panel /live, que sí está en React y administra la sesión de TikTok.
+
+Los enlaces a las escenas usan a en lugar de next/link porque deben cargar un documento nuevo, con sus propios estilos y ciclo de vida. Para navegar entre / y /live se usa next/link.
+
+## Tamaño y centrado de la fuente
+
+La jarra usa un lienzo de 420 × 680 px. El recipiente conserva su tamaño, queda centrado y el rebose se limita a ese ancho. Configura la fuente de LIVE Studio con ese tamaño para evitar espacio transparente adicional en su marco.
+
+Si la aplicación asigna un viewport más ancho o más alto, createViewport centra la escena y conserva sus proporciones. El árbol de 360 × 590 px y la jarra activan el centrado explícitamente con { center: true }. La opción predeterminada de createViewport sigue siendo center: false, para que otros diseños puedan conservar la alineación superior izquierda. Cada escena decide su alineación al crear el viewport. El tamaño del marco externo de LIVE Studio se configura en esa aplicación, no desde el HTML.
+
+Las recomendaciones se muestran en la tarjeta de cada overlay, en su panel de pruebas y, para la jarra, junto a su configuración de LIVE Studio. Cada guía indica la resolución estándar y la alternativa 2× (árbol: 720 × 1180; jarra: 840 × 1360), con la instrucción de activar resolución personalizada y ajustar después el tamaño visual conservando la proporción.
+
+En React, OverlayResolutionGuide calcula la alternativa a partir de size en los datos del catálogo. El panel autónomo la calcula a partir de size recibido en OverlayPanel.mount. Así, nuevos diseños heredan las recomendaciones sin escribir sus valores 2× a mano. Las fuentes limpias siguen mostrando únicamente la escena.
+
+## Imágenes reales de los regalos
+
+El backend conserva imageUrl cuando el evento de TikTok incluye la imagen. El puente live.js envía giftId, name e imageUrl a GiftJar.dropLiveGift, agrupando la cola por identificador e imagen en lugar de adivinar el icono a partir del nombre.
+
+gifts.js conserva los seis iconos del panel manual y construye una apariencia independiente para cada regalo del LIVE. El motor guarda esa apariencia en el cuerpo físico para que se mantenga al rebosar; no registra todo el catálogo ni mezcla sus imágenes con los iconos de prueba.
+
+El radio y el tamaño físico siguen siendo los mismos para todos los regalos. La imagen usa object-fit: contain, carga asíncrona y referrerPolicy: no-referrer. Solo se aceptan URLs HTTPS sin credenciales. Si falta la imagen o falla al cargar, se usa la caja local una sola vez, sin reintentar en bucle ni cambiar el número de regalos.
+
+El botón de regalo de prueba y el panel ?panel=1 siguen siendo demostraciones locales. Para comprobar imágenes reales hace falta conectar un LIVE y recibir un regalo con su URL. Al abrir o reconectar una fuente, el servidor envía jar-state con cantidades agregadas por regalo e imagen. La fuente limpia su pila local y la reconstruye por lotes, sin duplicar el contenido de una conexión anterior. La disposición física puede variar entre ventanas. Los regalos siguientes se añaden normalmente. Vaciar mi jarra envía un estado vacío a todas las fuentes de esa sesión.
+
+## Cómo repetir esta decisión en otra función
+
+| Necesidad | Enfoque |
+| --- | --- |
+| Página, contenido público, navegación o metadatos | Ruta de Next y Server Components. |
+| Formulario, selección, filtros o estado visible de la aplicación | Client Component con estado React. |
+| HTTP, validación, cola de eventos o cálculo puro | Módulo independiente; un hook lo adapta a la interfaz si hace falta. |
+| Fuente visual autónoma con animación y física | Escena independiente, con una API pequeña y pruebas propias. |
+
+Si más adelante una escena necesita edición dentro de la aplicación, configuración compartida o composición con otros componentes, se puede migrar su estructura visual a React. Antes hay que cambiar el motor para que reciba un elemento raíz y exponga mount, operaciones y destroy. El componente obtiene la raíz con un ref y monta y destruye el motor desde un efecto. React controla el contenedor; el motor controla únicamente sus nodos internos. No se deben cargar los scripts actuales directamente dentro de React: hoy usan document, variables globales y ciclos de vida de documento completo.
+
+No se añaden contextos globales, una librería de estado o paquetes de contratos: el formulario controla solo la sesión de su pestaña. Los tipos de la web validan el límite de entrada del backend sin sumar otra carpeta al monorepo.
+
+## Guías y comprobación
+
+La carpeta .agents/skills/vercel-react-best-practices/ de la raíz contiene una copia local de la guía de Vercel, con el documento compilado completo. La entrada se adapta para consultar ese documento sin depender de archivos de reglas separados. No es una instalación global. Next.js aporta además documentación de su versión instalada en node_modules/next/dist/docs/; consultar esa documentación antes de aplicar ejemplos de otras versiones.
+
+Desde la raíz:
+
+```powershell
+npm run format:web
+npm run format:web:check
+npm run typecheck:web
+npm test
+npm run build
+```
+
+Las pruebas originales de escenas, física y puente de regalos usan solo Node. Las pruebas nuevas de la aplicación transpilan TypeScript con la dependencia del proyecto y verifican el protocolo, HTTP, reconexión y cierre de recursos. La compilación de Next verifica además los componentes y las rutas.
+
+La compilación y las pruebas automatizadas no sustituyen una revisión visual en LIVE Studio ni una conexión a un LIVE real.

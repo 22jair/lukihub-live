@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>La bombonera de Navidad · LukiHub Live</title>
+    <link rel="stylesheet" href="../../shared/panel.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="jar-scene" aria-label="Bombonera navideña de regalos">
+      <div class="aura" aria-hidden="true"></div>
+      <div class="snow" id="snow" aria-hidden="true"></div>
+      <div class="jar-assembly" id="jarAssembly">
+        <svg class="jar-back" viewBox="0 0 420 620" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x2="1" y2=".6">
+              <stop stop-color="#fff1d7" />
+              <stop offset=".35" stop-color="#be947c" />
+              <stop offset=".62" stop-color="#fae2c3" />
+              <stop offset="1" stop-color="#b58b76" />
+            </linearGradient>
+            <!-- El tinte va detras de los regalos para conservar sus colores. -->
+            <linearGradient id="glass" x2="1" y2="0">
+              <stop stop-color="#fff1eb" stop-opacity=".24" />
+              <stop offset=".07" stop-color="#f4d8e3" stop-opacity=".1" />
+              <stop offset=".18" stop-color="#241f22" stop-opacity=".36" />
+              <stop offset=".52" stop-color="#241f22" stop-opacity=".28" />
+              <stop offset=".84" stop-color="#241f22" stop-opacity=".36" />
+              <stop offset=".95" stop-color="#f8e1e7" stop-opacity=".1" />
+              <stop offset="1" stop-color="#fff3e7" stop-opacity=".26" />
+            </linearGradient>
+            <linearGradient id="base" x2="0" y2="1">
+              <stop stop-color="#f2d8de" />
+              <stop offset=".5" stop-color="#c395ad" />
+              <stop offset="1" stop-color="#916c88" />
+            </linearGradient>
+          </defs>
+          <path
+            class="glass-body"
+            d="M109 187L109 216C109 244 55 255 55 318V457Q55 533 125 537H295Q365 533 365 457V318C365 255 311 244 311 216V187Z"
+          />
+          <ellipse class="inner-floor" cx="210" cy="515" rx="133" ry="13" />
+          <ellipse class="mouth-back" cx="210" cy="188" rx="103" ry="20" />
+        </svg>
+        <div class="gifts" id="gifts" aria-label="Regalos acumulados"></div>
+        <svg class="jar-front" viewBox="0 0 420 620" aria-hidden="true">
+          <!-- La sombra exterior separa el borde claro de fondos claros y oscuros. -->
+          <path
+            class="body-edge-shadow"
+            d="M109 194V216C109 244 55 255 55 318V457Q55 533 125 537H295Q365 533 365 457V318C365 255 311 244 311 216V194"
+          />
+          <path
+            class="body-outline"
+            d="M109 194V216C109 244 55 255 55 318V457Q55 533 125 537H295Q365 533 365 457V318C365 255 311 244 311 216V194"
+          />
+          <path
+            class="glass-edge-inner"
+            d="M113 204V216C113 246 60 258 60 318V457Q60 528 125 532H295Q360 528 360 457V318C360 258 307 246 307 216V204"
+          />
+          <path class="glass-gloss" d="M92 284Q74 308 75 350V414" />
+          <path class="glass-gloss-soft" d="M344 326V402" />
+          <ellipse class="mouth-rim-shadow" cx="210" cy="192" rx="103" ry="19" />
+          <ellipse class="mouth-rim" cx="210" cy="192" rx="103" ry="19" />
+          <path class="necklace" d="M109 219Q210 253 311 219" />
+          <g class="bow">
+            <path
+              d="M210 235C172 207 158 216 172 231Q184 244 210 239C242 214 261 214 250 232Q231 248 210 239Z"
+            />
+            <path d="M207 240L194 269L207 262L213 271L215 240" />
+            <ellipse cx="211" cy="237" rx="6" ry="7" />
+          </g>
+          <g class="holly">
+            <path
+              d="M277 236Q290 213 312 225L305 231L312 235Q291 249 277 236Z M278 235Q263 212 248 221L253 228L248 232Q260 243 278 235Z"
+            />
+            <circle cx="278" cy="234" r="4" />
+            <circle cx="285" cy="239" r="4" />
+            <circle cx="275" cy="242" r="3.5" />
+          </g>
+          <path class="pedestal" d="M127 534Q210 552 293 534L307 554Q210 583 113 554Z" />
+          <ellipse class="pedestal-top" cx="210" cy="537" rx="87" ry="10" />
+          <path
+            class="pedestal-trim"
+            d="M115 553Q210 579 305 553 M128 560Q210 581 292 560"
+          />
+          <g id="baseLights"></g>
+          <path
+            class="etched-star"
+            d="M210 457L213 467L223 470L213 473L210 483L207 473L197 470L207 467Z"
+          />
+        </svg>
+      </div>
+      <div class="floor-plane" aria-hidden="true"></div>
+      <div class="overflow-gifts" id="overflowGifts" aria-hidden="true"></div>
+      <div class="effect-layer" id="effectLayer" aria-hidden="true"></div>
+      <p id="eventMessage" role="status" hidden></p>
+    </main>
+    <script src="diagnostics.js"></script>
+    <script src="../../shared/core.js"></script>
+    <script src="../../shared/effects.js"></script>
+    <script src="../../shared/physics.js"></script>
+    <script src="../../shared/panel.js"></script>
+    <script src="gifts.js"></script>
+    <script src="script.js"></script>
+    <script src="interactions.js"></script>
+    <script src="live.js"></script>
+  </body>
+</html>

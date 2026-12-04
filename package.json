@@ -1,0 +1,23 @@
+{
+  "name": "lukihub-live",
+  "private": true,
+  "workspaces": [
+    "web",
+    "backend"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=web",
+    "dev:backend": "npm run dev --workspace=backend",
+    "build": "npm run build --workspace=web",
+    "test": "node --test backend/test/*.test.mjs web/test/*.test.cjs",
+    "test:backend": "npm test --workspace=backend",
+    "format:backend": "npm run format --workspace=backend",
+    "format:backend:check": "npm run format:check --workspace=backend",
+    "format:web": "npm run format --workspace=web",
+    "format:web:check": "npm run format:check --workspace=web",
+    "typecheck:web": "npm run typecheck --workspace=web"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

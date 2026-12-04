@@ -1,0 +1,71 @@
+.panel {
+  margin-block: 28px;
+}
+
+.status {
+  padding: 16px;
+  background: #e8ece2;
+  border-radius: 5px;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  margin-block: 28px;
+}
+
+.form input,
+.source input {
+  min-width: 0;
+  padding: 14px;
+  font: inherit;
+  border: 1px solid #bbc3b5;
+  border-radius: 5px;
+}
+
+.source {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-block: 24px;
+}
+
+.source input {
+  width: 100%;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.actions button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.form :disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.notice,
+.error,
+.hint {
+  font-size: 14px;
+}
+
+.notice:empty,
+.error:empty {
+  margin: 0;
+}
+
+.error {
+  color: #943a24;
+}
+
+.hint {
+  color: var(--muted);
+}

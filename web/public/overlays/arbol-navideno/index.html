@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El árbol de los mods · LukiHub Live</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="interactions.css">
+  <link rel="stylesheet" href="../../shared/panel.css">
+</head>
+<body>
+  <main class="tree-scene" aria-label="Árbol navideño de la comunidad">
+    <div class="snow" id="snow" aria-hidden="true"></div>
+    <div class="tree-halo" aria-hidden="true"></div>
+    <header class="tree-top" aria-label="Estrella de Navidad">
+      <svg class="crown-star" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="star-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0"/><stop offset=".38" stop-color="#f6dfb6"/><stop offset=".7" stop-color="#c9a775"/><stop offset="1" stop-color="#fff0d5"/></linearGradient>
+          <radialGradient id="star-aura"><stop stop-color="#ffe8bd" stop-opacity=".28"/><stop offset="1" stop-color="#ffe8bd" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="48" fill="url(#star-aura)"/>
+        <path class="star-frame" d="M50 13 L59 38 L86 39 L65 55 L72 81 L50 66 L28 81 L35 55 L14 39 L41 38 Z"/>
+        <path class="star-inner" d="M50 23 L57 42 L76 43 L61 54 L66 73 L50 62 L34 73 L39 54 L24 43 L43 42 Z"/>
+        <path class="star-facets" d="M50 13 L50 50 L86 39 M50 50 L72 81 M50 50 L28 81 M50 50 L14 39"/>
+        <path class="star-trace" d="M50 13 L59 38 L86 39 L65 55 L72 81 L50 66 L28 81 L35 55 L14 39 L41 38 Z"/>
+        <circle class="star-glint" cx="59" cy="38" r="2"/>
+      </svg>
+    </header>
+    <svg class="light-tree" viewBox="0 0 360 590" aria-hidden="true">
+      <defs><linearGradient id="silk" x1="0" y1="0" x2="1" y2=".8"><stop offset="0" stop-color="#fff3ea" stop-opacity=".85"/><stop offset=".3" stop-color="#dca9c1" stop-opacity=".7"/><stop offset=".57" stop-color="#f5d7df" stop-opacity=".8"/><stop offset="1" stop-color="#aa738f" stop-opacity=".65"/></linearGradient><linearGradient id="wire" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff2da"/><stop offset=".5" stop-color="#edb3d0"/><stop offset="1" stop-color="#ffedf6"/></linearGradient></defs>
+      <path class="outline" d="M180 86 Q148 149 124 188 Q160 180 180 172 Q216 182 237 190 Q261 239 279 270 Q237 265 219 259 Q268 328 306 354 Q264 353 246 347 Q291 412 333 452 Q180 483 27 452 Q69 412 114 347 Q96 353 54 354 Q92 328 141 259 Q123 265 81 270 Q99 239 123 190 Q144 149 180 86Z"/>
+      <g id="branches"></g>
+      <g id="decorations"></g>
+      <path class="garland" d="M161 117 Q225 150 133 177 Q66 208 242 246 Q326 279 105 315 Q20 355 278 400 Q328 425 73 460"/>
+      <path class="travel" d="M161 117 Q225 150 133 177 Q66 208 242 246 Q326 279 105 315 Q20 355 278 400 Q328 425 73 460"/>
+      <g id="bulbs"></g>
+      <path class="trunk" d="M173 472 L173 502 M187 472 L187 502"/>
+    </svg>
+    <div class="mods" id="mods"></div>
+    <div class="spotlight" id="spotlight"><span class="spot-label">TU COMUNIDAD</span><strong id="activeName">22jair</strong><span class="spot-heart" aria-hidden="true">♡</span></div>
+    <div class="presents" aria-hidden="true"><span class="gift gift-one"></span><span class="gift gift-two"></span><span class="gift gift-three"></span></div>
+  </main>
+  <script src="../../shared/profiles.js"></script>
+  <script src="../../shared/core.js"></script>
+  <script src="../../shared/effects.js"></script>
+  <script src="../../shared/panel.js"></script>
+  <script src="script.js"></script>
+  <script src="interactions.js"></script>
+</body>
+</html>

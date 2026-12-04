@@ -1,0 +1,19 @@
+{
+  "name": "@lukihub/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch server.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "format": "prettier --write \"server.mjs\" \"src/**/*.mjs\" \"test/**/*.mjs\"",
+    "format:check": "prettier --check \"server.mjs\" \"src/**/*.mjs\" \"test/**/*.mjs\""
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "tiktok-live-connector": "latest"
+  },
+  "devDependencies": {
+    "prettier": "^3.0.0"
+  }
+}

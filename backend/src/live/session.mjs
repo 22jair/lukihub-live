@@ -1,0 +1,235 @@
+import { randomUUID } from 'node:crypto';
+import { RequestError } from '../errors.mjs';
+
+function parseUsername(input) {
+  const username = String(input ?? '')
+    .trim()
+    .replace(/^@/, '');
+
+  if (!/^[a-zA-Z0-9_.]{1,32}$/.test(username)) {
+    throw new RequestError('Ingresa un usuario de TikTok valido.', 400);
+  }
+
+  return username;
+}
+
+function createConnectionAttempt(username) {
+  return {
+    username,
+    connecting: true,
+    finished: false,
+    connector: null,
+    unsubscribe: null,
+    closing: null,
+  };
+}
+
+/** Una sesion posee el estado y los recursos de un solo streamer. */
+class LiveSession {
+  #createConnector;
+  #subscribers = new Set();
+  #currentAttempt = null;
+  #jarGifts = new Map();
+  #status = {
+    type: 'status',
+    state: 'disconnected',
+    username: '',
+  };
+
+  constructor({ createConnector }) {
+    this.#createConnector = createConnector;
+  }
+
+  get status() {
+    return { ...this.#status };
+  }
+
+  get jarState() {
+    return {
+      type: 'jar-state',
+      gifts: [...this.#jarGifts.values()].map((gift) => ({ ...gift })),
+    };
+  }
+
+  clearJar() {
+    this.#jarGifts.clear();
+    const state = this.jarState;
+    this.#publish(state);
+    return state;
+  }
+
+  subscribe(listener) {
+    this.#subscribers.add(listener);
+
+    return () => this.#subscribers.delete(listener);
+  }
+
+  async connect(input) {
+    const username = parseUsername(input);
+    this.#assertConnectionAvailable();
+
+    const previousAttempt = this.#currentAttempt;
+    const attempt = createConnectionAttempt(username);
+    this.#currentAttempt = attempt;
+    this.#setStatus('connecting', username);
+
+    try {
+      await this.#releaseAttempt(previousAttempt);
+      await this.#connectAttempt(attempt);
+    } catch (error) {
+      await this.#handleConnectionFailure(attempt, error);
+    } finally {
+      attempt.connecting = false;
+    }
+  }
+
+  async disconnect() {
+    const previousAttempt = this.#currentAttempt;
+    this.#currentAttempt = null;
+    this.#setStatus('disconnected', '');
+
+    await this.#releaseAttempt(previousAttempt);
+  }
+
+  simulate() {
+    const gift = {
+      type: 'gift',
+      id: randomUUID(),
+      user: 'Prueba',
+      giftId: 'demo',
+      name: 'Regalo de prueba',
+      count: 1,
+    };
+
+    this.#publish(gift);
+
+    return gift;
+  }
+
+  #assertConnectionAvailable() {
+    if (this.#currentAttempt?.connecting) {
+      throw new RequestError('Ya hay una conexion en curso.', 409);
+    }
+  }
+
+  #isCurrentAttempt(attempt) {
+    return this.#currentAttempt === attempt;
+  }
+
+  async #connectAttempt(attempt) {
+    if (!this.#isCurrentAttempt(attempt)) {
+      return;
+    }
+
+    attempt.connector = await this.#createConnector(attempt.username);
+
+    if (!this.#isCurrentAttempt(attempt)) {
+      await this.#releaseAttempt(attempt);
+      return;
+    }
+
+    const handlers = this.#createEventHandlers(attempt);
+    attempt.unsubscribe = attempt.connector.subscribe(handlers);
+    await attempt.connector.connect();
+
+    if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+      this.#setStatus('connected', attempt.username);
+    }
+  }
+
+  #createEventHandlers(attempt) {
+    return {
+      gift: (event) => this.#publishGift(attempt, event),
+      disconnected: () => this.#finishAttempt(attempt, 'disconnected'),
+      ended: () => this.#finishAttempt(attempt, 'ended'),
+      error: () => this.#reportConnectionError(attempt),
+    };
+  }
+
+  #publishGift(attempt, event) {
+    if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+      this.#publish(event);
+    }
+  }
+
+  #finishAttempt(attempt, state) {
+    if (!this.#isCurrentAttempt(attempt)) {
+      return;
+    }
+
+    attempt.finished = true;
+    this.#setStatus(state, attempt.username);
+  }
+
+  #reportConnectionError(attempt) {
+    if (this.#isCurrentAttempt(attempt)) {
+      this.#setStatus('error', attempt.username);
+    }
+  }
+
+  async #handleConnectionFailure(attempt, error) {
+    // Un rechazo tardio de un intento cancelado no modifica al intento nuevo.
+    if (!this.#isCurrentAttempt(attempt)) {
+      await this.#releaseAttempt(attempt);
+      return;
+    }
+
+    this.#currentAttempt = null;
+    this.#setStatus('error', attempt.username);
+
+    try {
+      await this.#releaseAttempt(attempt);
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Fallo la conexion y su cierre.');
+    }
+
+    throw error;
+  }
+
+  #releaseAttempt(attempt) {
+    if (!attempt) {
+      return Promise.resolve();
+    }
+
+    attempt.unsubscribe?.();
+    attempt.unsubscribe = null;
+
+    if (!attempt.connector) {
+      return Promise.resolve();
+    }
+
+    if (!attempt.closing) {
+      attempt.closing = Promise.resolve().then(() => {
+        return attempt.connector.disconnect();
+      });
+    }
+
+    return attempt.closing;
+  }
+
+  #setStatus(state, username = this.#status.username) {
+    this.#status = { type: 'status', state, username };
+    this.#publish(this.#status);
+  }
+
+  #publish(event) {
+    if (event.type === 'gift') {
+      const key = JSON.stringify([event.giftId, event.imageUrl || '']);
+      const previous = this.#jarGifts.get(key);
+      this.#jarGifts.set(key, {
+        giftId: event.giftId,
+        name: event.name,
+        ...(event.imageUrl ? { imageUrl: event.imageUrl } : {}),
+        count: (previous?.count || 0) + event.count,
+      });
+    }
+
+    for (const listener of this.#subscribers) {
+      listener(event);
+    }
+  }
+}
+
+export function createLiveSession(options) {
+  return new LiveSession(options);
+}

@@ -1,0 +1,59 @@
+const liveStates = ['disconnected', 'connecting', 'connected', 'ended', 'error'] as const;
+
+export type LiveState = (typeof liveStates)[number];
+export type BackendConnection = 'connecting' | 'connected' | 'disconnected';
+export type LiveCommand = 'connect' | 'disconnect' | 'simulate' | 'clear';
+
+export interface BrowserSession {
+  id: string;
+  controlToken: string;
+  viewToken: string;
+}
+
+export interface LiveStatus {
+  type: 'status';
+  state: LiveState;
+  username: string;
+}
+
+const statusLabels: Record<LiveState, string> = {
+  disconnected: 'Sin conexión con TikTok.',
+  connecting: 'Conectando con TikTok.',
+  connected: 'Conectado',
+  ended: 'El live terminó.',
+  error: 'La conexión con TikTok necesita atención.',
+};
+
+export function parseLiveStatus(value: unknown): LiveStatus | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+
+  const event = value as Record<string, unknown>;
+
+  if (
+    event.type !== 'status' ||
+    typeof event.username !== 'string' ||
+    !liveStates.some((state) => state === event.state)
+  ) {
+    return null;
+  }
+
+  return { type: 'status', state: event.state as LiveState, username: event.username };
+}
+
+export function describeLiveStatus(
+  connection: BackendConnection,
+  status: LiveStatus | null,
+): string {
+  if (connection === 'disconnected') {
+    return 'Backend desconectado. Esperando para volver a conectar.';
+  }
+
+  if (connection === 'connecting' || !status) {
+    return 'Buscando el servidor de eventos.';
+  }
+
+  const username = status.username ? ` · @${status.username}` : '';
+  return statusLabels[status.state] + username;
+}
