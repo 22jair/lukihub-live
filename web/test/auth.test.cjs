@@ -53,6 +53,9 @@ function createAuthEnvironment(options = {}) {
   };
   const modules = {
     'server-only': {},
+    '../../features/live/settings-repository': {
+      getLiveSettings: async () => ({ ok: true, username: '' }),
+    },
     'next/headers': { cookies: async () => cookieStore },
     'next/navigation': {
       redirect(target) {

@@ -14,7 +14,17 @@ src/proxy.ts excluye overlays, shared y recursos estaticos. features/auth/proxy.
 
 APP_URL define un origen canonico. Todas las paginas de la web, incluido el inicio, se redirigen a localhost en desarrollo antes de renderizar cuando se abren desde 127.0.0.1. Asi la navegacion de Next no cambia de origen al cargar el login y se conserva la cookie PKCE. Los overlays y sus recursos quedan fuera de este proxy. Host se consulta porque NextURL normaliza las IP de loopback. No se construye el callback a partir de cabeceras de host o de un next arbitrario enviado por el cliente. En produccion configura APP_URL con HTTPS y conserva el Host y protocolo externos en el proxy de despliegue.
 
-Esta etapa no cambia la autenticacion del backend de eventos ni su almacenamiento temporal. El logout termina la sesion de la web; detener TikTok y controlar fuentes por usuario se implementara en el punto 4. La base no recibe tablas nuevas.
+El login no cambia la autenticacion del backend de eventos ni su almacenamiento temporal. El logout termina la sesion de la web; detener TikTok y controlar fuentes por usuario se implementara en el punto 4.
+
+## Configuracion guardada por cuenta
+
+features/live/settings.ts contiene el tipo del resultado y la normalizacion del usuario de TikTok. Acepta el mismo formato que el backend (1 a 32 letras, numeros, puntos o guiones bajos), elimina espacios externos y un @ inicial; el campo vacio permite quitar el nombre guardado.
+
+settings-repository.ts lee y actualiza public.live_settings mediante el cliente autenticado de servidor. settings-actions.ts verifica la identidad en cada envio, valida el campo y utiliza exclusivamente el uid verificado para el upsert. No recibe un propietario del formulario ni necesita una clave service_role. RLS refuerza la propiedad en la base. Los errores propios no filtran detalles de SQL.
+
+/live carga la configuracion despues de verificar la cuenta. Una fila inexistente significa usuario nuevo; un error de lectura muestra Volver a cargar y no se convierte en un formulario vacio. El panel recibe solo initialUsername y usa el uid como key para reiniciar su estado si cambia la cuenta. El formulario usa useActionState para el guardado y conserva el hook de WebSocket separado. Guardar funciona sin el backend de eventos y no llama a connect; solo Conectar LIVE lo hace. La accion revalida /live despues de persistir, sin guardar datos en caches globales ni en localStorage.
+
+El SQL versionado y las pruebas de permisos estan en ../supabase/. Por ahora se persiste el usuario de TikTok; la personalizacion del arbol y la jarra se agregara cuando sus opciones sean editables. Los enlaces permanentes, la propiedad de las sesiones del backend y la desconexion al cambiar de dispositivo quedan para los siguientes puntos.
 
 ## Mapa del código
 

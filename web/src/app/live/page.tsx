@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getAuthState } from '../../features/auth/server';
 import { LiveConnectionPanel } from '../../features/live/components/live-connection-panel';
+import { getLiveSettings } from '../../features/live/settings-repository';
 
 export const metadata: Metadata = {
   title: 'Conectar TikTok LIVE',
@@ -15,6 +16,8 @@ export default async function LivePage() {
     redirect(state.status === 'unavailable' ? '/login?error=session' : '/login');
   }
 
+  const settings = await getLiveSettings(state.user.id);
+
   return (
     <main className="page-width live-page">
       <h1>Conecta tu live.</h1>
@@ -22,7 +25,16 @@ export default async function LivePage() {
         Ingresa el usuario de TikTok que está transmitiendo y abre la jarra en LIVE
         Studio.
       </p>
-      <LiveConnectionPanel />
+      {settings.ok ? (
+        <LiveConnectionPanel key={state.user.id} initialUsername={settings.username} />
+      ) : (
+        <section role="alert">
+          <p>No pudimos cargar tu configuración guardada. Vuelve a intentarlo.</p>
+          <a className="secondary-link" href="/live">
+            Volver a cargar
+          </a>
+        </section>
+      )}
     </main>
   );
 }

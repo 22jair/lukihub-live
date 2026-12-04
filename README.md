@@ -9,7 +9,7 @@ Solo el arbol de la comunidad y la jarra de regalos. El piloto funciona en una P
 | web/ | Aplicacion Next.js/React para catalogo y conexion; escenas autonomas HTML/CSS/JavaScript para LIVE Studio. |
 | backend/ | Servidor Node, WebSocket, conexion con TikTok y boton de regalo de prueba. |
 
-Incluye login con Google mediante Supabase Auth. Los pagos, la configuracion persistente de Live y los enlaces permanentes se implementaran en las siguientes etapas.
+Incluye login con Google mediante Supabase Auth y guarda el usuario de TikTok por cuenta. Los pagos, la personalizacion de overlays y los enlaces permanentes se implementaran en las siguientes etapas.
 
 La estructura de React y la justificacion de las escenas autonomas estan en [web/README.md](web/README.md). El mapa de archivos y el flujo de eventos del backend estan explicados en [backend/README.md](backend/README.md).
 
@@ -47,9 +47,19 @@ En desarrollo, APP_URL=http://localhost:3000. En Supabase, Site URL debe tener e
 
 /login inicia OAuth con Google mediante PKCE. /auth/callback intercambia el codigo y vuelve a /live. Las cookies HttpOnly mantienen los tokens fuera de JavaScript del navegador. Proxy renueva la sesion; las paginas validan al usuario con getUser(). La cabecera muestra nombre y correo verificados. Cerrar sesion usa scope local: termina esta sesion de Supabase, sin cerrar las de otros dispositivos.
 
-El acceso a la pagina /live requiere login. Este paso no vincula todavia las sesiones temporales del backend con la cuenta de Google ni detiene TikTok al cerrar sesion; eso corresponde al punto 4. Los puntos 2 y 3 agregaran la configuracion persistente y los enlaces permanentes. Los overlays conservan sus URLs y su funcionamiento actual.
+El acceso a la pagina /live requiere login. Este paso no vincula todavia las sesiones temporales del backend con la cuenta de Google ni detiene TikTok al cerrar sesion; eso corresponde al punto 4. La configuracion persistente se explica a continuacion; los enlaces permanentes corresponden al punto 3. Los overlays conservan sus URLs y su funcionamiento actual.
 
 Prueba manual: entra a /login, inicia sesion con una cuenta de prueba autorizada en Google, verifica nombre y correo en la cabecera, recarga /live y cierra sesion. Intenta entrar otra vez a /live: debe volver a /login. Repite en otro navegador con otra cuenta. La compilacion y las pruebas con proveedores simulados no sustituyen este consentimiento real de Google.
+
+## Configuracion de Live: segunda etapa
+
+En /live, escribe tu usuario de TikTok y pulsa Guardar configuracion. Se guarda en Supabase asociado al uid autenticado, no a una pestana ni al dispositivo. Se recupera al recargar, cerrar sesion y volver a entrar con la misma cuenta. Dejar el campo vacio y guardar quita el usuario anterior.
+
+Guardar y Conectar LIVE son acciones separadas: guardar no llama al backend de TikTok ni abre un LIVE. Puedes guardar aunque el backend de eventos este apagado. Si la configuracion no se pudo cargar, la pagina muestra un reintento en vez de presentar un formulario vacio que pueda sobrescribirla por error.
+
+La migracion de supabase/migrations/ ya esta aplicada al proyecto de pruebas conectado. Para otro proyecto debe aplicarse antes. Las politicas RLS aislan cada fila por su propietario y no requieren una clave privada de servicio. El esquema y la prueba SQL que se revierte al finalizar estan en [supabase/README.md](supabase/README.md).
+
+Prueba manual: guarda un usuario sin conectar TikTok, recarga /live y comprueba que permanece. Cierra sesion y vuelve con la misma cuenta: debe aparecer el mismo valor. Otra cuenta debe comenzar con su campo vacio y conservar sus propios cambios. Los enlaces y el ciclo de vida de las conexiones siguen siendo temporales hasta los puntos 3 y 4.
 
 ## Fuentes de LIVE Studio
 

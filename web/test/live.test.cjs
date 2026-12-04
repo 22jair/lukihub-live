@@ -199,7 +199,13 @@ test('Los errores de la API se muestran sin confundirlos con fallos de red', asy
 });
 
 test('Las páginas se renderizan en servidor sin necesitar window ni abrir sockets', () => {
-  const { load } = createModuleLoader();
+  const { load } = createModuleLoader(
+    {},
+    {
+      // Fuera de Next se sustituye solo la frontera de la Server Action.
+      '../settings-actions': { saveLiveSettings: async (state) => state },
+    },
+  );
   const { default: Home } = load('../src/app/page.tsx');
   const { LiveConnectionPanel } = load(liveRoot + 'components/live-connection-panel.tsx');
   const catalog = renderToStaticMarkup(React.createElement(Home));
