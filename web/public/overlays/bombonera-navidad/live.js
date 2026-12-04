@@ -29,7 +29,10 @@
     return;
   }
 
-  const host = location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+  const eventsUrl = new URL('/events', location.origin);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(eventsUrl.hostname);
+  if (local && eventsUrl.protocol === 'http:') eventsUrl.port = '4100';
+  eventsUrl.protocol = eventsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
   const pending = new Map();
   const seen = new Set();
   let socket;
@@ -211,7 +214,8 @@
     let current;
 
     try {
-      current = new WebSocket(`ws://${host}:4100/events?${query}`);
+      eventsUrl.search = query.toString();
+      current = new WebSocket(eventsUrl.href);
     } catch {
       scheduleReconnect();
       return;

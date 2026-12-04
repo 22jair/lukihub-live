@@ -1,17 +1,11 @@
 import { LiveSessionChangedError } from './protocol';
 import type { ViewSession, LiveCommand } from './protocol';
 
-export function getBackendUrls(hostname: string) {
-  const host = hostname === 'localhost' ? 'localhost' : '127.0.0.1';
-
-  return {
-    http: `http://${host}:4100`,
-    events: `ws://${host}:4100/events`,
-  };
-}
-
-export function getSessionEventsUrl(hostname: string, session: ViewSession): string {
-  const url = new URL(getBackendUrls(hostname).events);
+export function getSessionEventsUrl(pageOrigin: string, session: ViewSession): string {
+  const url = new URL('/events', pageOrigin);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (local && url.protocol === 'http:') url.port = '4100';
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.search = new URLSearchParams({
     session: session.id,
     token: session.viewToken,

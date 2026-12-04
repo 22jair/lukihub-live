@@ -37,7 +37,7 @@ export function useLiveSession(permanentJarUrl = '') {
           credentials,
         });
         unsubscribe = subscribeToLiveStatus(
-          getSessionEventsUrl(window.location.hostname, credentials),
+          getSessionEventsUrl(window.location.origin, credentials),
           {
             onStatus: setStatus,
             onSessionExpired: () => {
