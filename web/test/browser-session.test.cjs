@@ -5,125 +5,105 @@ const { createModuleLoader } = require('./load-typescript.cjs');
 
 const modulePath = '../src/features/live/browser-session.ts';
 const signal = () => new AbortController().signal;
-
-function credentials() {
-  return {
-    id: randomUUID(),
-    controlToken: randomBytes(32).toString('hex'),
-    viewToken: randomBytes(32).toString('hex'),
-  };
-}
+const credentials = () => ({
+  id: randomUUID(),
+  controlToken: randomBytes(32).toString('hex'),
+  viewToken: randomBytes(32).toString('hex'),
+});
 
 function browser() {
-  const saved = new Map();
   const requests = [];
+  const session = credentials();
   const { load, context } = createModuleLoader({
     window: {
-      location: { hostname: '127.0.0.1', origin: 'http://127.0.0.1:3000' },
       sessionStorage: {
-        getItem: (key) => saved.get(key) ?? null,
-        setItem: (key, value) => saved.set(key, value),
+        getItem() {
+          throw new Error('No debe leerse');
+        },
+        setItem() {
+          throw new Error('No debe escribirse');
+        },
       },
     },
-    async fetch(url, options) {
+    fetch: async (url, options) => {
       requests.push({ url, options });
-      return { ok: true, status: 200, json: async () => credentials() };
+      return { ok: true, json: async () => session };
     },
   });
-  return { ...load(modulePath), context, saved, requests };
+  return { ...load(modulePath), context, requests, load, session };
 }
 
-test('Cada almacenamiento de pestaña obtiene su sesión; recargar reutiliza las credenciales', async () => {
-  const first = browser();
-  const second = browser();
-  const a = await first.getOrCreateBrowserSession(signal());
-  const b = await second.getOrCreateBrowserSession(signal());
-  assert.notEqual(a.id, b.id);
-  assert.equal(first.requests[0].url, 'http://127.0.0.1:4100/sessions');
+test('La sesion se recupera de la cuenta, sin reutilizar credenciales de sessionStorage', async () => {
+  const instance = browser();
+  assert.equal((await instance.getAccountSession(signal())).id, instance.session.id);
+  assert.equal((await instance.getAccountSession(signal())).id, instance.session.id);
+  assert.equal(instance.requests.length, 2);
+  assert.equal(instance.requests[0].url, '/api/live/session');
+  assert.equal(instance.requests[0].options.credentials, 'same-origin');
+  assert.equal(instance.requests[0].options.body, '{}');
+  assert.equal(instance.requests[0].options.headers.authorization, undefined);
+});
 
-  const reloaded = await first.getOrCreateBrowserSession(signal());
-  assert.equal(reloaded.id, a.id);
-  assert.equal(first.requests.length, 2);
-  assert.equal(first.requests[1].url, 'http://127.0.0.1:4100/status');
-  assert.equal(
-    first.requests[1].options.headers.authorization,
-    `Bearer ${a.controlToken}`,
+test('El enlace estable no contiene credenciales temporales ni cambia al renovar la sesion', () => {
+  const { load } = createModuleLoader();
+  const { createPermanentJarUrl } = load('../src/features/live/links.ts');
+  const link = { id: randomUUID(), key: randomBytes(32).toString('hex') };
+  const url = createPermanentJarUrl(
+    { ...link, session: credentials() },
+    'http://localhost:3000',
   );
+  const renewed = createPermanentJarUrl(
+    { ...link, session: credentials() },
+    'http://localhost:3000',
+  );
+  assert.equal(url, renewed);
+  const params = new URL(url).searchParams;
+  assert.equal(params.get('overlay'), link.id);
+  assert.equal(params.get('key'), link.key);
+  assert.equal(params.has('session'), false);
+  assert.equal(params.has('token'), false);
+  assert.equal(new URL(url).hash, '');
 });
 
-test('La jarra lleva únicamente la clave de lectura y no expone la clave de control', async () => {
+test('Un fallo temporal no crea sesiones anonimas por fuera del servidor autenticado', async () => {
   const instance = browser();
-  const session = await instance.getOrCreateBrowserSession(signal());
-  const url = new URL(instance.createJarUrl(session, 'http://127.0.0.1:3000'));
-  const query = url.searchParams;
-  assert.equal(url.pathname, '/overlays/bombonera-navidad/index.html');
-  assert.equal(url.searchParams.get('live'), '1');
-  assert.equal(query.get('session'), session.id);
-  assert.equal(query.get('token'), session.viewToken);
-  assert.ok(!url.href.includes(session.controlToken));
-  assert.equal(url.hash, '');
-  assert.ok(url.search.includes(session.viewToken));
-});
-
-test('Una sesión vencida se reemplaza; un fallo temporal no crea sesiones adicionales', async () => {
-  const instance = browser();
-  const original = await instance.getOrCreateBrowserSession(signal());
-  let creates = 0;
-  instance.context.fetch = async (url) => {
-    if (url.endsWith('/status')) return { ok: false, status: 401 };
-    creates++;
-    return { ok: true, json: async () => credentials() };
+  let requests = 0;
+  instance.context.fetch = async () => {
+    requests++;
+    return { ok: false, json: async () => ({ error: 'Backend no disponible' }) };
   };
-  const renewed = await instance.getOrCreateBrowserSession(signal());
-  assert.notEqual(renewed.id, original.id);
-  assert.equal(creates, 1);
-
-  instance.context.fetch = async () => ({ ok: false, status: 503 });
-  await assert.rejects(instance.getOrCreateBrowserSession(signal()), /recuperar/);
-  assert.equal(creates, 1);
+  await assert.rejects(instance.getAccountSession(signal()), /Backend no disponible/);
+  assert.equal(requests, 1);
 });
 
-test('Una creación abortada no reemplaza las credenciales de un montaje posterior', async () => {
+test('Un montaje cancelado descarta respuestas tardias', async () => {
   const instance = browser();
   let finish;
   instance.context.fetch = () =>
     new Promise((resolve) => {
       finish = resolve;
     });
-  const canceled = new AbortController();
-  const first = instance.getOrCreateBrowserSession(canceled.signal);
-  canceled.abort();
-  instance.context.fetch = async () => ({ ok: true, json: async () => credentials() });
-  const second = await instance.getOrCreateBrowserSession(signal());
+  const controller = new AbortController();
+  const pending = instance.getAccountSession(controller.signal);
+  controller.abort();
   finish({ ok: true, json: async () => credentials() });
-  await first;
-
-  instance.context.fetch = async () => ({ ok: true });
-  assert.equal((await instance.getOrCreateBrowserSession(signal())).id, second.id);
+  await assert.rejects(pending, { name: 'AbortError' });
 });
 
-test('Almacenamiento bloqueado o corrupto no mezcla sesiones ni rompe la inicialización', async () => {
+test('Cambiar de cuenta consulta de nuevo al servidor y no conserva la identidad anterior', async () => {
   const instance = browser();
-  instance.saved.set('lukihub-live.session.v1', '{invalid');
-  assert.ok(await instance.getOrCreateBrowserSession(signal()));
-  instance.context.window.sessionStorage = {
-    getItem() {
-      throw new Error('storage blocked');
-    },
-    setItem() {
-      throw new Error('storage blocked');
-    },
-  };
-  assert.ok(await instance.getOrCreateBrowserSession(signal()));
-  assert.equal(instance.parseBrowserSession({ id: 'not-a-session' }), null);
+  const first = await instance.getAccountSession(signal());
+  const second = credentials();
+  instance.context.fetch = async () => ({ ok: true, json: async () => second });
+  assert.equal((await instance.getAccountSession(signal())).id, second.id);
+  assert.notEqual(first.id, second.id);
 });
 
-test('Una respuesta sin credenciales completas nunca habilita la jarra', async () => {
+test('Una respuesta incompleta nunca habilita los controles', async () => {
   const instance = browser();
   instance.context.fetch = async () => ({
     ok: true,
     json: async () => ({ id: 'missing-keys' }),
   });
-  await assert.rejects(instance.getOrCreateBrowserSession(signal()), /no valida/);
-  assert.equal(instance.saved.size, 0);
+  await assert.rejects(instance.getAccountSession(signal()), /válida/);
 });

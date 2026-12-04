@@ -10,6 +10,23 @@ export interface BrowserSession {
   viewToken: string;
 }
 
+export function parseBrowserSession(value: unknown): BrowserSession | null {
+  if (!value || typeof value !== 'object') return null;
+  const session = value as Record<string, unknown>;
+  const validId =
+    typeof session.id === 'string' &&
+    /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(session.id);
+  const validToken = (token: unknown): token is string =>
+    typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+  if (!validId || !validToken(session.controlToken) || !validToken(session.viewToken))
+    return null;
+  return {
+    id: session.id as string,
+    controlToken: session.controlToken,
+    viewToken: session.viewToken,
+  };
+}
+
 export interface LiveStatus {
   type: 'status';
   state: LiveState;

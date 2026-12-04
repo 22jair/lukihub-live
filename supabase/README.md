@@ -8,4 +8,4 @@ Cada solicitud de la web utiliza el cliente Supabase de servidor con la sesion d
 
 tests/live_settings.sql comprueba la escritura, upsert, lectura, borrado del nombre guardado, validacion y aislamiento de dos identidades usando los roles reales authenticated y anon. Se ejecuta con permisos de administrador en el SQL Editor o mediante la conexion de administracion. Crea cuentas temporales dentro de una transaccion y hace ROLLBACK; no conserva cuentas ni configuraciones de prueba.
 
-La base almacena configuracion, no el estado conectado. Guardar o leer la fila no inicia un LIVE. La asociacion del backend de eventos con la cuenta, los enlaces permanentes y el cierre de conexiones se implementaran en las etapas siguientes.
+La tabla live_settings almacena configuracion, no el estado conectado. Guardar el usuario no inicia un LIVE. live_overlay_links conserva ahora el enlace permanente y la asociacion de su sesion temporal; el cierre de conexiones al cerrar sesion se implementara en el punto 4.

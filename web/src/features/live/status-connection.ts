@@ -4,6 +4,7 @@ import type { BackendConnection, LiveStatus } from './protocol';
 interface StatusObserver {
   onStatus: (status: LiveStatus) => void;
   onConnection: (connection: BackendConnection) => void;
+  onSessionExpired?: () => void;
 }
 
 /** Posee un socket y su temporizador; la función devuelta libera ambos. */
@@ -65,7 +66,15 @@ export function subscribeToLiveStatus(url: string, observer: StatusObserver): ()
     };
 
     currentSocket.onerror = () => currentSocket.close();
-    currentSocket.onclose = scheduleReconnect;
+    currentSocket.onclose = (event) => {
+      if (disposed) return;
+      if (event?.code === 4401 && observer.onSessionExpired) {
+        observer.onConnection('disconnected');
+        observer.onSessionExpired();
+        return;
+      }
+      scheduleReconnect();
+    };
   }
 
   observer.onConnection('connecting');

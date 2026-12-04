@@ -53,6 +53,13 @@ function createAuthEnvironment(options = {}) {
   };
   const modules = {
     'server-only': {},
+    '../../features/live/links-repository': {
+      getOrCreateJarLink: async () => ({
+        id: '12345678-1234-4234-8234-123456789abc',
+        key: 'a'.repeat(64),
+        session: null,
+      }),
+    },
     '../../features/live/settings-repository': {
       getLiveSettings: async () => ({ ok: true, username: '' }),
     },

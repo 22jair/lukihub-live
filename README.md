@@ -1,6 +1,6 @@
 # LukiHub Live — MVP
 
-Solo el arbol de la comunidad y la jarra de regalos. El piloto funciona en una PC y admite sesiones independientes por pestaña o navegador. La guia ../lukihub-live-basic/ permanece intacta.
+Solo el arbol de la comunidad y la jarra de regalos. El piloto funciona en una PC; cada cuenta conserva su configuracion, enlace y sesion publicada. La guia ../lukihub-live-basic/ permanece intacta.
 
 ## Estructura minima
 
@@ -9,7 +9,7 @@ Solo el arbol de la comunidad y la jarra de regalos. El piloto funciona en una P
 | web/ | Aplicacion Next.js/React para catalogo y conexion; escenas autonomas HTML/CSS/JavaScript para LIVE Studio. |
 | backend/ | Servidor Node, WebSocket, conexion con TikTok y boton de regalo de prueba. |
 
-Incluye login con Google mediante Supabase Auth y guarda el usuario de TikTok por cuenta. Los pagos, la personalizacion de overlays y los enlaces permanentes se implementaran en las siguientes etapas.
+Incluye login con Google, usuario de TikTok guardado por cuenta y un enlace permanente privado para la jarra. Los pagos y la personalizacion de overlays se implementaran en las siguientes etapas.
 
 La estructura de React y la justificacion de las escenas autonomas estan en [web/README.md](web/README.md). El mapa de archivos y el flujo de eventos del backend estan explicados en [backend/README.md](backend/README.md).
 
@@ -35,7 +35,7 @@ En otra terminal:
 npm run dev:web
 ```
 
-Abre http://localhost:3000/login, pulsa Continuar con Google y accede a Conectar TikTok LIVE (/live). La ruta anterior /live.html redirige a /live. Cada pestaña crea su sesión. Ingresa el usuario de TikTok en vivo y utiliza Abrir mi jarra o copia Tu enlace para LIVE Studio. Abre esa jarra antes de enviar regalos de prueba.
+Abre http://localhost:3000/login, pulsa Continuar con Google y accede a Conectar TikTok LIVE (/live). La ruta anterior /live.html redirige a /live. Copia el enlace permanente de tu cuenta y abre esa jarra antes de enviar regalos de prueba.
 
 ## Login con Google: primera etapa
 
@@ -47,7 +47,7 @@ En desarrollo, APP_URL=http://localhost:3000. En Supabase, Site URL debe tener e
 
 /login inicia OAuth con Google mediante PKCE. /auth/callback intercambia el codigo y vuelve a /live. Las cookies HttpOnly mantienen los tokens fuera de JavaScript del navegador. Proxy renueva la sesion; las paginas validan al usuario con getUser(). La cabecera muestra nombre y correo verificados. Cerrar sesion usa scope local: termina esta sesion de Supabase, sin cerrar las de otros dispositivos.
 
-El acceso a la pagina /live requiere login. Este paso no vincula todavia las sesiones temporales del backend con la cuenta de Google ni detiene TikTok al cerrar sesion; eso corresponde al punto 4. La configuracion persistente se explica a continuacion; los enlaces permanentes corresponden al punto 3. Los overlays conservan sus URLs y su funcionamiento actual.
+El acceso a /live requiere login. Next asocia una sesion temporal del backend al enlace de la cuenta, pero cerrar sesion todavia no detiene TikTok ni revoca otros dispositivos: eso corresponde al punto 4. La configuracion persistente y el enlace permanente se explican a continuacion.
 
 Prueba manual: entra a /login, inicia sesion con una cuenta de prueba autorizada en Google, verifica nombre y correo en la cabecera, recarga /live y cierra sesion. Intenta entrar otra vez a /live: debe volver a /login. Repite en otro navegador con otra cuenta. La compilacion y las pruebas con proveedores simulados no sustituyen este consentimiento real de Google.
 
@@ -59,7 +59,15 @@ Guardar y Conectar LIVE son acciones separadas: guardar no llama al backend de T
 
 La migracion de supabase/migrations/ ya esta aplicada al proyecto de pruebas conectado. Para otro proyecto debe aplicarse antes. Las politicas RLS aislan cada fila por su propietario y no requieren una clave privada de servicio. El esquema y la prueba SQL que se revierte al finalizar estan en [supabase/README.md](supabase/README.md).
 
-Prueba manual: guarda un usuario sin conectar TikTok, recarga /live y comprueba que permanece. Cierra sesion y vuelve con la misma cuenta: debe aparecer el mismo valor. Otra cuenta debe comenzar con su campo vacio y conservar sus propios cambios. Los enlaces y el ciclo de vida de las conexiones siguen siendo temporales hasta los puntos 3 y 4.
+Prueba manual: guarda un usuario sin conectar TikTok, recarga /live y comprueba que permanece. Cierra sesion y vuelve con la misma cuenta: deben aparecer el mismo valor y enlace. Otra cuenta conserva su propia configuracion y jarra.
+
+## Enlace permanente de la jarra: tercera etapa
+
+/live crea o recupera el enlace de tu cuenta y lo muestra incluso si el backend esta apagado. Copia una vez el nuevo enlace permanente en LIVE Studio. Al volver a iniciar sesion aparece el mismo. Otro usuario obtiene su propia jarra.
+
+El enlace resuelve las credenciales de lectura actuales. Si reinicias el backend, prepara la conexion desde /live y pulsa Conectar LIVE otra vez; no reemplaces la URL en LIVE Studio. El contenido acumulado sigue siendo temporal. Cerrar sesion y controlar el cambio de dispositivo se implementara en el punto 4.
+
+El flujo, la separacion de claves y los pasos de prueba estan en [docs/permanent-jar-links.md](docs/permanent-jar-links.md). Las migraciones ya estan aplicadas al proyecto de pruebas conectado; en otro proyecto deben aplicarse antes. No se requieren nuevas dependencias ni claves privadas de servicio.
 
 ## Fuentes de LIVE Studio
 
@@ -82,10 +90,10 @@ El contador de rachas se toma al finalizar, sin sumar sus actualizaciones acumul
 
 1. Abre /live en una pestaña y conecta una cuenta de TikTok.
 2. Abre su enlace personal de jarra y prueba un regalo.
-3. Abre otra pestaña nueva o un navegador distinto, conecta otra cuenta y abre su jarra.
+3. Abre otro navegador con otra cuenta de Google, conecta otro LIVE y abre su jarra.
 4. Cada jarra recibe solo los regalos de su sesión. Cambiar o desconectar una cuenta no modifica la otra.
 
-Las credenciales se guardan en sessionStorage: una recarga conserva la sesión. Duplicar una pestaña puede copiar ese almacenamiento y compartir la misma sesión; para una sesión independiente usa una pestaña nueva sin duplicarla. El enlace de la jarra se puede usar en LIVE Studio aunque sea otro navegador: identifica explícitamente qué sesión observar y no depende de cookies.
+Las credenciales del backend se recuperan mediante la cuenta autenticada, sin sessionStorage. Dos paneles de la misma cuenta comparten la sesion publicada; para probar aislamiento usa cuentas de Google distintas. La fuente permanente no depende de cookies y solo recibe credenciales de lectura.
 
 Las sesiones son anónimas y se guardan solo en memoria del backend. Reiniciarlo invalida los enlaces: recarga el panel y copia el nuevo. Al cerrar todas las ventanas de una sesión, se libera después de cinco minutos sin actividad, revisados una vez por minuto. Una jarra abierta mantiene su sesión aunque cierres el panel. Hay un límite de 100 sesiones en memoria para este piloto; no representa una capacidad de carga medida.
 

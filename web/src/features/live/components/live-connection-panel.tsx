@@ -11,8 +11,10 @@ import styles from './live-connection-panel.module.css';
 
 export function LiveConnectionPanel({
   initialUsername = '',
+  permanentJarUrl = '',
 }: {
   initialUsername?: string;
+  permanentJarUrl?: string;
 }) {
   const [username, setUsername] = useState(initialUsername);
   const [saveState, saveAction, saving] = useActionState(
@@ -28,8 +30,9 @@ export function LiveConnectionPanel({
     runCommand,
     jarUrl,
     retryInitialization,
-  } = useLiveSession();
-  const busy = pendingCommand !== null || !jarUrl;
+    isReady,
+  } = useLiveSession(permanentJarUrl);
+  const busy = pendingCommand !== null || !isReady;
   const diagnosticUrl = jarUrl ? new URL(jarUrl) : null;
   diagnosticUrl?.searchParams.set('debug', '1');
 
@@ -118,20 +121,24 @@ export function LiveConnectionPanel({
       <p className={styles.notice} role="status">
         {notice}
       </p>
-      {!jarUrl && error ? (
+      {!isReady && error ? (
         <button className="secondary-link" type="button" onClick={retryInitialization}>
           Reintentar conexión
         </button>
       ) : null}
       {jarUrl ? (
         <div className={styles.source}>
-          <label htmlFor="jar-url">Tu enlace para LIVE Studio</label>
+          <label htmlFor="jar-url">Tu enlace permanente para LIVE Studio</label>
           <input
             id="jar-url"
             value={jarUrl}
             readOnly
             onFocus={(event) => event.target.select()}
           />
+          <p className={styles.hint}>
+            Cópialo una sola vez. Este enlace es privado y permanece igual al volver a
+            entrar.
+          </p>
           <a
             className="primary-link"
             href={jarUrl}
@@ -158,9 +165,9 @@ export function LiveConnectionPanel({
       </p>
       <OverlayResolutionGuide size={GIFT_JAR_SIZE} />
       <p className={styles.hint}>
-        Esta pestaña tiene su propia conexión. Otro navegador o una pestaña nueva puede
-        conectar otro LIVE. El mismo enlace recupera los regalos acumulados de su sesión,
-        también al abrirlo en LIVE Studio. La sesión se pierde al reiniciar el backend.
+        Tu cuenta conserva el enlace. Si reinicias el backend, vuelve a preparar la
+        conexión desde este panel y pulsa Conectar LIVE; LIVE Studio conserva la misma
+        URL. El contenido acumulado de la jarra todavía se guarda solo en memoria.
       </p>
     </section>
   );

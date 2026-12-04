@@ -9,15 +9,22 @@ const code = fs.readFileSync(
   'utf8',
 );
 
-function viewer(search = '?live=1&session=source-session&token=view-key', hash = '') {
+function viewer(
+  search = '?live=1&session=source-session&token=view-key',
+  hash = '',
+  options = {},
+) {
   const sockets = [];
   const rendered = [];
   const messages = [];
   const retries = new Map();
   let cleared = 0;
+  let leave;
   const context = {
     location: { search, hash, hostname: '127.0.0.1' },
     URLSearchParams,
+    AbortController,
+    fetch: options.fetch,
     JarDiagnostics: { set: (text) => messages.push(text) },
     GiftJar: {
       clear() {
@@ -47,7 +54,9 @@ function viewer(search = '?live=1&session=source-session&token=view-key', hash =
       return id;
     },
     clearTimeout: (id) => retries.delete(id),
-    addEventListener() {},
+    addEventListener(_, callback) {
+      leave = callback;
+    },
     console,
   };
   context.window = context;
@@ -62,6 +71,7 @@ function viewer(search = '?live=1&session=source-session&token=view-key', hash =
     rendered,
     messages,
     retries,
+    leave: () => leave(),
     get cleared() {
       return cleared;
     },
@@ -70,6 +80,84 @@ function viewer(search = '?live=1&session=source-session&token=view-key', hash =
     },
   };
 }
+
+test('Una fuente permanente resuelve sin cookies y recibe una sesion nueva con la misma URL', async () => {
+  const id = '12345678-1234-4234-8234-123456789abc';
+  const key = 'a'.repeat(64);
+  const search = '?live=1&overlay=' + id + '&key=' + key;
+  let current = {
+    session: '11111111-1111-4111-8111-111111111111',
+    token: 'b'.repeat(64),
+  };
+  const calls = [];
+  const source = viewer(search, '', {
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, json: async () => current };
+    },
+  });
+  await new Promise(setImmediate);
+  assert.equal(source.sockets.length, 1);
+  assert.equal(calls[0].url, '/api/overlay-source/' + id);
+  assert.equal(calls[0].options.credentials, 'omit');
+  assert.equal(calls[0].options.headers.authorization, 'Bearer ' + key);
+  assert.match(source.sockets[0].url, /11111111-1111/);
+  source.sockets[0].onclose({ code: 4401 });
+  assert.equal(source.retries.size, 1);
+  current = { session: '22222222-2222-4222-8222-222222222222', token: 'c'.repeat(64) };
+  const [timer, retry] = source.retries.entries().next().value;
+  source.retries.delete(timer);
+  retry();
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.headers.authorization, 'Bearer ' + key);
+  assert.match(source.sockets[1].url, /22222222-2222/);
+  assert.equal(source.retries.size, 0);
+  source.leave();
+});
+
+test('El enlace permanente espera la preparacion del panel y una clave invalida no abre sockets', async () => {
+  const pending = viewer('?live=1&overlay=own-id&key=private-key', '', {
+    fetch: async () => ({ ok: true, json: async () => ({ session: null, token: null }) }),
+  });
+  await new Promise(setImmediate);
+  assert.equal(pending.sockets.length, 0);
+  assert.equal(pending.retries.size, 1);
+  assert.match(pending.messages.at(-1), /panel de Live/);
+  pending.leave();
+  const invalid = viewer('?live=1&overlay=own-id&key=wrong-key', '', {
+    fetch: async () => ({ ok: false, status: 404 }),
+  });
+  await new Promise(setImmediate);
+  assert.equal(invalid.sockets.length, 0);
+  assert.equal(invalid.retries.size, 0);
+  assert.match(invalid.messages.at(-1), /incorrecto/);
+  invalid.leave();
+});
+
+test('Cerrar la fuente cancela la resolucion y descarta respuestas tardias', async () => {
+  let finish, signal;
+  const source = viewer('?live=1&overlay=own-id&key=private-key', '', {
+    fetch: (_, options) => {
+      signal = options.signal;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  });
+  source.leave();
+  assert.equal(signal.aborted, true);
+  finish({
+    ok: true,
+    json: async () => ({
+      session: '11111111-1111-4111-8111-111111111111',
+      token: 'a'.repeat(64),
+    }),
+  });
+  await new Promise(setImmediate);
+  assert.equal(source.sockets.length, 0);
+  assert.equal(source.retries.size, 0);
+});
 
 test('La fuente lee la URL completa sin cookies ni almacenamiento, también sin fragmento', () => {
   const external = viewer();
