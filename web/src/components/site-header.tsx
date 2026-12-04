@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { AccountMenu } from '../features/auth/components/account-menu';
+import styles from '../features/auth/components/auth.module.css';
 
 export function SiteHeader() {
   return (
@@ -8,9 +10,12 @@ export function SiteHeader() {
         <span className="brand-name">LukiHub</span>
         <span className="brand-label">Live</span>
       </Link>
-      <Link className="header-link" href="/live">
-        Conectar TikTok LIVE
-      </Link>
+      <div className={styles.headerActions}>
+        <Link className="header-link" href="/live" prefetch={false}>
+          Conectar TikTok LIVE
+        </Link>
+        <AccountMenu />
+      </div>
     </header>
   );
 }

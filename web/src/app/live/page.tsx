@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { getAuthState } from '../../features/auth/server';
 import { LiveConnectionPanel } from '../../features/live/components/live-connection-panel';
 
 export const metadata: Metadata = {
@@ -6,7 +8,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function LivePage() {
+export default async function LivePage() {
+  const state = await getAuthState();
+
+  if (state.status !== 'authenticated') {
+    redirect(state.status === 'unavailable' ? '/login?error=session' : '/login');
+  }
+
   return (
     <main className="page-width live-page">
       <h1>Conecta tu live.</h1>
