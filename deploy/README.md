@@ -96,10 +96,10 @@ La configuración anterior se guardó en /root/live.lukihub.com.bak-202612040935
 
 [nginx-live.conf.example](nginx-live.conf.example) incorpora el ajuste para nuevas instalaciones. En el sitio que ya tiene HTTPS, integrar las directivas conservando el bloque y las rutas de certificados añadidos por Certbot. Validar con nginx -t antes de recargar.
 
-### Verificación pendiente con el usuario
+### Verificación con el usuario
 
-- Iniciar un login nuevo con Google y confirmar que llega a /live con la cuenta correcta. Un 303 sin completar Google no verifica ese flujo.
-- Abrir el enlace permanente sin cookies, enviar un regalo simulado y verificar que aparece. El upgrade 101 aún requiere comprobar la autorización y la entrega de eventos.
+- Tras corregir Nginx, el usuario confirmó que el flujo web funciona. Esa confirmación sigue a la prueba solicitada de login Google, apertura de la jarra y regalo simulado; no es una medición automática del agente.
+- Para nuevas instalaciones, repetir login Google, abrir una fuente sin cookies y enviar un regalo simulado. Los códigos 303 y 101 por sí solos no verifican la sesión y la entrega de eventos.
 - Conectar un LIVE real y comprobar regalos de TikTok.
 - Verificar cierre explícito y reemplazo de login con dos navegadores.
 - Confirmar la resolución DNS desde el VPS después de expirar la caché negativa.

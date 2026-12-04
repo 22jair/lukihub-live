@@ -27,3 +27,14 @@ Evita descargar el historial y crear numerosos cuerpos físicos al abrir el enla
 La recarga pierde el contenido visual; dos ventanas abiertas en momentos distintos pueden mostrar cantidades diferentes. Los regalos recibidos mientras una fuente estaba cerrada o sin conexión no se recuperan. No hay un total histórico sincronizado entre ventanas.
 
 El botón Vaciar mi jarra sí limpia todas las fuentes conectadas de esa sesión y el acumulado de Node. Reiniciar Node elimina ese acumulado. El enlace permanente se conserva.
+
+## Rendimiento en la PC de quien transmite
+
+El objetivo es que Ari pueda usar la jarra junto con el juego y LIVE Studio con el menor consumo posible, conservando el diseño. Esta optimización todavía no está implementada.
+
+La revisión encontró que la física deja de ejecutarse cuando todas las piezas reposan. Con más de 120 piezas, la simulación usa pasos de 30 Hz, aunque el dibujo aún se solicita mediante requestAnimationFrame. La acumulación del rebalse en el piso no tiene un límite explícito.
+
+- [ ] Definir y aplicar una retención visual para el rebalse, conservando las caídas y sin reordenar la pila.
+- [ ] Evitar actualizar el transform de regalos inmóviles y repetir cálculos de superficie sin cambios.
+- [ ] Medir CPU, memoria y fluidez en la PC de Ari con el juego y LIVE Studio abiertos, incluyendo una transmisión prolongada.
+- [ ] Comprobar que las mejoras conserven cantidades de eventos, imágenes y limpieza de recursos al cerrar o vaciar la fuente.
