@@ -24,7 +24,15 @@ settings-repository.ts lee y actualiza public.live_settings mediante el cliente 
 
 /live carga la configuracion despues de verificar la cuenta. Una fila inexistente significa usuario nuevo; un error de lectura muestra Volver a cargar y no se convierte en un formulario vacio. El panel recibe solo initialUsername y usa el uid como key para reiniciar su estado si cambia la cuenta. El formulario usa useActionState para el guardado y conserva el hook de WebSocket separado. Guardar funciona sin el backend de eventos y no llama a connect; solo Conectar LIVE lo hace. La accion revalida /live despues de persistir, sin guardar datos en caches globales ni en localStorage.
 
-El SQL versionado y las pruebas de permisos estan en ../supabase/. Por ahora se persiste el usuario de TikTok; la personalizacion del arbol y la jarra se agregara cuando sus opciones sean editables. Los enlaces permanentes, la propiedad de las sesiones del backend y la desconexion al cambiar de dispositivo quedan para los siguientes puntos.
+El SQL versionado y las pruebas de permisos estan en ../supabase/. Por ahora se persiste el usuario de TikTok; la personalizacion del arbol y la jarra se agregara cuando sus opciones sean editables. La desconexion al cerrar sesion o cambiar de dispositivo queda para el punto 4.
+
+## Enlace permanente de la jarra
+
+/live recupera la configuracion y el enlace de cuenta en paralelo despues de verificar la identidad. El panel recibe la URL permanente; un POST autenticado a api/live/session recupera la sesion temporal. Ya no se guardan claves de control en sessionStorage ni se crea una identidad anonima por navegador. La cuenta comparte su sesion publicada y una comparacion atomica evita carreras entre pestanas.
+
+La fuente resuelve sus credenciales de lectura mediante api/overlay-source/[id], con una clave independiente y sin cookies. Ese endpoint queda fuera del proxy de login. El renderer conserva el soporte de enlaces temporales anteriores; los nuevos se recuperan al reconectar sin editar la URL en LIVE Studio. No se modificaron el diseno ni la fisica de la jarra o el arbol.
+
+El flujo completo y las decisiones de permisos estan en [../docs/permanent-jar-links.md](../docs/permanent-jar-links.md). El backend Node sigue usando su registro de sesiones; Next asocia una de ellas al enlace de la cuenta. La siguiente etapa controlara el cierre de esas conexiones.
 
 ## Mapa del código
 
@@ -38,7 +46,7 @@ El SQL versionado y las pruebas de permisos estan en ../supabase/. Por ahora se 
 | src/features/live/components/ | Formulario React y estilos propios mediante CSS Modules. |
 | src/features/live/use-live-session.ts | Estado de la interfaz, comandos y limpieza al desmontar. |
 | src/features/live/api.ts | URLs locales, cabeceras de sesión, solicitudes HTTP y mensajes de error. |
-| src/features/live/browser-session.ts | Recupera o crea la sesión de la pestaña y construye el enlace de jarra con clave de lectura. |
+| src/features/live/browser-session.ts | Recupera desde Next las credenciales temporales de la cuenta autenticada. |
 | src/features/live/protocol.ts | Tipos, validación de estados recibidos y textos para mostrarlos. |
 | src/features/live/status-connection.ts | WebSocket, reconexión y cierre de recursos. No depende de React. |
 | public/overlays/ | Documentos y motores del árbol y la jarra. |
@@ -50,7 +58,7 @@ La ruta anterior /live.html redirige a /live para conservar los enlaces existent
 
 El catálogo, las tarjetas y el layout son Server Components: no necesitan estado del navegador. Next.js entrega su contenido renderizado y solo añade la interactividad necesaria para navegar.
 
-El formulario de TikTok es un Client Component porque tiene estado, eventos y un WebSocket. La interfaz usa un hook; las solicitudes y el transporte tienen módulos propios. Cada pestaña nueva tiene credenciales propias, guardadas en sessionStorage, y un WebSocket autorizado para su sesión. El backend mantiene una sesión de TikTok por cada identidad anónima.
+El formulario de TikTok es un Client Component porque tiene estado, eventos y un WebSocket. El hook obtiene las credenciales de la cuenta desde Next y posee el socket; el repositorio mantiene el enlace permanente y la asociacion de la sesion temporal. El backend conserva su registro de sesiones y sus limites del piloto.
 
 El WebSocket es la fuente del estado de TikTok. Las respuestas HTTP confirman acciones y muestran errores, pero no reemplazan un estado más reciente recibido por el socket. El estado de la conexión con el backend se representa por separado: perder el backend no debe seguir mostrando que todo está conectado.
 
@@ -58,15 +66,15 @@ Al desmontar el panel se cierra el socket, se cancela su temporizador de reconex
 
 ## Cómo se separan dos navegadores
 
-El panel solicita POST /sessions al backend y recibe un identificador, una clave de control y otra de lectura. HTTP envía el identificador y la clave de control en cabeceras; el socket del panel y la jarra usan la clave de lectura. El servidor comprueba las credenciales y distribuye eventos solo a los sockets de esa sesión.
+Next solicita POST /sessions al backend cuando la cuenta no tiene una sesion temporal valida y la asocia a su enlace permanente. El panel obtiene las credenciales desde POST /api/live/session, que verifica la cuenta; despues envia comandos al backend con sus claves temporales. La fuente resuelve solo lectura desde GET /api/overlay-source/[id].
 
-La URL nueva de la jarra contiene el identificador y la clave de lectura en los parámetros session y token de la consulta. No incluye la clave que permite conectar, desconectar o simular. Así la fuente no depende de conservar un fragmento al procesar la URL. Los enlaces antiguos con # siguen siendo compatibles. La consulta sí llega al servidor web: contiene una clave de lectura temporal y debe omitirse de registros públicos. El HTML y las respuestas de las escenas usan Referrer-Policy: no-referrer para no enviarla como referente al cargar recursos. Compartir ese enlace permite observar la misma sesión; no debe tratarse como un enlace público.
+La URL permanente contiene overlay y key. Esa clave autoriza exclusivamente la resolucion de lectura. Los enlaces anteriores con session/token en consulta o fragmento siguen siendo compatibles, pero caducan con su sesion. Referrer-Policy no-referrer evita enviar la clave como referente al cargar recursos. No compartir el enlace privado.
 
 Una URL genérica de jarra solo muestra la escena. El catálogo dirige Conectar mi jarra a /live para generar el enlace correcto; el panel manual de efectos sigue funcionando sin sesión.
 
-Recargar /live reutiliza la sesión si el backend todavía la conserva. Si expiró o el backend reinició, se genera otra y hay que actualizar la fuente de LIVE Studio. Un error temporal del servidor no se interpreta como una sesión vencida. Si sessionStorage está bloqueado, el panel puede trabajar en memoria, pero no conservará las credenciales al recargar.
+Recargar /live comprueba la sesion publicada de la cuenta. Si vencio, Next crea otra y actualiza la asociacion sin modificar el enlace permanente. Un fallo temporal no crea otra identidad. La fuente resuelve las credenciales de lectura antes de cada reconexion; el panel detecta el cierre 4401 y recupera su sesion desde Next.
 
-Una pestaña duplicada puede heredar sessionStorage y compartir la sesión. Para probar cuentas independientes, abre /live en una pestaña nueva sin duplicar la anterior o en otro navegador. La pagina /live exige login de LukiHub. La conexion de TikTok sigue siendo la sesion anonima de prueba de este backend: asociarla al uid autenticado corresponde al punto 4. Se conecta al LIVE publico del nombre ingresado.
+Dos paneles de la misma cuenta comparten su sesion publicada. Para probar aislamiento inicia sesion con cuentas de Google diferentes. Cerrar la cuenta todavia no detiene TikTok ni revoca el control en otro dispositivo; esa politica corresponde al punto 4.
 
 ## Diagnóstico de fuentes externas
 
@@ -115,7 +123,7 @@ El botón de regalo de prueba y el panel ?panel=1 siguen siendo demostraciones l
 
 Si más adelante una escena necesita edición dentro de la aplicación, configuración compartida o composición con otros componentes, se puede migrar su estructura visual a React. Antes hay que cambiar el motor para que reciba un elemento raíz y exponga mount, operaciones y destroy. El componente obtiene la raíz con un ref y monta y destruye el motor desde un efecto. React controla el contenedor; el motor controla únicamente sus nodos internos. No se deben cargar los scripts actuales directamente dentro de React: hoy usan document, variables globales y ciclos de vida de documento completo.
 
-No se añaden contextos globales, una librería de estado o paquetes de contratos: el formulario controla solo la sesión de su pestaña. Los tipos de la web validan el límite de entrada del backend sin sumar otra carpeta al monorepo.
+No se anaden contextos globales, una libreria de estado o paquetes de contratos. Cada hook posee su conexion y sus recursos; los tipos validan los limites HTTP y WebSocket. La base es la autoridad para recuperar el enlace de cada cuenta.
 
 ## Guías y comprobación
 

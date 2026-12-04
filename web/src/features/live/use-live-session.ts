@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { describeCommandError, getSessionEventsUrl, sendLiveCommand } from './api';
-import { createJarUrl, getOrCreateBrowserSession } from './browser-session';
+import { getAccountSession } from './browser-session';
 import type {
   BackendConnection,
   BrowserSession,
@@ -13,10 +13,9 @@ import { subscribeToLiveStatus } from './status-connection';
 
 interface ReadySession {
   credentials: BrowserSession;
-  jarUrl: string;
 }
 
-export function useLiveSession() {
+export function useLiveSession(permanentJarUrl = '') {
   const [ready, setReady] = useState<ReadySession | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<LiveStatus | null>(null);
@@ -32,7 +31,7 @@ export function useLiveSession() {
 
     async function initialize() {
       try {
-        const credentials = await getOrCreateBrowserSession(controller.signal);
+        const credentials = await getAccountSession(controller.signal);
 
         if (controller.signal.aborted) {
           return;
@@ -40,12 +39,16 @@ export function useLiveSession() {
 
         setReady({
           credentials,
-          jarUrl: createJarUrl(credentials, window.location.origin),
         });
         unsubscribe = subscribeToLiveStatus(
           getSessionEventsUrl(window.location.hostname, credentials),
           {
             onStatus: setStatus,
+            onSessionExpired: () => {
+              setReady(null);
+              setStatus(null);
+              setAttempt((value) => value + 1);
+            },
             onConnection: (nextConnection) => {
               setConnection(nextConnection);
               if (nextConnection !== 'connected') {
@@ -104,6 +107,7 @@ export function useLiveSession() {
   }
 
   function retryInitialization() {
+    setReady(null);
     setError('');
     setConnection('connecting');
     setAttempt((value) => value + 1);
@@ -116,7 +120,8 @@ export function useLiveSession() {
     notice,
     error,
     runCommand,
-    jarUrl: ready?.jarUrl ?? null,
+    jarUrl: permanentJarUrl || null,
+    isReady: ready !== null,
     retryInitialization,
   };
 }

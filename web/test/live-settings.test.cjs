@@ -46,9 +46,16 @@ function setup() {
     },
   };
   const { load } = createModuleLoader(
-    { FormData },
+    { FormData, process: { env: { APP_URL: 'http://localhost:3000' } } },
     {
       'server-only': {},
+      '../../features/live/links-repository': {
+        getOrCreateJarLink: async () => ({
+          id: '12345678-1234-4234-8234-123456789abc',
+          key: 'a'.repeat(64),
+          session: null,
+        }),
+      },
       '../auth/server': authModule,
       '../../features/auth/server': authModule,
       'next/cache': {

@@ -1,6 +1,6 @@
 # Backend de LukiHub Live
 
-Este backend mantiene sesiones de TikTok independientes para cada pestaña del piloto local. Recibe órdenes del panel por HTTP y entrega regalos y estados a las fuentes por WebSocket. No dibuja overlays ni contiene código de Next.js.
+Este backend mantiene sesiones temporales de TikTok. Recibe controles por HTTP y entrega regalos por WebSocket. La web Next asocia una de estas sesiones al enlace permanente de cada cuenta; el registro del backend sigue autorizando con claves temporales y no consulta Supabase.
 
 ## Por dónde empezar a leer
 
@@ -23,7 +23,7 @@ Este backend mantiene sesiones de TikTok independientes para cada pestaña del p
 
 ## Cómo llega un regalo a la jarra
 
-1. El panel crea o recupera su identidad con `POST /sessions`. Después envía `POST /connect` con el usuario, `X-Session-Id` y `Authorization: Bearer <controlToken>`. HTTP autoriza la petición y obtiene solo esa sesión.
+1. Next crea o recupera la identidad temporal con POST /sessions y la asocia al enlace de la cuenta en Supabase. El panel autenticado obtiene esas credenciales de Next y envia POST /connect al backend con el usuario, X-Session-Id y Authorization: Bearer <controlToken>. HTTP autoriza la peticion y obtiene solo esa sesion.
 2. La sesión pide un conector, se suscribe a sus eventos y después inicia la conexión. Ese orden evita perder eventos emitidos durante el inicio.
 3. El adaptador recibe el evento del SDK y lo pasa por el normalizador. Las actualizaciones intermedias de una racha no producen regalos adicionales.
 4. El adaptador entrega un evento interno `gift` a la sesión. La sesión lo publica solamente si todavía pertenece al intento activo.
@@ -83,7 +83,7 @@ Una misma sesión puede tener varios sockets: panel, jarra y copias de esa jarra
 
 Al desconectarse el último socket se inicia un período de cinco minutos sin actividad. Las peticiones autorizadas renuevan esa actividad; una fuente conectada mantiene viva la sesión. Una revisión cada minuto retira sesiones vencidas, elimina sus suscripciones y desconecta al proveedor. Retirar la suscripción antes de esperar al proveedor evita publicar eventos tardíos.
 
-El límite de 100 sesiones protege el piloto frente a crecimiento sin límite; no es una medición de capacidad. Las sesiones se pierden al reiniciar el proceso. No hay base de datos ni cuentas de usuario todavía. Al añadir login, este registro se podrá asociar al usuario autenticado sin cambiar el motor visual.
+El limite de 100 sesiones protege el piloto frente a crecimiento sin limite; no es una medicion de capacidad. Las sesiones se pierden al reiniciar el proceso. Next conserva el enlace permanente en Supabase y puede asociarle una sesion nueva. El backend no consulta esa base ni reconoce todavia sesiones de Google; el punto 4 controlara su revocacion y cierre.
 
 ## Compatibilidad de fuentes externas
 
