@@ -1,4 +1,5 @@
 import { createGiftNormalizer } from './normalize-gift.mjs';
+import { normalizeEmoteMessage, readRoomCreator } from '../emotes/normalize-emote.mjs';
 
 function createProvider(sdk, username, signApiKey) {
   const Provider = sdk.TikTokLiveConnection ?? sdk.WebcastPushConnection;
@@ -17,6 +18,8 @@ function createProvider(sdk, username, signApiKey) {
 function readEventNames(sdk) {
   return {
     gift: sdk.WebcastEvent?.GIFT ?? 'gift',
+    emote: sdk.WebcastEvent?.EMOTE ?? 'emote',
+    chat: sdk.WebcastEvent?.CHAT ?? 'chat',
     disconnected: sdk.ControlEvent?.DISCONNECTED ?? 'disconnected',
     error: sdk.ControlEvent?.ERROR ?? 'error',
     ended: sdk.WebcastEvent?.STREAM_END ?? 'streamEnd',
@@ -50,8 +53,9 @@ class TikTokConnector {
     return () => this.#subscribers.delete(handlers);
   }
 
-  connect() {
-    return this.#provider.connect();
+  async connect() {
+    const state = await this.#provider.connect();
+    return { creatorId: readRoomCreator(state), roomId: state?.roomId };
   }
 
   async disconnect() {
@@ -67,6 +71,8 @@ class TikTokConnector {
   #createListeners(events) {
     return [
       [events.gift, (event) => this.#handleGift(event)],
+      [events.emote, (event) => this.#handleEmote(event, 'emote')],
+      [events.chat, (event) => this.#handleEmote(event, 'chat')],
       [events.disconnected, () => this.#notify('disconnected')],
       [events.error, () => this.#notify('error')],
       [events.ended, () => this.#notify('ended')],
@@ -78,6 +84,13 @@ class TikTokConnector {
 
     if (gift) {
       this.#notify('gift', gift);
+    }
+  }
+
+  #handleEmote(event, kind) {
+    const message = normalizeEmoteMessage(event, kind);
+    if (message) {
+      this.#notify('emotes', message);
     }
   }
 

@@ -98,6 +98,7 @@ export function createApplication({
   const accounts = createAccountController({
     sessions,
     revokeSources: (id) => gateway.revoke(id),
+    hasAudioSource: (id) => gateway.hasAudioSource(id),
   });
   const handleRequest = createRequestHandler({
     accounts,
@@ -114,6 +115,7 @@ export function createApplication({
     httpServer: server,
     socketServer,
     sessions,
+    controlSecret: config.controlSecret,
     allowedOrigins: config.allowedOrigins,
     heartbeatMs: config.heartbeatMs,
     maxBufferedBytes: config.maxBufferedBytes,

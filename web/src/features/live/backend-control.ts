@@ -22,6 +22,7 @@ export async function controlBackend(
   account: LiveAccount,
   username?: string,
   signal?: AbortSignal,
+  payload?: Record<string, string>,
 ) {
   const secret = process.env.LIVE_CONTROL_SECRET || '';
   if (!/^[a-f0-9]{64}$/.test(secret))
@@ -47,6 +48,7 @@ export async function controlBackend(
       ? { previousSessionId: account.previousSessionId }
       : {}),
     ...(username !== undefined ? { username } : {}),
+    ...(payload ? { payload } : {}),
   };
   const text = JSON.stringify(body);
   const timestamp = String(Date.now());

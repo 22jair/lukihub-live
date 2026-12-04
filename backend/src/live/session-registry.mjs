@@ -1,5 +1,6 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { RequestError } from '../errors.mjs';
+import { createAudioToken } from '../security/control-proof.mjs';
 
 /** Conserva una sesión de TikTok por pestaña y autoriza sus controles y fuentes. */
 class SessionRegistry {
@@ -52,6 +53,21 @@ class SessionRegistry {
 
   authorizeView(id, token) {
     return this.#authorize(id, token, 'viewToken');
+  }
+
+  authorizeAudio(id, token, secret) {
+    const entry = this.#entries.get(id);
+    if (
+      !entry ||
+      !/^[a-f0-9]{64}$/.test(token ?? '') ||
+      !timingSafeEqual(
+        Buffer.from(token, 'hex'),
+        Buffer.from(createAudioToken(secret, id, entry.controlToken), 'hex'),
+      )
+    ) {
+      throw new RequestError('Fuente de audio no autorizada.', 401);
+    }
+    return this.authorizeView(id, entry.viewToken);
   }
 
   subscribe(listener) {

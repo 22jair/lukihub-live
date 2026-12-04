@@ -1,0 +1,70 @@
+begin;
+do $$
+declare
+  owner_id uuid := gen_random_uuid();
+  other_id uuid := gen_random_uuid();
+  owner_session_id uuid := gen_random_uuid();
+  runtime_id uuid := gen_random_uuid();
+  jar_id uuid;
+  source_id uuid;
+  source_key text;
+  other_source_id uuid;
+  other_source_key text;
+  path text := owner_id::text || '/' || gen_random_uuid()::text || '.mp3';
+  source jsonb;
+begin
+  insert into auth.users(id) values (owner_id), (other_id);
+  insert into auth.sessions(id,user_id,created_at) values (owner_session_id,owner_id,now());
+  insert into public.live_overlay_links(user_id,kind)
+    values (other_id,'emote-audio') returning id,link_token into other_source_id,other_source_key;
+  perform set_config('request.jwt.claims', json_build_object('sub',owner_id,'session_id',owner_session_id)::text,true);
+  set local role authenticated;
+  perform public.activate_live_session();
+  insert into public.live_overlay_links(user_id,kind) values(owner_id,'gift-jar') returning id into jar_id;
+  insert into public.live_overlay_links(user_id,kind) values(owner_id,'emote-audio') returning id,link_token into source_id,source_key;
+  if not public.bind_live_runtime(jar_id,runtime_id,repeat('a',64),repeat('b',64),1) then
+    raise exception 'No se publicó el runtime';
+  end if;
+  insert into public.live_emotes(user_id,creator_id,emote_id,username) values(owner_id,'10','20','prueba');
+  insert into public.live_audio_assets(user_id,audio_path,file_name) values(owner_id,path,'test.mp3');
+  insert into public.live_emote_sounds(user_id,creator_id,emote_id,audio_path,file_name)
+    values(owner_id,'10','20',path,'test.mp3'), (owner_id,'10','21',path,'test.mp3');
+  delete from public.live_emote_sounds where user_id=owner_id and emote_id='21';
+  if not exists(select 1 from public.live_audio_assets where audio_path=path) then raise exception 'Se perdió el audio compartido'; end if;
+
+  perform set_config('request.jwt.claims',json_build_object('sub',other_id)::text,true);
+  if exists(select 1 from public.live_audio_assets) or exists(select 1 from public.live_emote_sounds) or exists(select 1 from public.live_emotes) then
+    raise exception 'Una cuenta vio reglas o emotes de otra';
+  end if;
+  set local role anon;
+  source := public.emote_audio_source(source_id,source_key);
+  if (source->>'session')::uuid is distinct from runtime_id
+    or source->'rules'->0->>'path' is distinct from path
+    or source->>'binding' is distinct from encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    or source ? 'token' then
+    raise exception 'La fuente no obtuvo su configuración privada';
+  end if;
+  if public.emote_audio_source(source_id,other_source_key) is not null then
+    raise exception 'Se autorizó una clave ajena';
+  end if;
+  perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);
+  if not live_private.can_read_emote_audio(path) or live_private.can_read_emote_audio(path || 'x') then
+    raise exception 'Permiso incorrecto sobre los archivos';
+  end if;
+  perform set_config('request.headers',json_build_object('x-overlay-id',other_source_id,'x-overlay-key',source_key)::text,true);
+  if live_private.can_read_emote_audio(path) then raise exception 'Se aceptó otra fuente'; end if;
+
+  set local role authenticated;
+  perform set_config('request.jwt.claims',json_build_object('sub',owner_id,'session_id',owner_session_id)::text,true);
+  perform public.end_live_session();
+  set local role anon;
+  perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);
+  source := public.emote_audio_source(source_id,source_key);
+  if source is null or source->>'session' is not null
+    or source->'rules' is distinct from '[]'::jsonb or live_private.can_read_emote_audio(path) then
+    raise exception 'El cierre de sesión dejó la fuente activa';
+  end if;
+  reset role;
+end;
+$$;
+rollback;

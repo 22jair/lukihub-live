@@ -11,6 +11,9 @@ export function SiteHeader() {
         <span className="brand-label">Live</span>
       </Link>
       <div className={styles.headerActions}>
+        <Link className="header-link" href="/live/sonidos" prefetch={false}>
+          Sonidos de emotes
+        </Link>
         <Link className="header-link" href="/live" prefetch={false}>
           Conectar TikTok LIVE
         </Link>
