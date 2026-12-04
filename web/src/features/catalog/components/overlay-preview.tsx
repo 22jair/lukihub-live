@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import styles from './overlay-preview.module.css';
 
@@ -26,9 +26,15 @@ interface OverlayPreviewProps {
   src: string;
   name: string;
   interactive?: boolean;
+  configureFrame?: (frame: Window) => void;
 }
 
-export function OverlayPreview({ src, name, interactive = false }: OverlayPreviewProps) {
+export function OverlayPreview({
+  src,
+  name,
+  interactive = false,
+  configureFrame,
+}: OverlayPreviewProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [controls, setControls] = useState<PreviewControls | null>(null);
   const [settled, setSettled] = useState(false);
@@ -38,7 +44,7 @@ export function OverlayPreview({ src, name, interactive = false }: OverlayPrevie
 
   useEffect(() => controls?.subscribe(setBusy), [controls]);
 
-  function readControls() {
+  const readControls = useCallback(() => {
     try {
       const frame = frameRef.current?.contentWindow as
         | (Window & {
@@ -47,18 +53,20 @@ export function OverlayPreview({ src, name, interactive = false }: OverlayPrevie
         | null
         | undefined;
       if (frame?.location.href === 'about:blank') return;
-      setControls(frame?.OverlayPreviewControls ?? null);
+      if (frame) configureFrame?.(frame);
+      const api = frame?.OverlayPreviewControls;
+      setControls(api ? { ...api } : null);
     } catch {
       setControls(null);
     }
     setSettled(true);
-  }
+  }, [configureFrame]);
 
   useEffect(() => {
     if (interactive && frameRef.current?.contentDocument?.readyState === 'complete') {
       readControls();
     }
-  }, [interactive, src]);
+  }, [interactive, src, readControls]);
 
   async function runEffect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,7 +108,7 @@ export function OverlayPreview({ src, name, interactive = false }: OverlayPrevie
       {interactive && (
         <div className={styles.controls}>
           <h2>Probar en la vista previa</h2>
-          {controls ? (
+          {controls?.actions.length ? (
             <form key={formVersion} onSubmit={runEffect}>
               <fieldset disabled={busy}>
                 <label>

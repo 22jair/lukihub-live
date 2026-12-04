@@ -61,6 +61,14 @@
 @keyframes featured-sheen{0%{background-position:100% 0;opacity:0}20%{opacity:.8}85%{opacity:.7}100%{background-position:0 0;opacity:0}}
 @keyframes gentle-glint{0%,100%{opacity:.6}50%{opacity:1}}
 @keyframes crown-drift{0%,100%{transform:translateY(1px) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}
-@keyframes crown-light{0%,100%{filter:drop-shadow(0 0 3px #ffe0a966)}50%{filter:drop-shadow(0 0 6px #ffe0a999)}}
+@keyframes crown-light{0%,100%{filter:drop-shadow(0 0 3px var(--star-tint, #ffe0a966))}50%{filter:drop-shadow(0 0 6px var(--star-light, #ffe0a999))}}
 @keyframes star-contour{to{stroke-dashoffset:-303}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.flake,.star-trace{display:none}.mod.active .mod-button:after{background:radial-gradient(ellipse at 23% 13%,#fff8,transparent 25%)}}
+
+.tree-custom .silk-tier { stroke: var(--tree-tint, #ffe9df); }
+.tree-custom .pearl-hem { stroke: var(--tree-tint, #fff0e1); }
+.tree-custom .star-trace, .tree-custom .star-inner, .tree-custom .star-facets { stroke: var(--star-light, #fff0e1); }
+.tree-custom .star-glint, .tree-custom .tree-sparkle { fill: var(--star-light, #fff2dc); }
+.tree-custom .star-frame { filter: drop-shadow(0 0 5px var(--star-tint, #ffe0a9)); }
+.tree-custom .mod-name { display: block; max-width: 65px; overflow: hidden; text-overflow: ellipsis; }
+#tree-source-status { position: fixed; inset: auto 16px 16px; margin: 0; text-align: center; font-size: 13px; }

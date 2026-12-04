@@ -30,6 +30,12 @@ La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credencia
 
 app/ conserva Server Components por defecto. Los formularios interactivos son Client Components; sus efectos cancelan solicitudes, temporizadores y sockets al desmontar. Las peticiones de Supabase no se comparten entre usuarios y los errores de carga no se convierten en un formulario vacío que sobrescriba datos.
 
+## Árbol de la comunidad
+
+El editor está en /panel/overlays/arbol. Aplica la migración de live_tree_settings al Supabase del entorno para habilitar el guardado y el enlace privado. Cada cuenta tiene un árbol con cuatro filas. La vista previa refleja los cambios mientras editas.
+
+El editor admite JPG, JPEG, PNG y WebP de hasta 10 MB. El navegador recorta y reduce la foto antes de subirla. El servidor verifica el formato y guarda WebP de hasta 256 × 256 y 64 KiB en el bucket privado live-tree-photos. Las bolas sin foto muestran la imagen predeterminada. Tras guardar, recarga la fuente en OBS o LIVE Studio para ver el árbol actualizado.
+
 ## Jarra al abrir
 
 Cada carga del documento empieza vacía y conecta con replay=0. No se descarga el acumulado ni se crean cuerpos físicos históricos. Una reconexión del mismo documento conserva sus regalos, sin recuperar los que llegaron durante el corte. Dos ventanas abiertas en momentos distintos pueden tener cantidades diferentes.
