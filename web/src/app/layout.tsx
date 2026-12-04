@@ -4,11 +4,11 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'LukiHub Live · Overlays y sonidos para tu directo',
+    default: 'LukiHub Live · Tu estudio para crear en vivo',
     template: '%s · LukiHub Live',
   },
   description:
-    'Overlays y sonidos que reaccionan a los regalos y stickers de tu TikTok LIVE.',
+    'Personaliza tus transmisiones y crea nuevas formas de interactuar con tu comunidad.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

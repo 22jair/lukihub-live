@@ -10,12 +10,12 @@ export default function Home() {
       </a>
       <section className="intro" aria-labelledby="page-title">
         <h1 id="page-title">
-          Overlays y sonidos <em>para tu directo.</em>
+          Tu estudio para <em>crear en vivo</em>
         </h1>
         <div className="hero-copy">
           <p>
-            Haz que los regalos y stickers de tu comunidad se conviertan en efectos en
-            TikTok LIVE.
+            Personaliza tus transmisiones y crea nuevas formas de interactuar con tu
+            comunidad.
           </p>
           <Link className="primary-link" href={studioHome} prefetch={false}>
             Entrar a mi estudio
