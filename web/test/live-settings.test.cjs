@@ -198,6 +198,7 @@ test('Live settings: el formulario guarda sin conectar y permite guardar con el 
     {
       react: {
         ...React,
+        useRef: (current) => ({ current }),
         useState: (value) => [value, () => {}],
         useActionState: (action, initial) => [
           initial,
@@ -224,19 +225,25 @@ test('Live settings: el formulario guarda sin conectar y permite guardar con el 
   );
   const { LiveConnectionPanel } = load(root + 'components/live-connection-panel.tsx');
   const panel = LiveConnectionPanel({ initialUsername: 'saved.user' });
-  const form = React.Children.toArray(panel.props.children).find(
-    (child) => child.type === 'form',
-  );
-  const field = React.Children.toArray(form.props.children).find(
-    (child) => child.type === 'input',
-  );
+  function findElement(element, predicate) {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    for (const child of React.Children.toArray(element.props.children)) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+  }
+  const form = findElement(panel, (child) => child.type === 'form');
+  const field = findElement(form, (child) => child.props.name === 'username');
   assert.equal(field.props.value, 'saved.user');
   const html = renderToStaticMarkup(panel);
-  assert.match(html, /Guardar configuración/);
+  assert.match(html, /Guardar usuario/);
   assert.match(html, /Conectar LIVE/);
-  const save = React.Children.toArray(form.props.children).find(
-    (child) => child.type === 'div',
-  ).props.children;
+  const save = findElement(
+    panel,
+    (child) => child.type === 'button' && child.props.type === 'submit',
+  );
+  assert.equal(save.props.form, form.props.id);
   assert.equal(save.props.disabled, false);
   const data = new FormData();
   data.set('username', 'saved.user');
