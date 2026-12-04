@@ -1,0 +1,153 @@
+import { RequestError } from '../errors.mjs';
+
+const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const actions = new Set([
+  'activate',
+  'deactivate',
+  'session',
+  'status',
+  'connect',
+  'disconnect',
+  'simulate',
+  'clear',
+]);
+
+function expired() {
+  const error = new RequestError(
+    'La sesion de Live cambio. Inicia sesion de nuevo.',
+    401,
+  );
+  error.code = 'LIVE_SESSION_REPLACED';
+  return error;
+}
+
+function validateAccount(account) {
+  if (
+    !account ||
+    !uuid.test(account.userId) ||
+    !Number.isSafeInteger(account.version) ||
+    account.version < 1 ||
+    (account.sessionId !== null && !uuid.test(account.sessionId))
+  ) {
+    throw new RequestError('Cuenta de Live invalida.', 400);
+  }
+}
+
+/** Una cuenta tiene una identidad de login y una sola sesion de eventos vigente. */
+class AccountController {
+  #accounts = new Map();
+  #sessions;
+  #revokeSources;
+
+  constructor({ sessions, revokeSources }) {
+    this.#sessions = sessions;
+    this.#revokeSources = revokeSources;
+  }
+
+  async execute({ action, account, username, previousSessionId }) {
+    if (!actions.has(action)) {
+      throw new RequestError('Accion no encontrada.', 404);
+    }
+    validateAccount(account);
+    if (previousSessionId != null && !uuid.test(previousSessionId)) {
+      throw new RequestError('Sesion anterior invalida.', 400);
+    }
+    if ((action === 'deactivate') !== (account.sessionId === null)) {
+      throw expired();
+    }
+
+    const current = await this.#applyIdentity(account, previousSessionId);
+    this.#assertCurrent(account.userId, current);
+    if (action === 'activate' || action === 'deactivate') {
+      return { active: current.sessionId !== null, version: current.version };
+    }
+
+    const credentials = this.#credentials(current);
+    if (action === 'session') {
+      return credentials;
+    }
+    const { session } = this.#sessions.authorizeControl(
+      credentials.id,
+      credentials.controlToken,
+    );
+    if (action === 'connect') {
+      await session.connect(username);
+    } else if (action === 'disconnect') {
+      await session.disconnect();
+    } else if (action === 'simulate') {
+      return session.simulate();
+    } else if (action === 'clear') {
+      return session.clearJar();
+    }
+    this.#assertCurrent(account.userId, current);
+    return session.status;
+  }
+
+  #assertCurrent(userId, current) {
+    if (this.#accounts.get(userId) !== current) {
+      throw expired();
+    }
+  }
+
+  async #applyIdentity(account, previousSessionId) {
+    const previous = this.#accounts.get(account.userId);
+    if (previous && account.version < previous.version) {
+      throw expired();
+    }
+    if (previous && account.version === previous.version) {
+      if (previous.sessionId !== account.sessionId) {
+        throw expired();
+      }
+      return previous;
+    }
+
+    const current = {
+      sessionId: account.sessionId,
+      version: account.version,
+      credentials: null,
+    };
+    this.#accounts.set(account.userId, current);
+    const retired = new Set(
+      [previous?.credentials?.id, previousSessionId].filter(Boolean),
+    );
+    const results = await Promise.allSettled(
+      [...retired].map(async (id) => {
+        this.#revokeSources(id);
+        await this.#sessions.retire(id);
+      }),
+    );
+    const errors = results.filter((result) => result.status === 'rejected');
+    if (errors.length) {
+      throw new AggregateError(
+        errors.map((result) => result.reason),
+        'No se pudo cerrar la conexion anterior.',
+      );
+    }
+    return current;
+  }
+
+  #credentials(current) {
+    if (!current.sessionId) {
+      throw expired();
+    }
+    if (current.credentials) {
+      try {
+        this.#sessions.authorizeControl(
+          current.credentials.id,
+          current.credentials.controlToken,
+        );
+        return current.credentials;
+      } catch (error) {
+        if (!(error instanceof RequestError) || error.status !== 401) {
+          throw error;
+        }
+      }
+    }
+    current.credentials = this.#sessions.create();
+    return current.credentials;
+  }
+}
+
+export function createAccountController(options) {
+  return new AccountController(options);
+}

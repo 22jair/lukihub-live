@@ -59,6 +59,14 @@ class EventsGateway {
     }
   }
 
+  revoke(sessionId) {
+    for (const [client, membership] of this.#clients) {
+      if (membership.sessionId === sessionId) {
+        client.close(4401, 'Sesion de Live cerrada');
+      }
+    }
+  }
+
   close() {
     if (this.#closing) {
       return this.#closing;
@@ -90,17 +98,18 @@ class EventsGateway {
       throw new RequestError('Origen de fuente no permitido.', 403);
     }
 
-    return this.#sessions.authorizeView(
+    const entry = this.#sessions.authorizeView(
       url.searchParams.get('session'),
       url.searchParams.get('token'),
     );
+    return { entry, replay: url.searchParams.get('replay') !== '0' };
   }
 
   #handleUpgrade(request, socket, head) {
     try {
-      const entry = this.#authorizeUpgrade(request);
+      const { entry, replay } = this.#authorizeUpgrade(request);
       this.#socketServer.handleUpgrade(request, socket, head, (client) => {
-        this.#socketServer.emit('connection', client, entry);
+        this.#socketServer.emit('connection', client, entry, { replay });
       });
     } catch (error) {
       if (error instanceof RequestError && [401, 403].includes(error.status)) {
@@ -119,7 +128,7 @@ class EventsGateway {
     }
   }
 
-  #handleConnection(client, entry) {
+  #handleConnection(client, entry, { replay = true } = {}) {
     if (this.#closed || !entry) {
       client.terminate();
       return;
@@ -138,7 +147,9 @@ class EventsGateway {
       });
       client.on('error', ignoreClientError);
       this.#sendToClient(client, JSON.stringify(entry.session.status));
-      this.#sendToClient(client, JSON.stringify(entry.session.jarState));
+      if (replay) {
+        this.#sendToClient(client, JSON.stringify(entry.session.jarState));
+      }
     } catch {
       client.terminate();
     }

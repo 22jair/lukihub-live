@@ -101,6 +101,39 @@ test('WebSocket: publica únicamente a los clientes de la sesión indicada', asy
   await system.sessions.close();
 });
 
+test('WebSocket: replay=0 no calcula ni envia historial y no vacia otras fuentes', async () => {
+  const system = setup();
+  const existing = system.accept();
+  Object.defineProperty(system.entry.session, 'jarState', {
+    get() {
+      throw new Error('No debe reconstruirse el acumulado');
+    },
+  });
+  system.httpServer.emit(
+    'upgrade',
+    {
+      url: system.url + '&replay=0',
+      headers: { origin: 'null' },
+    },
+    {},
+    Buffer.alloc(0),
+  );
+  const fresh = system.socketServer.lastClient;
+  assert.deepEqual(fresh.messages, [system.entry.session.status]);
+  assert.equal(existing.messages.length, 2);
+  system.gateway.publish(system.credentials.id, gift);
+  assert.deepEqual(fresh.messages.at(-1), gift);
+  assert.deepEqual(existing.messages.at(-1), gift);
+  const clear = { type: 'jar-state', gifts: [] };
+  system.gateway.publish(system.credentials.id, clear);
+  assert.deepEqual(fresh.messages.at(-1), clear);
+  system.gateway.revoke(system.credentials.id);
+  assert.equal(fresh.closeCode, 4401);
+  assert.equal(existing.closeCode, 4401);
+  await system.gateway.close();
+  await system.sessions.close();
+});
+
 test('WebSocket: clientes lentos o con errores no bloquean a los demás', async () => {
   const system = setup();
   const broken = system.accept();

@@ -45,23 +45,18 @@ export async function getOrCreateJarLink(userId: string): Promise<JarLink> {
 export async function bindJarSession(
   link: JarLink,
   session: BrowserSession,
+  version: number,
 ): Promise<boolean> {
   const client = await createServerAuthClient(true);
-  let query = client
-    .from('live_overlay_links')
-    .update({
-      backend_session_id: session.id,
-      backend_control_token: session.controlToken,
-      backend_view_token: session.viewToken,
-    })
-    .eq('id', link.id);
-  // Comparacion atomica: dos pestanas no pueden publicar dos sesiones ganadoras.
-  query = link.session
-    ? query.eq('backend_session_id', link.session.id)
-    : query.is('backend_session_id', null);
-  const { data, error } = await query.select('id').maybeSingle();
+  const { data, error } = await client.rpc('bind_live_runtime', {
+    p_link_id: link.id,
+    p_session_id: session.id,
+    p_control_token: session.controlToken,
+    p_view_token: session.viewToken,
+    p_version: version,
+  });
   if (error) throw new Error('No se pudo actualizar la sesión de la jarra.');
-  return Boolean(data);
+  return data === true;
 }
 
 export async function resolveJarSource(id: string, key: string) {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getAuthState } from '../../features/auth/server';
+import { getLiveAccess } from '../../features/live/lifecycle';
 import { getAppOrigin } from '../../features/auth/config';
 import { getOrCreateJarLink } from '../../features/live/links-repository';
 import { createPermanentJarUrl } from '../../features/live/links';
@@ -13,10 +13,20 @@ export const metadata: Metadata = {
 };
 
 export default async function LivePage() {
-  const state = await getAuthState();
+  const state = await getLiveAccess();
 
-  if (state.status !== 'authenticated') {
-    redirect(state.status === 'unavailable' ? '/login?error=session' : '/login');
+  if (state.status === 'unavailable') {
+    return (
+      <main className="page-width live-page">
+        <p role="alert">
+          No pudimos preparar tu sesión de Live. Comprueba la conexión y el backend.
+        </p>
+        <a href="/live">Reintentar</a>
+      </main>
+    );
+  }
+  if (state.status !== 'active') {
+    redirect(state.status === 'replaced' ? '/login?error=session-replaced' : '/login');
   }
 
   const [settings, link] = await Promise.all([

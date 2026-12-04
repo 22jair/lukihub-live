@@ -166,7 +166,7 @@ test('La fuente lee la URL completa sin cookies ni almacenamiento, también sin 
   assert.match(old.sockets[0].url, /session=old-source&token=old-key/);
 });
 
-test('Una fuente nueva restaura el acumulado y una reconexión reemplaza la pila sin duplicarla', async () => {
+test('Cada apertura comienza en cero; reconectar conserva solo sus regalos nuevos', async () => {
   const source = viewer();
   source.emit({
     type: 'jar-state',
@@ -174,20 +174,31 @@ test('Una fuente nueva restaura el acumulado y una reconexión reemplaza la pila
   });
   await new Promise(setImmediate);
   const count = () => source.rendered.reduce((sum, gift) => sum + gift.count, 0);
-  assert.equal(count(), 32);
-  assert.ok(source.rendered.every((gift) => gift.immediate && gift.count <= 20));
+  assert.equal(count(), 0);
+  assert.equal(new URL(source.sockets[0].url).searchParams.get('replay'), '0');
   source.emit({ type: 'gift', id: 'new-1', giftId: 'rose', count: 2, name: 'Rosa' });
   await new Promise(setImmediate);
-  assert.equal(count(), 34);
+  assert.equal(count(), 2);
   source.emit({
     type: 'jar-state',
     gifts: [{ giftId: 'rose', name: 'Rosa', count: 34 }],
   });
   await new Promise(setImmediate);
-  assert.equal(source.cleared, 2);
-  assert.equal(count(), 34);
+  assert.equal(count(), 2);
+  const independent = viewer();
+  assert.equal(independent.rendered.length, 0);
+  source.sockets[0].onclose({ code: 1006 });
+  const [timer, retry] = source.retries.entries().next().value;
+  source.retries.delete(timer);
+  retry();
+  assert.equal(source.sockets.length, 2);
+  source.emit({ type: 'gift', id: 'new-1', giftId: 'rose', count: 2, name: 'Rosa' });
+  await new Promise(setImmediate);
+  assert.equal(count(), 2, 'No duplica un evento ya recibido');
   source.emit({ type: 'jar-state', gifts: [] });
   assert.equal(count(), 0);
+  source.leave();
+  independent.leave();
 });
 
 test('Una clave vencida informa el motivo y no reconecta indefinidamente', () => {

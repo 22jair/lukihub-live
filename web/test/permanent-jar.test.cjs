@@ -10,6 +10,9 @@ const credentials = () => ({
   viewToken: secret(),
 });
 const link = () => ({ id: randomUUID(), key: secret(), session: null });
+const account = (userId) => ({ userId, sessionId: randomUUID(), version: 1 });
+const accountA = account('account-a');
+const accountB = account('account-b');
 
 function runtimeEnvironment() {
   const links = new Map();
@@ -23,30 +26,26 @@ function runtimeEnvironment() {
     },
     async bindJarSession(previous, session) {
       const current = [...links.values()].find((entry) => entry.id === previous.id);
-      if (current.session?.id !== previous.session?.id) return false;
       current.session = session;
       return true;
     },
   };
   const { load } = createModuleLoader(
+    {},
     {
-      process: { env: {} },
-      async fetch(url, options) {
-        requests.push({ path: url.pathname, options });
-        if (outage) return { ok: false, status: 503 };
-        if (url.pathname === '/status') {
-          const current = sessions.get(options.headers['x-session-id']);
-          const ok =
-            current && options.headers.authorization === 'Bearer ' + current.controlToken;
-          return { ok: Boolean(ok), status: ok ? 200 : 401 };
-        }
-        assert.equal(url.pathname, '/sessions');
-        const session = credentials();
-        sessions.set(session.id, session);
-        return { ok: true, json: async () => session };
+      'server-only': {},
+      './links-repository': repository,
+      './backend-control': {
+        async controlBackend(action, identity) {
+          requests.push({ action, identity });
+          if (outage) throw new Error('No se pudo comprobar el backend.');
+          assert.equal(action, 'session');
+          if (!sessions.has(identity.userId))
+            sessions.set(identity.userId, credentials());
+          return sessions.get(identity.userId);
+        },
       },
     },
-    { 'server-only': {}, './links-repository': repository },
   );
   return {
     ...load('../src/features/live/jar-runtime.ts'),
@@ -62,51 +61,51 @@ function runtimeEnvironment() {
 
 test('La misma cuenta recupera su enlace y su sesion en distintas aperturas; otra queda aislada', async () => {
   const env = runtimeEnvironment();
-  const a = await env.ensureJarRuntime('account-a', new AbortController().signal);
-  const again = await env.ensureJarRuntime('account-a', new AbortController().signal);
-  const b = await env.ensureJarRuntime('account-b', new AbortController().signal);
+  const a = await env.ensureJarRuntime(accountA, new AbortController().signal);
+  const again = await env.ensureJarRuntime(accountA, new AbortController().signal);
+  const b = await env.ensureJarRuntime(accountB, new AbortController().signal);
   assert.equal(again.id, a.id);
   assert.notEqual(b.id, a.id);
   assert.notEqual(env.links.get('account-a').key, env.links.get('account-b').key);
-  assert.equal(env.requests.filter((r) => r.path === '/sessions').length, 2);
+  assert.equal(env.sessions.size, 2);
 });
 
 test('Reiniciar el backend cambia solo las credenciales temporales y conserva la URL de la jarra', async () => {
   const env = runtimeEnvironment();
   const { createPermanentJarUrl } = env.load('../src/features/live/links.ts');
-  const first = await env.ensureJarRuntime('account-a', new AbortController().signal);
+  const first = await env.ensureJarRuntime(accountA, new AbortController().signal);
   const before = createPermanentJarUrl(
     env.links.get('account-a'),
     'http://localhost:3000',
   );
   env.sessions.clear();
-  const renewed = await env.ensureJarRuntime('account-a', new AbortController().signal);
+  const renewed = await env.ensureJarRuntime(accountA, new AbortController().signal);
   assert.notEqual(first.id, renewed.id);
   assert.equal(
     createPermanentJarUrl(env.links.get('account-a'), 'http://localhost:3000'),
     before,
   );
   assert.equal(env.links.get('account-a').session.viewToken, renewed.viewToken);
-  assert.ok(env.requests.every((r) => ['/sessions', '/status'].includes(r.path)));
+  assert.ok(env.requests.every((r) => r.action === 'session'));
 });
 
 test('Una caida temporal no reemplaza la sesion ni el enlace', async () => {
   const env = runtimeEnvironment();
-  const first = await env.ensureJarRuntime('account-a', new AbortController().signal);
+  const first = await env.ensureJarRuntime(accountA, new AbortController().signal);
   env.outage();
   await assert.rejects(
-    env.ensureJarRuntime('account-a', new AbortController().signal),
+    env.ensureJarRuntime(accountA, new AbortController().signal),
     /comprobar/,
   );
   assert.equal(env.links.get('account-a').session.id, first.id);
-  assert.equal(env.requests.filter((r) => r.path === '/sessions').length, 1);
+  assert.equal(env.sessions.size, 1);
 });
 
 test('Dos inicializaciones concurrentes acuerdan una sola sesion publicada', async () => {
   const env = runtimeEnvironment();
   const [a, b] = await Promise.all([
-    env.ensureJarRuntime('account-a', new AbortController().signal),
-    env.ensureJarRuntime('account-a', new AbortController().signal),
+    env.ensureJarRuntime(accountA, new AbortController().signal),
+    env.ensureJarRuntime(accountA, new AbortController().signal),
   ]);
   assert.equal(a.id, b.id);
   assert.equal(env.links.get('account-a').session.id, a.id);
@@ -119,10 +118,11 @@ test('La API de control verifica origen y cuenta; no acepta propietarios enviado
   const { load } = createModuleLoader(
     { Request, Response, process: { env: { APP_URL: 'http://localhost:3000' } } },
     {
-      '../../../../features/auth/server': { getAuthState: async () => auth },
+      'server-only': {},
+      '../../../../features/live/lifecycle': { getLiveAccess: async () => auth },
       '../../../../features/live/jar-runtime': {
-        ensureJarRuntime: async (id) => {
-          owners.push(id);
+        ensureJarRuntime: async (identity) => {
+          owners.push(identity.userId);
           return current;
         },
       },
@@ -136,11 +136,18 @@ test('La API de control verifica origen y cuenta; no acepta propietarios enviado
       body: '{"user_id":"forged"}',
     });
   assert.equal((await POST(request())).status, 401);
-  auth = { status: 'authenticated', user: { id: 'verified-account' } };
+  auth = {
+    status: 'active',
+    user: { id: 'verified-account' },
+    account: account('verified-account'),
+  };
   assert.equal((await POST(request('https://evil.example'))).status, 403);
   const response = await POST(request());
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).controlToken, current.controlToken);
+  assert.deepEqual(await response.json(), {
+    id: current.id,
+    viewToken: current.viewToken,
+  });
   assert.deepEqual(owners, ['verified-account']);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
 });

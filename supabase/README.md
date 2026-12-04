@@ -1,11 +1,25 @@
-# Configuracion persistente de Live
+# Persistencia de LukiHub Live
 
-La primera tabla de Live es public.live_settings. Guarda un usuario de TikTok por cuenta de Supabase Auth. La clave primaria user_id referencia auth.users y la fila se elimina si se elimina esa cuenta. No copia nombres, correos ni sesiones de Google.
+Aplicar migrations/ en orden. Sus versiones coinciden con las migraciones del proyecto de pruebas conectado.
 
-La migracion de migrations/ ya esta aplicada al proyecto de pruebas conectado. Su version coincide con el historial de Supabase. Para otro proyecto, aplicar esa migracion antes de usar esta rama. El esquema solo agrega una tabla y sus politicas; la version de main anterior sigue funcionando.
+| Objeto                     | Datos y acceso                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| public.live_settings       | Usuario de TikTok por uid de Supabase. RLS limita lectura y escritura al propietario.              |
+| public.live_overlay_links  | Una jarra por cuenta, enlace y clave permanentes, credenciales temporales del backend.             |
+| live_private.session_state | Login de Live vigente, versión y runtime por retirar. Sin acceso directo de authenticated ni anon. |
 
-Cada solicitud de la web utiliza el cliente Supabase de servidor con la sesion del usuario y la clave publishable existente. No hace falta una clave service_role. Las politicas RLS permiten leer, insertar y actualizar exclusivamente la fila cuyo user_id coincide con auth.uid(). El rol anon no tiene permisos. No se concede DELETE a usuarios de la aplicacion y la politica UPDATE impide reasignar una fila a otra cuenta.
+La web usa la sesión del usuario y la clave publishable; no utiliza service_role. El propietario crea y lee su enlace, pero publica credenciales temporales solo mediante bind_live_runtime, que verifica propietario, session_id y versión. Las fuentes anónimas solo leen id, backend_session_id y backend_view_token cuando presentan x-overlay-key válido.
 
-tests/live_settings.sql comprueba la escritura, upsert, lectura, borrado del nombre guardado, validacion y aislamiento de dos identidades usando los roles reales authenticated y anon. Se ejecuta con permisos de administrador en el SQL Editor o mediante la conexion de administracion. Crea cuentas temporales dentro de una transaccion y hace ROLLBACK; no conserva cuentas ni configuraciones de prueba.
+Las RPC live_session_status, activate_live_session y end_live_session controlan el ciclo de vida. Las funciones privadas que consultan auth.sessions verifican identidad y usan search_path vacío. El login nuevo conserva configuración y URL, pero retira la conexión anterior. No se almacenan regalos en PostgreSQL.
 
-La tabla live_settings almacena configuracion, no el estado conectado. Guardar el usuario no inicia un LIVE. live_overlay_links conserva ahora el enlace permanente y la asociacion de su sesion temporal; el cierre de conexiones al cerrar sesion se implementara en el punto 4.
+Cada SQL de tests/ crea sus fixtures dentro de una transacción y hace ROLLBACK:
+
+- live_settings.sql: configuración, validación y aislamiento.
+- live_overlay_links.sql: permanencia del enlace y permisos por columna de la fuente.
+- live_session_lifecycle.sql: reemplazo, logout idempotente, versiones, sesiones caducadas y aislamiento.
+
+Ejecutarlos como administrador en SQL Editor o con la conexión administrativa. No conceder acceso directo a la tabla privada para quitar el aviso informativo de RLS sin políticas: esa restricción es intencional.
+
+La migración de control de sesiones revoca UPDATE directo de las credenciales del enlace. Desplegar web y backend nuevos juntos; el cliente anterior no es compatible con ese cambio de permisos.
+
+Flujo y limitaciones: [../docs/live-session-control.md](../docs/live-session-control.md).

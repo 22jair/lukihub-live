@@ -15,6 +15,10 @@ interface LoginPageProps {
 }
 
 const messages: Record<string, string> = {
+  'session-replaced':
+    'Tu sesión de Live se cerró o se abrió en otro dispositivo. Continúa con Google para tomar el control nuevamente.',
+  'live-unavailable':
+    'Tu cuenta está lista, pero no pudimos preparar Live. Comprueba el backend y vuelve a entrar al panel.',
   configuration: 'El acceso con Google todavía no está configurado.',
   signin: 'No pudimos iniciar el acceso con Google. Vuelve a intentarlo.',
   callback:
@@ -26,8 +30,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const [params, state] = await Promise.all([searchParams, getAuthState()]);
   const errorCode = typeof params.error === 'string' ? params.error : '';
   const signOutFailed = errorCode === 'signout';
+  const reauthenticate =
+    errorCode === 'session-replaced' || errorCode === 'live-unavailable';
 
-  if (state.status === 'authenticated' && !signOutFailed) {
+  if (state.status === 'authenticated' && !signOutFailed && !reauthenticate) {
     redirect('/live');
   }
 
@@ -54,6 +60,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <p className={styles.error} role="alert">
             {error}
           </p>
+        ) : null}
+        {errorCode === 'live-unavailable' ? (
+          <a href="/live" className={styles.loginLink}>
+            Reintentar el panel de Live
+          </a>
         ) : null}
         {params.state === 'signed-out' && state.status === 'anonymous' ? (
           <p className={styles.notice} role="status">

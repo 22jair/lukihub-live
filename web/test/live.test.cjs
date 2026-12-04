@@ -152,21 +152,22 @@ test('Los comandos conservan rutas, datos y cancelación HTTP', async () => {
   const { sendLiveCommand } = load(liveRoot + 'api.ts');
   const controller = new AbortController();
 
-  await sendLiveCommand(credentials, 'connect', '@ari.23ff', controller.signal);
-  await sendLiveCommand(credentials, 'disconnect', '', controller.signal);
-  await sendLiveCommand(credentials, 'simulate', '', controller.signal);
+  await sendLiveCommand('connect', '@ari.23ff', controller.signal);
+  await sendLiveCommand('disconnect', '', controller.signal);
+  await sendLiveCommand('simulate', '', controller.signal);
 
   assert.deepEqual(
     requests.map((request) => request.url),
     [
-      'http://localhost:4100/connect',
-      'http://localhost:4100/disconnect',
-      'http://localhost:4100/simulate',
+      '/api/live/commands/connect',
+      '/api/live/commands/disconnect',
+      '/api/live/commands/simulate',
     ],
   );
   assert.equal(requests[0].method, 'POST');
-  assert.equal(requests[0].headers.authorization, `Bearer ${credentials.controlToken}`);
-  assert.equal(requests[0].headers['x-session-id'], credentials.id);
+  assert.equal(requests[0].headers.authorization, undefined);
+  assert.equal(requests[0].headers['x-session-id'], undefined);
+  assert.equal(requests[0].credentials, 'same-origin');
   assert.deepEqual(JSON.parse(requests[0].body), { username: '@ari.23ff' });
   assert.equal(requests[1].body, '{}');
   controller.abort();
@@ -187,13 +188,13 @@ test('Los errores de la API se muestran sin confundirlos con fallos de red', asy
   const signal = new AbortController().signal;
 
   await assert.rejects(
-    sendLiveCommand(credentials, 'connect', 'ari.23ff', signal),
+    sendLiveCommand('connect', 'ari.23ff', signal),
     /conexión en curso/,
   );
   context.fetch = async () => {
     throw new TypeError('fetch failed');
   };
-  await assert.rejects(sendLiveCommand(credentials, 'simulate', '', signal), TypeError);
+  await assert.rejects(sendLiveCommand('simulate', '', signal), TypeError);
   assert.match(describeCommandError(new TypeError('fetch failed')), /Inícialo/);
   assert.equal(describeCommandError(new Error('Mensaje API')), 'Mensaje API');
 });

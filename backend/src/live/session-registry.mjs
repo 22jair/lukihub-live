@@ -59,6 +59,11 @@ class SessionRegistry {
     return () => this.#subscribers.delete(listener);
   }
 
+  retire(id) {
+    const entry = this.#entries.get(id);
+    return this.#closeEntries(entry ? [entry] : []);
+  }
+
   retain(id) {
     const entry = this.#entries.get(id);
 

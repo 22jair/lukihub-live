@@ -1,4 +1,5 @@
-import type { BrowserSession, LiveCommand } from './protocol';
+import { LiveSessionChangedError } from './protocol';
+import type { ViewSession, LiveCommand } from './protocol';
 
 export function getBackendUrls(hostname: string) {
   const host = hostname === 'localhost' ? 'localhost' : '127.0.0.1';
@@ -9,39 +10,36 @@ export function getBackendUrls(hostname: string) {
   };
 }
 
-export function createSessionHeaders(session: BrowserSession) {
-  return {
-    authorization: `Bearer ${session.controlToken}`,
-    'x-session-id': session.id,
-  };
-}
-
-export function getSessionEventsUrl(hostname: string, session: BrowserSession): string {
+export function getSessionEventsUrl(hostname: string, session: ViewSession): string {
   const url = new URL(getBackendUrls(hostname).events);
   url.search = new URLSearchParams({
     session: session.id,
     token: session.viewToken,
+    replay: '0',
   }).toString();
   return url.href;
 }
 
 export async function sendLiveCommand(
-  session: BrowserSession,
   command: LiveCommand,
   username: string,
   signal: AbortSignal,
 ): Promise<void> {
-  const urls = getBackendUrls(window.location.hostname);
   const body = command === 'connect' ? { username } : {};
-  const response = await fetch(`${urls.http}/${command}`, {
+  const response = await fetch(`/api/live/commands/${command}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...createSessionHeaders(session) },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   });
   const result: unknown = await response.json();
 
   if (!response.ok) {
+    if ((result as { code?: string })?.code === 'LIVE_SESSION_REPLACED')
+      throw new LiveSessionChangedError(
+        'Tu sesión de Live cambió. Inicia sesión nuevamente.',
+      );
     const error = result as { error?: unknown } | null;
     const message =
       typeof error?.error === 'string' ? error.error : 'No se pudo completar la acción.';

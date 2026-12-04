@@ -6,6 +6,7 @@
     "backend"
   ],
   "scripts": {
+    "setup:live": "node scripts/setup-live-control.mjs",
     "dev:web": "npm run dev --workspace=web",
     "dev:backend": "npm run dev --workspace=backend",
     "build": "npm run build --workspace=web",
