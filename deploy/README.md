@@ -8,7 +8,7 @@ El VPS ya aloja LukiHub. El cambio solicitado consiste en detener sus servicios 
 
 Antes de cambiar nada, identificar si LukiHub usa Docker, PM2 o systemd y guardar la configuración actual del proxy. Preparar y compilar Live primero; después detener únicamente los servicios identificados de LukiHub y cambiar la ruta pública. No usar stop-all ni apagar el VPS. Conservar el proxy existente cuando ya administra TLS y los puertos 80/443: la configuración de Caddy es una referencia, no una instrucción para reemplazar otro servidor web.
 
-Queda pendiente confirmar el dominio de producción y el acceso operativo al VPS. La configuración MCP registrada por sí sola no prueba acceso al servidor.
+La instalación de Hostinger ya usa live.lukihub.com. Sus ajustes y las verificaciones pendientes se documentan al final de esta guía. La configuración MCP registrada por sí sola no prueba acceso al servidor.
 
 ## Dirección pública
 
@@ -59,3 +59,49 @@ Una compilación local y un test simulado no verifican TLS, DNS, el proveedor Ti
 Traer la revisión aprobada, ejecutar npm ci y npm run build como usuario lukihub, y reiniciar las dos unidades. Si ya hay un LIVE conectado, acordar la ventana de reinicio. No eliminar archivos de entorno ni ejecutar npm run setup:live sobre el entorno productivo: el secreto ya estará configurado en sus archivos definitivos.
 
 Para volver a la revisión previa, recompilar ese commit y reiniciar ambos servicios; cualquier cambio de base de datos requiere revisar compatibilidad aparte.
+
+## Instalación realizada en el VPS de Hostinger
+
+Estado reportado desde el servidor el 2026-12-04. Las plantillas anteriores son genéricas; esta instalación las adaptó al usuario, runtime y puertos que se detallan aquí.
+
+| Elemento            | Configuración aplicada                                             |
+| ------------------- | ------------------------------------------------------------------ |
+| Dominio             | https://live.lukihub.com                                           |
+| Sistema             | Ubuntu 24.04                                                       |
+| Proyecto            | /opt/lukihub-live, rama feat/vps-deployment                        |
+| Usuario de servicio | lukihub-live                                                       |
+| Runtime             | Node 24.23.0 LTS, /opt/lukihub-live-runtime/bin/node               |
+| Web                 | lukihub-live-web.service, 127.0.0.1:3100                           |
+| Backend             | lukihub-live-backend.service, 127.0.0.1:4100                       |
+| Entorno web         | web/.env.local, permisos 600; Next también lo carga en producción  |
+| Entorno backend     | backend/.env, permisos 600                                         |
+| Proxy               | Nginx existente, sitio /etc/nginx/sites-available/live.lukihub.com |
+| HTTPS               | Certbot, certificado instalado y renovación programada             |
+
+Los puertos 3000 y 4000 siguen referenciados por los sitios anteriores lukihub.com y api.lukihub.com. Live usa 3100 y 4100. PostgreSQL y los archivos del proyecto anterior se conservan. La inspección inicial no mostraba aplicaciones escuchando en 3000 o 4000; eso no prueba por sí mismo que no existan tareas de inicio o procesos de otro tipo del proyecto anterior.
+
+El DNS autoritativo está en Namecheap BasicDNS. El registro A de host live apunta a 168.231.90.250. Los servidores autoritativos y los resolutores públicos consultados devolvieron esa dirección. El resolvedor preferido del VPS, 153.92.2.6, seguía devolviendo NXDOMAIN durante la instalación; queda pendiente confirmar cuándo vence esa respuesta negativa. Certbot pudo emitir el certificado y el acceso público debe probarse desde el navegador.
+
+### Corrección del 502 al volver de Google
+
+El registro de Nginx confirmó upstream sent too big header en /auth/callback. Se añadieron al location / que apunta a Next estas directivas:
+
+```nginx
+proxy_buffer_size 16k;
+proxy_buffers 8 16k;
+proxy_busy_buffers_size 32k;
+```
+
+La configuración anterior se guardó en /root/live.lukihub.com.bak-20261204093517. Según la comprobación en el VPS, nginx -t pasó, se recargó Nginx, HTTPS se mantuvo y el callback volvió a responder 303. También se reportó un upgrade 101 en /events.
+
+[nginx-live.conf.example](nginx-live.conf.example) incorpora el ajuste para nuevas instalaciones. En el sitio que ya tiene HTTPS, integrar las directivas conservando el bloque y las rutas de certificados añadidos por Certbot. Validar con nginx -t antes de recargar.
+
+### Verificación pendiente con el usuario
+
+- Iniciar un login nuevo con Google y confirmar que llega a /live con la cuenta correcta. Un 303 sin completar Google no verifica ese flujo.
+- Abrir el enlace permanente sin cookies, enviar un regalo simulado y verificar que aparece. El upgrade 101 aún requiere comprobar la autorización y la entrega de eventos.
+- Conectar un LIVE real y comprobar regalos de TikTok.
+- Verificar cierre explícito y reemplazo de login con dos navegadores.
+- Confirmar la resolución DNS desde el VPS después de expirar la caché negativa.
+
+Para futuras actualizaciones en este VPS, usar los nombres lukihub-live-web y lukihub-live-backend y el usuario lukihub-live. El runtime para npm usado al compilar debe ser Node 24; el servicio usa la copia de su binario en /opt/lukihub-live-runtime/bin/node. Conservar los archivos de entorno existentes.

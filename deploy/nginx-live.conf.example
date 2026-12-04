@@ -1,0 +1,34 @@
+# Plantilla inicial: sustituir live.example.com antes de instalar.
+# Si el sitio ya tiene HTTPS configurado por Certbot, integrar solo los cambios.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name live.example.com;
+
+    access_log off;
+
+    location = /events {
+        proxy_pass http://127.0.0.1:4100;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # El callback de Supabase puede devolver varias cookies en las cabeceras.
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
+        proxy_buffering off;
+    }
+}
