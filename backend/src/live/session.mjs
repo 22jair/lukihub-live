@@ -238,7 +238,7 @@ class LiveSession {
       gift: (event) => this.#publishGift(attempt, event),
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
-      wantsChat: () => this.#hasChatSource(),
+      wantsChat: () => this.#hasChatSource() || this.#hasAudioSource(),
       chat: (message) => this.#publishChat(attempt, message),
       disconnected: () => this.#finishAttempt(attempt, 'disconnected'),
       ended: () => this.#finishAttempt(attempt, 'ended'),
@@ -253,19 +253,19 @@ class LiveSession {
   }
 
   #publishChat(attempt, { roomId, audience, event }) {
-    const rule = paisanaJacintaPrefix.test(event.text)
-      ? this.#chatAudience?.pjRule
-      : this.#chatAudience?.rule;
+    const isPj = paisanaJacintaPrefix.test(event.text);
+    const toAudio = isPj && this.#hasAudioSource();
+    const rule = isPj ? this.#chatAudience?.pjRule : this.#chatAudience?.rule;
     if (
       this.#isCurrentAttempt(attempt) &&
       !attempt.finished &&
       this.#status.state === 'connected' &&
       (!roomId || !attempt.roomId || roomId === String(attempt.roomId)) &&
-      this.#hasChatSource() &&
+      (toAudio || this.#hasChatSource()) &&
       rule &&
       allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
     ) {
-      this.#publish(event);
+      this.#publish(toAudio ? { type: 'audio-pj-live', text: event.text } : event);
     }
   }
 

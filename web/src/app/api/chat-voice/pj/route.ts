@@ -1,3 +1,4 @@
+import { synthesizePaisanaJacinta } from '../../../../features/chat-voice/fish-audio';
 import { getAppOrigin } from '../../../../features/auth/config';
 import { getSpokenText } from '../../../../features/chat-voice/comments';
 import { getLiveAccess } from '../../../../features/live/lifecycle';
@@ -57,29 +58,8 @@ export async function POST(request: Request) {
     if (toSource && !isLinkId(runtime?.id)) {
       return new Response(null, { status: 502, headers });
     }
-    const audio = await fetch('https://api.fish.audio/v1/tts', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        model: 's3-pro-free',
-      },
-      body: JSON.stringify({
-        text,
-        reference_id: paisanaJacinta.referenceId,
-        format: 'mp3',
-      }),
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
-      redirect: 'error',
-    });
-    if (
-      !audio.ok ||
-      !audio.body ||
-      !audio.headers.get('content-type')?.startsWith('audio/')
-    ) {
-      await audio.body?.cancel();
-      return new Response(null, { status: 502, headers });
-    }
+    const audio = await synthesizePaisanaJacinta(text, key, request.signal);
+    if (!audio?.body) return new Response(null, { status: 502, headers });
     if (toSource) {
       const id = storeSourcePreview(runtime.id, await audio.blob());
       if (!id) return new Response(null, { status: 502, headers });
@@ -106,4 +86,3 @@ export async function POST(request: Request) {
     return new Response(null, { status: 502, headers });
   }
 }
-import { paisanaJacinta } from '../../../../../public/shared/chat-voices.mjs';

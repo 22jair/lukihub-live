@@ -53,12 +53,13 @@ async function readSource(signal, clip) {
   });
   if (response.status === 404 && !clip) return null;
   if (!response.ok) throw new Error('Fuente no disponible.');
-  if (clip?.startsWith('pj:')) return response.blob();
+  if (clip?.startsWith('pj:') || clip?.startsWith('pj-live:')) return response.blob();
   return response.json();
 }
 
 const clips = createClipCache(async (path, signal) => {
-  if (path.startsWith('pj:')) return readSource(signal, path);
+  if (path.startsWith('pj:') || path.startsWith('pj-live:'))
+    return readSource(signal, path);
   const { url } = await readSource(signal, path);
   const response = await fetch(url, {
     signal,
@@ -181,6 +182,13 @@ function handleMessage(message) {
     /^[a-f0-9-]{36}$/.test(data.clipId)
   ) {
     playback.enqueuePreview('pj:' + data.clipId);
+  } else if (
+    ready &&
+    data.type === 'audio-pj-live' &&
+    typeof data.ticket === 'string' &&
+    data.ticket.length <= 2400
+  ) {
+    playback.enqueuePreview('pj-live:' + data.ticket);
   } else if (data.type === 'status') {
     if (!debug.hidden) {
       liveStatus.textContent =
