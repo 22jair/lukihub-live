@@ -11,6 +11,7 @@ import {
   previewAsset,
   getSoundSettings,
   previewSoundRule,
+  removeEmote,
   saveSoundRule,
   SoundInputError,
 } from '../../../features/emote-sounds/repository';
@@ -185,6 +186,8 @@ export async function POST(request: Request) {
       );
     } else if (action === 'delete') {
       await deleteSoundRule(client, userId, key);
+    } else if (action === 'remove-emote') {
+      await removeEmote(client, key);
     } else {
       return json({ error: 'Acción no disponible.' }, 404);
     }
