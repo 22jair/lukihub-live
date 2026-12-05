@@ -29,6 +29,10 @@ test('Lee la audiencia de las insignias de TikTok sin confundir Quiéreme con re
   assert.equal(read({ userIdentity: { isModeratorOfAnchor: 'true' } }).moderator, false);
   assert.equal(read({ userSceneTypes: [1] }).moderator, true);
   assert.equal(read({ userSceneTypes: [7] }).subscriber, true);
+  assert.equal(
+    read({ userSceneTypes: [], user: { badgeList: [{ sceneType: 1 }] } }).moderator,
+    true,
+  );
   const gift = { sceneType: 8, privilegeLogExtra: { level: '50' } };
   const fan = { sceneType: 10, privilegeLogExtra: { level: '21' } };
   assert.equal(read({ user: { badgeList: [gift] } }).fanLevel, 0);
