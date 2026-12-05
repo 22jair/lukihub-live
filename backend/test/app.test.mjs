@@ -243,13 +243,24 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
     ['fan', 'mod', 'subscriber', 'fan20'],
   );
 
-  await chatSession(browser, { audience: 'fan_club', minimumFanLevel: 1, revision: 2 });
+  await chatSession(browser, {
+    audience: 'fan_club',
+    minimumFanLevel: 1,
+    pjAudience: 'moderators',
+    pjMinimumFanLevel: null,
+    revision: 2,
+  });
   emit('mod', { moderator: true });
   emit('fan1', { fanLevel: 1 });
   assert.deepEqual(received(second).at(-1), { ...comment, username: 'fan1' });
+  const pjComment = { ...comment, text: '!pj Hola Ari' };
+  connector.emit('chat', { roomId: '', audience: { fanLevel: 2 }, event: pjComment });
+  assert.equal(received(second).length, 5);
+  connector.emit('chat', { roomId: '', audience: { moderator: true }, event: pjComment });
+  assert.deepEqual(received(second).at(-1), pjComment);
   await browser.command('/disconnect');
   emit('fan_late', { fanLevel: 20 });
-  assert.equal(received(second).length, 5);
+  assert.equal(received(second).length, 6);
 });
 
 test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos ni controles', async () => {

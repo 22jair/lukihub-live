@@ -1,4 +1,5 @@
 import { isLinkId, isLinkKey } from '../../../../../features/live/links';
+import { takeSourcePreview } from '../../../../../features/chat-voice/source-preview';
 import {
   resolveAudioSource,
   signSourceClip,
@@ -24,6 +25,15 @@ export async function GET(
   if (!isLinkId(id) || !isLinkKey(key)) return unavailable(404);
 
   try {
+    if (clip?.startsWith('pj:')) {
+      const clipId = clip.slice(3);
+      if (!isLinkId(clipId)) return unavailable(404);
+      const source = await resolveAudioSource(id, key);
+      const audio = source?.session && takeSourcePreview(source.session, clipId);
+      return audio
+        ? new Response(audio, { headers: { ...headers, 'Content-Type': 'audio/mpeg' } })
+        : unavailable(404);
+    }
     if (clip !== null) {
       if (!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.mp3$/.test(clip)) return unavailable(404);
       const url = await signSourceClip(id, key, clip);

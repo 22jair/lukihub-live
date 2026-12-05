@@ -12,6 +12,58 @@ const { load } = createModuleLoader({
 const { getSpokenText } = load('../src/features/chat-voice/comments.ts');
 const { createVoicePlayer } = load('../src/features/chat-voice/player.ts');
 
+test('la prueba en Sonidos se entrega una vez y solo a la sesión de origen', () => {
+  const { load: loadPreview } = createModuleLoader({}, { 'server-only': {} });
+  const { storeSourcePreview, takeSourcePreview } = loadPreview(
+    '../src/features/chat-voice/source-preview.ts',
+  );
+  const audio = new Blob(['clip'], { type: 'audio/mpeg' });
+  const id = storeSourcePreview('session-a', audio);
+  assert.equal(takeSourcePreview('session-b', id), null);
+  assert.equal(takeSourcePreview('session-a', id), audio);
+  assert.equal(takeSourcePreview('session-a', id), null);
+});
+
+test('!pj solicita el modelo gratuito y solo el texto de la frase', async () => {
+  const origin = 'http://localhost:3000';
+  let calls = 0;
+  const { load: loadRoute } = createModuleLoader(
+    {
+      Response,
+      process: { env: { FISH_AUDIO_API_KEY: 'test-key' } },
+      fetch: async (url, options) => {
+        calls++;
+        assert.equal(url, 'https://api.fish.audio/v1/tts');
+        assert.equal(options.headers.model, 's3-pro-free');
+        assert.deepEqual(JSON.parse(options.body), {
+          text: 'hola ari',
+          reference_id: '61e907797ce848be99652566fe145125',
+          format: 'mp3',
+        });
+        return new Response('test', { headers: { 'Content-Type': 'audio/mpeg' } });
+      },
+    },
+    {
+      'server-only': {},
+      '../../../../features/live/backend-control': {},
+      '../../../../features/auth/config': { getAppOrigin: () => origin },
+      '../../../../features/live/lifecycle': {
+        getLiveAccess: async () => ({ status: 'active', account: { userId: 'owner' } }),
+      },
+    },
+  );
+  const { POST } = loadRoute('../src/app/api/chat-voice/pj/route.ts');
+  const request = new Request(origin + '/api/chat-voice/pj?text=hola+ari', {
+    method: 'POST',
+    headers: { origin },
+  });
+  const response = await POST(request);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'test');
+  assert.equal((await POST(request)).status, 429);
+  assert.equal(calls, 1);
+});
+
 test('Chat por voz: el comando es explícito y los enlaces no se leen', () => {
   assert.equal(getSpokenText('Hola Ari', 'command'), '');
   assert.equal(getSpokenText(' !VOZ  Qué tal  Ari ', 'command'), 'Qué tal Ari');

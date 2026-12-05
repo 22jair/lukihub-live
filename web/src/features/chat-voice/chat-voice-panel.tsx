@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
+import { paisanaJacinta } from '../../../public/shared/chat-voices.mjs';
 import { AudienceFields, useAudienceEditor } from '../audience/audience-fields';
 import { studioConnections } from '../studio/routes';
 import studio from '../studio/studio.module.css';
@@ -14,8 +15,15 @@ import { useChatReader } from './use-chat-reader';
 import styles from './chat-voice.module.css';
 
 const autoVoice = '';
+const fishPreviewStatus = 'Preparando y reproduciendo la prueba de Fish Audio…';
 
 function getVoiceError(error: string) {
+  if (error === 'fish-audio-not-configured') {
+    return 'Falta configurar FISH_AUDIO_API_KEY en el servidor de LukiHub.';
+  }
+  if (error === 'fish-audio-failed') {
+    return 'No pudimos reproducir !pj. Revisa la clave de Fish Audio o vuelve a intentar en unos segundos.';
+  }
   if (error === 'not-allowed') {
     return 'El navegador bloqueó el audio. Pulsa Probar voz y vuelve a activar la lectura.';
   }
@@ -24,8 +32,10 @@ function getVoiceError(error: string) {
 
 export function ChatVoicePanel({
   initialAudience,
+  initialPjAudience,
 }: {
   initialAudience: AudienceRule | null;
+  initialPjAudience: AudienceRule | null;
 }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[] | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -35,6 +45,8 @@ export function ChatVoicePanel({
   const [mode, setMode] = useState<ReadingMode>('command');
   const [error, setError] = useState('');
   const [previewStatus, setPreviewStatus] = useState('');
+  const [fishPhrase, setFishPhrase] = useState('hola ari');
+  const [sendingToSource, setSendingToSource] = useState(false);
   const [savedAudience, setSavedAudience] = useState(initialAudience);
   const [savingAudience, setSavingAudience] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState({ message: '', error: false });
@@ -42,6 +54,12 @@ export function ChatVoicePanel({
   const player = useRef<ReturnType<typeof createVoicePlayer> | null>(null);
   const stopReader = useRef<(() => void) | null>(null);
   const audienceEditor = useAudienceEditor(initialAudience ?? undefined);
+  const pjEditor = useAudienceEditor(initialPjAudience ?? undefined);
+  const [savedPjAudience, setSavedPjAudience] = useState(initialPjAudience);
+  const [pjFeedback, setPjFeedback] = useState('');
+  const pjChanged =
+    pjEditor.rule?.audience !== savedPjAudience?.audience ||
+    pjEditor.rule?.minimumFanLevel !== savedPjAudience?.minimumFanLevel;
   const draftAudience = audienceEditor.rule;
   const audienceChanged =
     draftAudience?.audience !== savedAudience?.audience ||
@@ -103,6 +121,37 @@ export function ChatVoicePanel({
     reader.start();
   }
 
+  async function sendFishToSource() {
+    setSendingToSource(true);
+    setError('');
+    setPreviewStatus('');
+    try {
+      const query = new URLSearchParams({
+        text: fishPhrase.trim().replace(/\s+/g, ' '),
+        source: '1',
+      });
+      const response = await fetch(`/api/chat-voice/pj?${query}`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (response.status === 409) {
+        setError('Abre el enlace privado de Sonidos en LIVE Studio y vuelve a probar.');
+      } else if (response.status === 503) {
+        setError(getVoiceError('fish-audio-not-configured'));
+      } else if (!response.ok) {
+        setError(
+          'No se pudo enviar la prueba. Revisa la frase o vuelve a intentar en unos segundos.',
+        );
+      } else {
+        setPreviewStatus('Prueba de !pj enviada a la fuente de Sonidos.');
+      }
+    } catch {
+      setError('No se pudo conectar con la fuente de Sonidos.');
+    } finally {
+      setSendingToSource(false);
+    }
+  }
+
   async function saveAudience(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draftAudience || !audienceChanged || savingAudience) return;
@@ -125,6 +174,25 @@ export function ChatVoicePanel({
     }
   }
 
+  async function savePjAudience(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pjEditor.rule || !pjChanged || savingAudience) return;
+    setSavingAudience(true);
+    setPjFeedback('');
+    try {
+      const result = await saveChatVoiceAudience(pjEditor.rule, paisanaJacinta.key);
+      if (result.status !== 'error') {
+        setSavedPjAudience(result.rule);
+        if (result.status === 'pending') reader.stop();
+      }
+      setPjFeedback(result.message);
+    } catch {
+      setPjFeedback('No se pudo guardar la audiencia de !pj.');
+    } finally {
+      setSavingAudience(false);
+    }
+  }
+
   return (
     <div className={styles.grid}>
       <section className={studio.card} aria-labelledby="lectura-chat">
@@ -142,12 +210,12 @@ export function ChatVoicePanel({
               setMode(event.target.value === 'all' ? 'all' : 'command');
             }}
           >
-            <option value="command">Solo mensajes que empiezan con !voz</option>
+            <option value="command">Solo comandos !voz o !pj</option>
             <option value="all">Todo el chat</option>
           </select>
           <p>
             {mode === 'command'
-              ? 'En TikTok, escribe !voz seguido de tu mensaje.'
+              ? 'En TikTok, escribe !voz para la voz del navegador o !pj para la voz de Fish Audio.'
               : 'Se omiten enlaces comunes, otros comandos y mensajes repetidos.'}
           </p>
         </div>
@@ -265,6 +333,73 @@ export function ChatVoicePanel({
             Probar voz
           </button>
         </div>
+        {initialPjAudience && (
+          <form className={styles.audience} onSubmit={savePjAudience}>
+            <h3>
+              {paisanaJacinta.label} · !{paisanaJacinta.command}
+            </h3>
+            <AudienceFields
+              editor={pjEditor}
+              legend="Quién puede usar !pj"
+              publicHint="Cualquier espectador puede usar !pj."
+              disabled={savingAudience}
+            />
+            <button
+              type="submit"
+              className="secondary-link"
+              disabled={!pjEditor.valid || !pjChanged || savingAudience}
+            >
+              Guardar audiencia de !pj
+            </button>
+            {pjFeedback && <p role="status">{pjFeedback}</p>}
+          </form>
+        )}
+        <form
+          className={styles.audience}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setError('');
+            if (player.current?.previewFish(fishPhrase, settings)) {
+              setPreviewStatus(fishPreviewStatus);
+            } else {
+              setPreviewStatus('');
+              setError('Escribe una frase sin enlaces para probar !pj.');
+            }
+          }}
+        >
+          <h3>Probar !pj con Fish Audio</h3>
+          <label htmlFor="fish-phrase">Frase de prueba</label>
+          <input
+            id="fish-phrase"
+            type="text"
+            value={fishPhrase}
+            onChange={(event) => setFishPhrase(event.target.value)}
+            maxLength={140}
+            required
+          />
+          <button
+            type="submit"
+            className="secondary-link"
+            disabled={
+              !supported ||
+              reader.enabled ||
+              !fishPhrase.trim() ||
+              previewStatus === fishPreviewStatus
+            }
+          >
+            Escuchar !pj
+          </button>
+          <button
+            type="button"
+            className="secondary-link"
+            disabled={
+              sendingToSource || !fishPhrase.trim() || previewStatus === fishPreviewStatus
+            }
+            onClick={() => void sendFishToSource()}
+          >
+            {sendingToSource ? 'Enviando…' : 'Probar en la fuente de Sonidos'}
+          </button>
+        </form>
         {previewStatus && (
           <p className={styles.hint} role="status">
             {previewStatus}

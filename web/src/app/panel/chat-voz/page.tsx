@@ -18,6 +18,14 @@ export default async function ChatVoicePage() {
         <p>Escucha los comentarios de TikTok mientras estás en directo.</p>
       </header>
       <ChatVoicePanel
+        initialPjAudience={
+          settings
+            ? {
+                audience: settings.pjAudience,
+                minimumFanLevel: settings.pjMinimumFanLevel,
+              }
+            : null
+        }
         initialAudience={
           settings
             ? { audience: settings.audience, minimumFanLevel: settings.minimumFanLevel }
