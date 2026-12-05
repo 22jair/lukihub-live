@@ -95,7 +95,11 @@ export function createApplication({
   const hasAudioSource = (id) => gateway.hasAudioSource(id);
   const sessions = createSessionRegistry({
     createSession: (id) =>
-      createLiveSession({ createConnector, hasAudioSource: () => hasAudioSource(id) }),
+      createLiveSession({
+        createConnector,
+        hasAudioSource: () => hasAudioSource(id),
+        hasChatSource: () => gateway.hasChatSource(id),
+      }),
   });
   const accounts = createAccountController({
     sessions,

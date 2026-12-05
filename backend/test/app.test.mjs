@@ -156,6 +156,102 @@ test('Aplicación: al sincronizar distingue un LIVE conectado sin ID de creador'
   assert.equal(catalog.data.syncing, false);
 });
 
+test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nuevos', async (t) => {
+  const connector = new FakeConnector();
+  const system = setup(async () => connector);
+  t.after(() => system.app.close());
+  const browser = await system.createBrowser();
+  const other = await system.createBrowser();
+  const chatSession = async (
+    owner,
+    payload = { audience: 'public', minimumFanLevel: null, revision: 0 },
+  ) => {
+    const result = await owner.command('/chat-session', { payload });
+    assert.equal(result.code, 200);
+    assert.deepEqual(Object.keys(result.data).sort(), ['chatToken', 'id']);
+    return result.data;
+  };
+  const { id, chatToken } = await chatSession(browser);
+  const { id: otherId, chatToken: otherToken } = await chatSession(other);
+  const subscribe = (session, token, channel = 'chat') => {
+    system.server.emit(
+      'upgrade',
+      {
+        url: `/events?session=${session}&token=${token}&channel=${channel}`,
+        headers: { origin: 'http://127.0.0.1:3000' },
+      },
+      {},
+      Buffer.alloc(0),
+    );
+    return system.sockets.lastClient;
+  };
+  const invalid = subscribe(id, browser.credentials.viewToken);
+  assert.equal(invalid.closeCode, 4401);
+  assert.deepEqual(invalid.messages, []);
+  assert.equal(subscribe(id, chatToken, 'audio').closeCode, 4401);
+  assert.equal(subscribe(otherId, chatToken).closeCode, 4401);
+
+  const first = subscribe(id, chatToken);
+  const second = subscribe(id, chatToken);
+  const anotherAccount = subscribe(otherId, otherToken);
+  const audio = subscribe(
+    id,
+    createAudioToken('a'.repeat(64), id, browser.credentials.controlToken),
+    'audio',
+  );
+  assert.deepEqual(first.messages.at(-1), { type: 'chat-source', active: true });
+  assert.deepEqual(second.messages.at(-1), { type: 'chat-source', active: false });
+  const comment = { type: 'chat-comment', username: 'fan', text: 'Hola' };
+  const received = (client) =>
+    client.messages.filter((event) => event.type === comment.type);
+  connector.emit('chat', { roomId: '', event: comment });
+  assert.equal(received(first).length, 0);
+  assert.equal((await browser.command('/connect', { username: 'ari' })).code, 200);
+  connector.emit('chat', { roomId: '', event: comment });
+  assert.deepEqual(received(first), [comment]);
+  for (const client of [second, anotherAccount, audio, browser.client]) {
+    assert.deepEqual(received(client), []);
+  }
+  first.close();
+  assert.deepEqual(second.messages.at(-1), { type: 'chat-source', active: true });
+  assert.deepEqual(received(second), []);
+  connector.emit('chat', { roomId: '', event: comment });
+  assert.deepEqual(received(second), [comment]);
+
+  const restricted = {
+    audience: 'moderators_and_subscribers_and_fan_club',
+    minimumFanLevel: 20,
+    revision: 1,
+  };
+  assert.equal((await chatSession(browser, restricted)).chatToken, chatToken);
+  assert.deepEqual(second.messages.at(-1), { type: 'chat-audience-changed' });
+  assert.equal(
+    anotherAccount.messages.some((event) => event.type === 'chat-audience-changed'),
+    false,
+  );
+  await chatSession(browser); // An older response cannot restore Public.
+  const emit = (username, audience) =>
+    connector.emit('chat', { roomId: '', audience, event: { ...comment, username } });
+  emit('public', {});
+  emit('level19', { fanLevel: 19 });
+  emit('wrong_club', { fanClubAnchorId: '700', scopedFanLevel: 99 });
+  emit('mod', { moderator: true });
+  emit('subscriber', { subscriber: true });
+  emit('fan20', { fanLevel: 20 });
+  assert.deepEqual(
+    received(second).map(({ username }) => username),
+    ['fan', 'mod', 'subscriber', 'fan20'],
+  );
+
+  await chatSession(browser, { audience: 'fan_club', minimumFanLevel: 1, revision: 2 });
+  emit('mod', { moderator: true });
+  emit('fan1', { fanLevel: 1 });
+  assert.deepEqual(received(second).at(-1), { ...comment, username: 'fan1' });
+  await browser.command('/disconnect');
+  emit('fan_late', { fanLevel: 20 });
+  assert.equal(received(second).length, 5);
+});
+
 test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos ni controles', async () => {
   const connectors = new Map();
   const system = setup(async (username) => {

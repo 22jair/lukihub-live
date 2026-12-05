@@ -1,3 +1,7 @@
+import {
+  isAudience,
+  parseAudienceRule,
+} from '../../../../public/shared/live-audience.mjs';
 import { getAppOrigin } from '../../../features/auth/config';
 import { createServerAuthClient } from '../../../features/auth/server';
 import { controlBackend, LiveControlError } from '../../../features/live/backend-control';
@@ -7,9 +11,6 @@ import { isLinkId } from '../../../features/live/links';
 import { getLiveAccess } from '../../../features/live/lifecycle';
 import {
   MAX_AUDIO_BYTES,
-  MAX_FAN_LEVEL,
-  isSoundAudience,
-  soundAudienceGroups,
   readEmoteKey,
   readRemovableEmotes,
 } from '../../../features/emote-sounds/model';
@@ -127,19 +128,14 @@ function readSetting(value: FormDataEntryValue | null, max: number) {
 function readAudience(form: FormData) {
   const audience = form.get('audience');
   if (audience === null) return {};
-  if (!isSoundAudience(audience))
-    throw new SoundInputError('Elige una audiencia válida.');
+  if (!isAudience(audience)) throw new SoundInputError('Elige una audiencia válida.');
 
-  if (!soundAudienceGroups(audience).includes('fan_club'))
-    return { audience, minimumFanLevel: null };
   const level = form.get('minimumFanLevel');
-  if (
-    typeof level !== 'string' ||
-    !/^[1-9]\d{0,2}$/.test(level) ||
-    Number(level) > MAX_FAN_LEVEL
-  )
-    throw new SoundInputError('Ingresa un nivel mínimo válido de Quiéreme.');
-  return { audience, minimumFanLevel: Number(level) };
+  const minimumFanLevel =
+    typeof level === 'string' && /^[1-9]\d{0,2}$/.test(level) ? Number(level) : null;
+  const rule = parseAudienceRule(audience, minimumFanLevel);
+  if (!rule) throw new SoundInputError('Ingresa un nivel mínimo válido de Quiéreme.');
+  return rule;
 }
 
 export async function GET(request: Request) {

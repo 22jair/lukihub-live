@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { allowsAudience } from '../../../web/public/shared/live-audience.mjs';
 import { RequestError } from '../errors.mjs';
 import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
+import { scopeViewerAudience } from '../tiktok/viewer-audience.mjs';
 
 const EMOTE_SYNC_LEASE_MS = 25_000;
 
@@ -36,6 +38,8 @@ class LiveSession {
   #emotes = new EmoteSession();
   #emoteSync = null;
   #hasAudioSource;
+  #hasChatSource;
+  #chatAudience = null;
   #now;
   #status = {
     type: 'status',
@@ -43,9 +47,15 @@ class LiveSession {
     username: '',
   };
 
-  constructor({ createConnector, hasAudioSource = () => false, now = Date.now }) {
+  constructor({
+    createConnector,
+    hasAudioSource = () => false,
+    hasChatSource = () => false,
+    now = Date.now,
+  }) {
     this.#createConnector = createConnector;
     this.#hasAudioSource = hasAudioSource;
+    this.#hasChatSource = hasChatSource;
     this.#now = now;
   }
 
@@ -100,6 +110,17 @@ class LiveSession {
 
   notifyAudioRulesChanged() {
     this.#publish({ type: 'audio-rules-changed' });
+  }
+
+  setChatAudience(rule, revision) {
+    if (this.#chatAudience && revision <= this.#chatAudience.revision) {
+      return;
+    }
+    const wasConfigured = this.#chatAudience !== null;
+    this.#chatAudience = { rule, revision };
+    if (wasConfigured) {
+      this.#publish({ type: 'chat-audience-changed' });
+    }
   }
 
   testAudio(creatorId, emoteId) {
@@ -212,6 +233,8 @@ class LiveSession {
       gift: (event) => this.#publishGift(attempt, event),
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
+      wantsChat: () => this.#hasChatSource(),
+      chat: (message) => this.#publishChat(attempt, message),
       disconnected: () => this.#finishAttempt(attempt, 'disconnected'),
       ended: () => this.#finishAttempt(attempt, 'ended'),
       error: () => this.#reportConnectionError(attempt),
@@ -220,6 +243,23 @@ class LiveSession {
 
   #publishGift(attempt, event) {
     if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+      this.#publish(event);
+    }
+  }
+
+  #publishChat(attempt, { roomId, audience, event }) {
+    if (
+      this.#isCurrentAttempt(attempt) &&
+      !attempt.finished &&
+      this.#status.state === 'connected' &&
+      (!roomId || !attempt.roomId || roomId === String(attempt.roomId)) &&
+      this.#hasChatSource() &&
+      this.#chatAudience &&
+      allowsAudience(
+        this.#chatAudience.rule,
+        scopeViewerAudience(audience, attempt.creatorId),
+      )
+    ) {
       this.#publish(event);
     }
   }

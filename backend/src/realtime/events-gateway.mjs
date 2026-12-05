@@ -11,7 +11,7 @@ class EventsGateway {
   #socketServer;
   #sessions;
   #clients = new Map();
-  #audioSources = new Map();
+  #sources = { audio: new Map(), chat: new Map() };
   #controlSecret;
   #allowedOrigins;
   #maxBufferedBytes;
@@ -55,8 +55,13 @@ class EventsGateway {
     }
 
     const message = JSON.stringify(event);
-    if (event.type.startsWith('audio-')) {
-      const source = this.#audioSources.get(sessionId);
+    const channel = event.type.startsWith('audio-')
+      ? 'audio'
+      : event.type.startsWith('chat-')
+        ? 'chat'
+        : null;
+    if (channel) {
+      const source = this.#sources[channel].get(sessionId);
       if (source) {
         this.#sendToClient(source, message);
       }
@@ -66,7 +71,7 @@ class EventsGateway {
     for (const [client, membership] of this.#clients) {
       if (
         membership.sessionId === sessionId &&
-        (!membership.audio || event.type === 'status')
+        (membership.channel === 'view' || event.type === 'status')
       ) {
         this.#sendToClient(client, message);
       }
@@ -74,11 +79,16 @@ class EventsGateway {
   }
 
   hasAudioSource(sessionId) {
-    return this.#audioSources.get(sessionId)?.readyState === OPEN;
+    return this.#sources.audio.get(sessionId)?.readyState === OPEN;
+  }
+
+  hasChatSource(sessionId) {
+    return this.#sources.chat.get(sessionId)?.readyState === OPEN;
   }
 
   revoke(sessionId) {
-    this.#audioSources.delete(sessionId);
+    this.#sources.audio.delete(sessionId);
+    this.#sources.chat.delete(sessionId);
     for (const [client, membership] of this.#clients) {
       if (membership.sessionId === sessionId) {
         client.close(4401, 'Sesion de Live cerrada');
@@ -119,18 +129,26 @@ class EventsGateway {
 
     const id = url.searchParams.get('session');
     const token = url.searchParams.get('token');
-    const audio = url.searchParams.get('channel') === 'audio';
-    const entry = audio
-      ? this.#sessions.authorizeAudio(id, token, this.#controlSecret)
-      : this.#sessions.authorizeView(id, token);
-    return { entry, audio, replay: !audio && url.searchParams.get('replay') !== '0' };
+    const channel = url.searchParams.get('channel');
+    if (channel === 'audio') {
+      const entry = this.#sessions.authorizeAudio(id, token, this.#controlSecret);
+      return { entry, channel, replay: false };
+    }
+    if (channel === 'chat') {
+      if (!origin || origin === 'null') {
+        throw new RequestError('Origen de fuente no permitido.', 403);
+      }
+      return { entry: this.#sessions.authorizeChat(id, token), channel, replay: false };
+    }
+    const entry = this.#sessions.authorizeView(id, token);
+    return { entry, channel: 'view', replay: url.searchParams.get('replay') !== '0' };
   }
 
   #handleUpgrade(request, socket, head) {
     try {
-      const { entry, replay, audio } = this.#authorizeUpgrade(request);
+      const { entry, replay, channel } = this.#authorizeUpgrade(request);
       this.#socketServer.handleUpgrade(request, socket, head, (client) => {
-        this.#socketServer.emit('connection', client, entry, { replay, audio });
+        this.#socketServer.emit('connection', client, entry, { replay, channel });
       });
     } catch (error) {
       if (error instanceof RequestError && [401, 403].includes(error.status)) {
@@ -149,7 +167,7 @@ class EventsGateway {
     }
   }
 
-  #handleConnection(client, entry, { replay = true, audio = false } = {}) {
+  #handleConnection(client, entry, { replay = true, channel = 'view' } = {}) {
     if (this.#closed || !entry) {
       client.terminate();
       return;
@@ -157,13 +175,14 @@ class EventsGateway {
 
     try {
       const release = this.#sessions.retain(entry.id);
-      this.#clients.set(client, { sessionId: entry.id, audio });
+      const sources = channel === 'view' ? null : this.#sources[channel];
+      this.#clients.set(client, { sessionId: entry.id, channel });
       client.once('close', () => {
         this.#clients.delete(client);
         release();
-        if (this.#audioSources.get(entry.id) === client) {
-          this.#audioSources.delete(entry.id);
-          this.#promoteAudioSource(entry.id);
+        if (sources?.get(entry.id) === client) {
+          sources.delete(entry.id);
+          this.#promoteSource(entry.id, channel);
         }
       });
       client.alive = true;
@@ -172,11 +191,11 @@ class EventsGateway {
       });
       client.on('error', ignoreClientError);
       this.#sendToClient(client, JSON.stringify(entry.session.status));
-      if (audio) {
-        if (this.#audioSources.has(entry.id)) {
-          this.#sendAudioState(client, false);
+      if (sources) {
+        if (sources.has(entry.id)) {
+          this.#sendSourceState(client, channel, false);
         } else {
-          this.#promoteAudioSource(entry.id);
+          this.#promoteSource(entry.id, channel);
         }
       }
       if (replay) {
@@ -187,21 +206,25 @@ class EventsGateway {
     }
   }
 
-  #promoteAudioSource(id) {
+  #promoteSource(id, channel) {
     if (this.#closed) {
       return;
     }
     for (const [client, membership] of this.#clients) {
-      if (membership.sessionId === id && membership.audio && client.readyState === OPEN) {
-        this.#audioSources.set(id, client);
-        this.#sendAudioState(client, true);
+      if (
+        membership.sessionId === id &&
+        membership.channel === channel &&
+        client.readyState === OPEN
+      ) {
+        this.#sources[channel].set(id, client);
+        this.#sendSourceState(client, channel, true);
         return;
       }
     }
   }
 
-  #sendAudioState(client, active) {
-    this.#sendToClient(client, JSON.stringify({ type: 'audio-source', active }));
+  #sendSourceState(client, channel, active) {
+    this.#sendToClient(client, JSON.stringify({ type: `${channel}-source`, active }));
   }
 
   #sendToClient(client, message) {

@@ -84,16 +84,12 @@ test('El editor marca las audiencias guardadas y Público desactiva las demás',
 });
 
 test('La selección de casillas guarda una combinación independiente del orden', () => {
-  const { load } = createModuleLoader();
-  const { soundAudienceFromGroups } = load('../src/features/emote-sounds/model.ts');
-  assert.equal(soundAudienceFromGroups(['fan_club']), 'fan_club');
+  const { audienceFromGroups } = require('../public/shared/live-audience.mjs');
+  assert.equal(audienceFromGroups(['fan_club']), 'fan_club');
+  assert.equal(audienceFromGroups(['fan_club', 'moderators']), 'moderators_and_fan_club');
   assert.equal(
-    soundAudienceFromGroups(['fan_club', 'moderators']),
-    'moderators_and_fan_club',
-  );
-  assert.equal(
-    soundAudienceFromGroups(['subscribers', 'fan_club', 'moderators']),
+    audienceFromGroups(['subscribers', 'fan_club', 'moderators']),
     'moderators_and_subscribers_and_fan_club',
   );
-  assert.equal(soundAudienceFromGroups([]), null);
+  assert.equal(audienceFromGroups([]), null);
 });

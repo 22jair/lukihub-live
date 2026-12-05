@@ -22,7 +22,7 @@ export async function controlBackend(
   account: LiveAccount,
   username?: string,
   signal?: AbortSignal,
-  payload?: Record<string, string>,
+  payload?: Record<string, string | number | null>,
 ) {
   const secret = process.env.LIVE_CONTROL_SECRET || '';
   if (!/^[a-f0-9]{64}$/.test(secret))

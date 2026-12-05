@@ -1,39 +1,9 @@
+import { allowsAudience } from '../../shared/live-audience.mjs';
+
 const MAX_PENDING = 4;
 const MAX_WAIT_MS = 8000;
 const MAX_CLIP_MS = 8000;
 const MAX_RECENT_DELIVERIES = 512;
-
-function allowsAudience(rule, audience) {
-  const moderator = audience?.moderator === true;
-  const subscriber = audience?.subscriber === true;
-  const fan =
-    Number.isInteger(rule.minimumFanLevel) &&
-    rule.minimumFanLevel > 0 &&
-    Number.isInteger(audience?.fanLevel) &&
-    audience.fanLevel >= rule.minimumFanLevel;
-
-  switch (rule.audience) {
-    case 'public':
-      return true;
-    case 'moderators':
-      return moderator;
-    case 'subscribers':
-      return subscriber;
-    case 'fan_club':
-      return fan;
-    case 'moderators_and_fan_club':
-      return moderator || fan;
-    case 'subscribers_and_fan_club':
-      return subscriber || fan;
-    case 'moderators_and_subscribers_and_fan_club':
-      return moderator || subscriber || fan;
-    case undefined:
-    case 'moderators_and_subscribers':
-      return moderator || subscriber;
-    default:
-      return false;
-  }
-}
 
 export function createPlayback({ audio, resolveClip, onState, now = Date.now }) {
   let rules = new Map();

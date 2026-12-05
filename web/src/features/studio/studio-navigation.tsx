@@ -4,7 +4,13 @@ import { useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { overlays } from '../catalog/overlays';
-import { studioHome, studioOverlays, studioSounds, studioConnections } from './routes';
+import {
+  studioHome,
+  studioOverlays,
+  studioSounds,
+  studioChatVoice,
+  studioConnections,
+} from './routes';
 import styles from './studio.module.css';
 
 export function StudioNavigation() {
@@ -34,6 +40,7 @@ export function StudioNavigation() {
           {overlays.map((overlay) => link(overlay.studioPath, overlay.studioName))}
         </div>
         {link(studioSounds, 'Sonidos')}
+        {link(studioChatVoice, 'Chat por voz')}
         <p className={styles.groupLabel}>Configuración</p>
         {link(studioConnections, 'Conexiones')}
       </>
