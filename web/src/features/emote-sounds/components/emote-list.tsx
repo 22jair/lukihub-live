@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { soundAudienceLabel } from '../model';
 import type { DetectedEmote, SoundRule } from '../model';
 import styles from './emote-sounds.module.css';
 
@@ -131,7 +132,9 @@ export function EmoteList({
                     {rule ? (
                       <>
                         <span className={styles.audioName}>{rule.fileName}</span>
-                        <small className={styles.emoteStatus}>{status}</small>
+                        <small className={styles.emoteStatus}>
+                          {status} · {demo ? 'Prueba manual' : soundAudienceLabel(rule)}
+                        </small>
                       </>
                     ) : (
                       'Asignar audio'

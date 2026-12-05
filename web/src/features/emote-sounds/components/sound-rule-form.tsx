@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { AudioAsset, DetectedEmote, SoundRule } from '../model';
+import {
+  DEFAULT_SOUND_AUDIENCE,
+  MAX_FAN_LEVEL,
+  SOUND_AUDIENCE_GROUPS,
+  soundAudienceFromGroups,
+  soundAudienceGroups,
+} from '../model';
+import type { AudioAsset, DetectedEmote, SoundAudienceGroup, SoundRule } from '../model';
 import { StickerIdentity } from './emote-list';
 import styles from './emote-sounds.module.css';
 
@@ -15,9 +22,21 @@ interface SoundFormProps {
 
 export function SoundForm({ assets, emote, rule, ready, busy, run }: SoundFormProps) {
   const [volume, setVolume] = useState(rule?.volume ?? 65);
+  const [isPublic, setIsPublic] = useState(rule?.audience === 'public');
+  const [groups, setGroups] = useState<readonly SoundAudienceGroup[]>(() =>
+    soundAudienceGroups(
+      isPublic ? DEFAULT_SOUND_AUDIENCE : (rule?.audience ?? DEFAULT_SOUND_AUDIENCE),
+    ),
+  );
+  const [minimumFanLevel, setMinimumFanLevel] = useState(
+    String(rule?.minimumFanLevel ?? 1),
+  );
+  const isDemo = emote.id === 'demo';
+  const audience = isPublic ? 'public' : soundAudienceFromGroups(groups);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isDemo && !audience) return;
     void run('save', new FormData(event.currentTarget));
   }
 
@@ -68,12 +87,73 @@ export function SoundForm({ assets, emote, rule, ready, busy, run }: SoundFormPr
             />
           </label>
         </div>
+        {!isDemo && (
+          <fieldset className={styles.audience}>
+            <legend>Quién puede activar el sonido</legend>
+            <input type="hidden" name="audience" value={audience ?? ''} />
+            <div className={styles.audienceChoices}>
+              {(Object.keys(SOUND_AUDIENCE_GROUPS) as SoundAudienceGroup[]).map(
+                (group) => (
+                  <label key={group} className={styles.toggle}>
+                    <input
+                      type="checkbox"
+                      checked={!isPublic && groups.includes(group)}
+                      disabled={isPublic}
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setGroups((current) =>
+                          checked
+                            ? [...current, group]
+                            : current.filter((item) => item !== group),
+                        );
+                      }}
+                    />
+                    {SOUND_AUDIENCE_GROUPS[group]}
+                  </label>
+                ),
+              )}
+              <label className={styles.toggle}>
+                <input
+                  type="checkbox"
+                  checked={isPublic}
+                  onChange={(event) => setIsPublic(event.currentTarget.checked)}
+                />
+                Público
+              </label>
+            </div>
+            <p className={styles.audienceHint} aria-live="polite">
+              {isPublic
+                ? 'Cualquier espectador puede activar este sonido.'
+                : audience
+                  ? 'Basta con cumplir una de las opciones marcadas.'
+                  : 'Marca al menos una audiencia o elige Público.'}
+            </p>
+            {!isPublic && groups.includes('fan_club') && (
+              <label className={styles.audienceLevel}>
+                Nivel mínimo de Quiéreme
+                <input
+                  type="number"
+                  name="minimumFanLevel"
+                  min="1"
+                  max={MAX_FAN_LEVEL}
+                  value={minimumFanLevel}
+                  onChange={(event) => setMinimumFanLevel(event.currentTarget.value)}
+                  required
+                />
+              </label>
+            )}
+          </fieldset>
+        )}
         <label className={styles.toggle}>
           <input type="checkbox" name="enabled" defaultChecked={rule?.enabled ?? true} />
           Regla activa
         </label>
         <div className={styles.actions}>
-          <button className="primary-link" disabled={!assets.length} type="submit">
+          <button
+            className="primary-link"
+            disabled={!assets.length || (!isDemo && !audience)}
+            type="submit"
+          >
             Guardar sonido
           </button>
           {rule && (

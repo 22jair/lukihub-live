@@ -7,6 +7,9 @@ import { isLinkId } from '../../../features/live/links';
 import { getLiveAccess } from '../../../features/live/lifecycle';
 import {
   MAX_AUDIO_BYTES,
+  MAX_FAN_LEVEL,
+  isSoundAudience,
+  soundAudienceGroups,
   readEmoteKey,
   readRemovableEmotes,
 } from '../../../features/emote-sounds/model';
@@ -119,6 +122,24 @@ function readSetting(value: FormDataEntryValue | null, max: number) {
   if (typeof value !== 'string' || !/^\d{1,3}$/.test(value) || Number(value) > max)
     throw new SoundInputError('Revisa el volumen y el tiempo de espera.');
   return Number(value);
+}
+
+function readAudience(form: FormData) {
+  const audience = form.get('audience');
+  if (audience === null) return {};
+  if (!isSoundAudience(audience))
+    throw new SoundInputError('Elige una audiencia válida.');
+
+  if (!soundAudienceGroups(audience).includes('fan_club'))
+    return { audience, minimumFanLevel: null };
+  const level = form.get('minimumFanLevel');
+  if (
+    typeof level !== 'string' ||
+    !/^[1-9]\d{0,2}$/.test(level) ||
+    Number(level) > MAX_FAN_LEVEL
+  )
+    throw new SoundInputError('Ingresa un nivel mínimo válido de Quiéreme.');
+  return { audience, minimumFanLevel: Number(level) };
 }
 
 export async function GET(request: Request) {
@@ -243,6 +264,7 @@ export async function POST(request: Request) {
           volume: readSetting(form.get('volume'), 100),
           cooldown: readSetting(form.get('cooldown'), 30),
           enabled: form.get('enabled') === 'on',
+          ...(key.emoteId === 'demo' ? {} : readAudience(form)),
         },
         path,
       );

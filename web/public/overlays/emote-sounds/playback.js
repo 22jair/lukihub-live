@@ -1,10 +1,44 @@
 const MAX_PENDING = 4;
 const MAX_WAIT_MS = 8000;
 const MAX_CLIP_MS = 8000;
+const MAX_RECENT_DELIVERIES = 512;
+
+function allowsAudience(rule, audience) {
+  const moderator = audience?.moderator === true;
+  const subscriber = audience?.subscriber === true;
+  const fan =
+    Number.isInteger(rule.minimumFanLevel) &&
+    rule.minimumFanLevel > 0 &&
+    Number.isInteger(audience?.fanLevel) &&
+    audience.fanLevel >= rule.minimumFanLevel;
+
+  switch (rule.audience) {
+    case 'public':
+      return true;
+    case 'moderators':
+      return moderator;
+    case 'subscribers':
+      return subscriber;
+    case 'fan_club':
+      return fan;
+    case 'moderators_and_fan_club':
+      return moderator || fan;
+    case 'subscribers_and_fan_club':
+      return subscriber || fan;
+    case 'moderators_and_subscribers_and_fan_club':
+      return moderator || subscriber || fan;
+    case undefined:
+    case 'moderators_and_subscribers':
+      return moderator || subscriber;
+    default:
+      return false;
+  }
+}
 
 export function createPlayback({ audio, resolveClip, onState, now = Date.now }) {
   let rules = new Map();
   const lastPlayed = new Map();
+  const recentDeliveries = new Set();
   const queue = [];
   let playing;
   let retry;
@@ -23,18 +57,29 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
     }
   }
 
-  function enqueue({ creatorId, ids, test }) {
+  function enqueue({ creatorId, ids, test, audience, deliveryId }) {
+    const delivery = deliveryId && `${creatorId}:${deliveryId}`;
+    if (delivery && recentDeliveries.has(delivery)) return 'duplicate';
     const matches = ids.map((id) => rules.get(`${creatorId}:${id}`)).filter(Boolean);
     if (!matches.length) return 'unassigned';
     const enabled = matches.filter((rule) => rule.enabled || test);
     if (!enabled.length) return 'paused';
-    const rule = enabled.find((candidate) => candidate.volume > 0);
+    const allowed = enabled.filter(
+      (rule) => test || creatorId === 'demo' || allowsAudience(rule, audience),
+    );
+    if (!allowed.length) return 'restricted';
+    const rule = allowed.find((candidate) => candidate.volume > 0);
     if (!rule) return 'muted';
     const key = `${creatorId}:${rule.emoteId}`;
     const started = now();
     if (!test && started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000)
       return 'cooldown';
     if (!test) lastPlayed.set(key, started);
+    if (delivery) {
+      recentDeliveries.add(delivery);
+      if (recentDeliveries.size > MAX_RECENT_DELIVERIES)
+        recentDeliveries.delete(recentDeliveries.values().next().value);
+    }
     if (queue.length === MAX_PENDING) queue.shift();
     queue.push({ rule, expires: started + MAX_WAIT_MS });
     next();

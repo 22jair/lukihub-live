@@ -46,3 +46,54 @@ test('Mis stickers muestra el MP3 de cada regla y espera que el usuario abra el 
   );
   assert.doesNotMatch(html, /data-selected="true"|Guardar sonido/);
 });
+
+test('El editor marca las audiencias guardadas y Público desactiva las demás', () => {
+  const { load } = createModuleLoader();
+  const { SoundForm } = load(
+    '../src/features/emote-sounds/components/sound-rule-form.tsx',
+  );
+  const props = {
+    assets: [],
+    emote: { id: '20', creatorId: '10', username: 'ari', image: '' },
+    ready: true,
+  };
+  const html = renderToStaticMarkup(
+    createElement(SoundForm, {
+      ...props,
+      rule: { audience: 'moderators_and_fan_club', minimumFanLevel: 20 },
+    }),
+  );
+  assert.match(html, /name="audience" value="moderators_and_fan_club"/);
+  for (const group of ['Moderadores', 'Quiéreme']) {
+    assert.match(html, new RegExp(`<input[^>]*checked=""[^>]*\\/>${group}<\\/label>`));
+  }
+  assert.match(html, /<input type="checkbox"\/>Suscriptores<\/label>/);
+  assert.match(html, /name="minimumFanLevel"[^>]*value="20"/);
+  const publicHtml = renderToStaticMarkup(
+    createElement(SoundForm, { ...props, rule: { audience: 'public' } }),
+  );
+  assert.match(publicHtml, /name="audience" value="public"/);
+  assert.match(publicHtml, /<input[^>]*checked=""[^>]*\/>Público<\/label>/);
+  for (const group of ['Moderadores', 'Suscriptores', 'Quiéreme']) {
+    assert.match(
+      publicHtml,
+      new RegExp(`<input[^>]*disabled=""[^>]*\\/>${group}<\\/label>`),
+    );
+  }
+  assert.doesNotMatch(publicHtml, /name="minimumFanLevel"/);
+});
+
+test('La selección de casillas guarda una combinación independiente del orden', () => {
+  const { load } = createModuleLoader();
+  const { soundAudienceFromGroups } = load('../src/features/emote-sounds/model.ts');
+  assert.equal(soundAudienceFromGroups(['fan_club']), 'fan_club');
+  assert.equal(
+    soundAudienceFromGroups(['fan_club', 'moderators']),
+    'moderators_and_fan_club',
+  );
+  assert.equal(
+    soundAudienceFromGroups(['subscribers', 'fan_club', 'moderators']),
+    'moderators_and_subscribers_and_fan_club',
+  );
+  assert.equal(soundAudienceFromGroups([]), null);
+});

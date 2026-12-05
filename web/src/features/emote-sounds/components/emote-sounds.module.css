@@ -296,6 +296,29 @@
   font-variant-numeric: tabular-nums;
   color: #914125;
 }
+.form .audience {
+  margin-top: 16px;
+}
+.audienceChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.audienceChoices .toggle {
+  margin: 0;
+}
+.audienceChoices .toggle:has(input:disabled) {
+  opacity: 0.65;
+}
+.audienceHint {
+  margin: 8px 0 0;
+  color: #586053;
+  font-size: 0.8rem;
+}
+.audienceLevel {
+  max-width: 15rem;
+  margin-top: 10px;
+}
 .options input[type='range'] {
   width: 100%;
   margin: 0;

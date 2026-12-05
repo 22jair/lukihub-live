@@ -74,7 +74,7 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
   await settle();
   assert.match(elements.get('#live-status').textContent, /@ari/);
   assert.match(elements.get('[role="status"]').textContent, /Falta asignar/);
-  emit({ type: 'audio-emotes', creatorId: '10', ids: ['20'] });
+  emit({ type: 'audio-live-emotes', creatorId: '10', ids: ['20'] });
   assert.match(elements.get('#last-sticker').textContent, /20.*Sin audio asignado/);
   assert.deepEqual(played, []);
 
@@ -83,10 +83,19 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
   assert.deepEqual(played, ['blob:demo.mp3']);
   audio.dispatchEvent(new Event('ended'));
 
-  rules.push({ ...rules[0], creatorId: '10', emoteId: '20', path: 'ari.mp3' });
+  rules.push({
+    ...rules[0],
+    creatorId: '10',
+    emoteId: '20',
+    path: 'ari.mp3',
+    audience: 'public',
+  });
   emit({ type: 'audio-rules-changed' });
   await settle();
   emit({ type: 'audio-emotes', creatorId: '10', ids: ['20'] });
+  await settle();
+  assert.deepEqual(played, ['blob:demo.mp3']);
+  emit({ type: 'audio-live-emotes', creatorId: '10', ids: ['20'] });
   await settle();
   assert.match(elements.get('#last-sticker').textContent, /20.*Audio enviado/);
   assert.deepEqual(played, ['blob:demo.mp3', 'blob:ari.mp3']);
@@ -118,6 +127,7 @@ test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', as
     volume: 35,
     cooldown: 3,
     enabled: true,
+    audience: 'public',
   };
   playback.setRules([rule, { ...rule, emoteId: '3', cooldown: 0, path: '/next.mp3' }]);
   assert.equal(playback.enqueue({ creatorId: '99', ids: ['2'] }), 'unassigned');
@@ -166,6 +176,7 @@ test('El reintento manual reproduce incluso tras vencer el intento automático',
     creatorId: '1',
     emoteId: '2',
     enabled: true,
+    audience: 'public',
     volume: 60,
     cooldown: 0,
     path: '/a.mp3',
@@ -185,20 +196,78 @@ test('El reintento manual reproduce incluso tras vencer el intento automático',
   playback.stop();
 });
 
+test('El reproductor respeta la audiencia y deduplica solo después de autorizar', async () => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  audio.play = async () => {};
+  const playback = createPlayback({
+    audio,
+    resolveClip: async (path) => path,
+    onState: () => {},
+  });
+  const rule = { creatorId: '10', emoteId: '20', enabled: true, volume: 65, cooldown: 0 };
+  const event = { creatorId: '10', ids: ['20'] };
+
+  for (const [audience, viewer, expected] of [
+    [undefined, {}, 'restricted'],
+    ['public', {}, 'queued'],
+    ['moderators', { subscriber: true }, 'restricted'],
+    ['moderators', { moderator: true }, 'queued'],
+    ['subscribers', { moderator: true }, 'restricted'],
+    ['subscribers', { subscriber: true }, 'queued'],
+    ['moderators_and_subscribers', { subscriber: true }, 'queued'],
+    ['fan_club', { moderator: true, fanLevel: 19 }, 'restricted'],
+    ['fan_club', { fanLevel: 20 }, 'queued'],
+    ['fan_club', { fanLevel: 21 }, 'queued'],
+    ['moderators_and_fan_club', { moderator: true }, 'queued'],
+    ['moderators_and_fan_club', { fanLevel: 20 }, 'queued'],
+    ['moderators_and_fan_club', { subscriber: true, fanLevel: 19 }, 'restricted'],
+    ['subscribers_and_fan_club', { subscriber: true }, 'queued'],
+    ['subscribers_and_fan_club', { fanLevel: 20 }, 'queued'],
+    ['subscribers_and_fan_club', { moderator: true }, 'restricted'],
+    ['moderators_and_subscribers_and_fan_club', { moderator: true }, 'queued'],
+    ['moderators_and_subscribers_and_fan_club', { subscriber: true }, 'queued'],
+    ['moderators_and_subscribers_and_fan_club', { fanLevel: 20 }, 'queued'],
+    ['moderators_and_subscribers_and_fan_club', { fanLevel: 19 }, 'restricted'],
+  ]) {
+    playback.setRules([{ ...rule, audience, minimumFanLevel: 20 }]);
+    assert.equal(playback.enqueue({ ...event, audience: viewer }), expected);
+  }
+
+  playback.setRules([{ ...rule, audience: 'fan_club', minimumFanLevel: 20 }]);
+  const duplicate = { ...event, deliveryId: '42:150' };
+  assert.equal(playback.enqueue(duplicate), 'restricted');
+  assert.equal(playback.enqueue({ ...duplicate, audience: { fanLevel: 20 } }), 'queued');
+  assert.equal(
+    playback.enqueue({ ...duplicate, audience: { fanLevel: 20 } }),
+    'duplicate',
+  );
+  assert.equal(playback.enqueue({ ...event, test: true }), 'queued');
+  playback.stop();
+});
+
 test('La fuente reutiliza los MP3, limita memoria y descarta descargas tras desconectar', async () => {
-  const { createClipCache } = await import('../public/overlays/emote-sounds/clip-cache.js');
+  const { createClipCache } =
+    await import('../public/overlays/emote-sounds/clip-cache.js');
   const downloads = [];
   const released = [];
-  const cache = createClipCache(async path => {
-    downloads.push(path);
-    return {size: 128, path};
-  }, {createObjectURL: blob => blob.path, revokeObjectURL: url => released.push(url)});
+  const cache = createClipCache(
+    async (path) => {
+      downloads.push(path);
+      return { size: 128, path };
+    },
+    {
+      createObjectURL: (blob) => blob.path,
+      revokeObjectURL: (url) => released.push(url),
+    },
+  );
   const signal = new AbortController().signal;
-  for (const path of ['a','b','c','d','a','e']) await cache.resolve(path,signal);
-  assert.deepEqual(downloads,['a','b','c','d','e']);
-  assert.deepEqual(released,['b']);
-  const pending = cache.resolve('f',signal);
+  for (const path of ['a', 'b', 'c', 'd', 'a', 'e']) await cache.resolve(path, signal);
+  assert.deepEqual(downloads, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(released, ['b']);
+  const pending = cache.resolve('f', signal);
   cache.clear();
-  await assert.rejects(pending, {name:'AbortError'});
-  assert.deepEqual(released,['b','c','d','a','e']);
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.deepEqual(released, ['b', 'c', 'd', 'a', 'e']);
 });

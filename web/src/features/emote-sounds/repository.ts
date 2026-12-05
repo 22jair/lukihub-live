@@ -7,7 +7,8 @@ import type { DetectedEmote, SoundRule } from './model';
 
 type Client = Awaited<ReturnType<typeof createServerAuthClient>>;
 type EmoteKey = { creatorId: string; emoteId: string };
-type RuleFields = Pick<SoundRule, 'volume' | 'cooldown' | 'enabled'>;
+type RuleFields = Pick<SoundRule, 'volume' | 'cooldown' | 'enabled'> &
+  Partial<Pick<SoundRule, 'audience' | 'minimumFanLevel'>>;
 
 export class SoundInputError extends Error {}
 
@@ -60,7 +61,9 @@ export async function getSoundSettings(
       .limit(160),
     client
       .from('live_emote_sounds')
-      .select('creator_id,emote_id,audio_path,file_name,volume,cooldown,enabled')
+      .select(
+        'creator_id,emote_id,audio_path,file_name,volume,cooldown,enabled,audience,minimum_fan_level',
+      )
       .eq('user_id', userId),
     client
       .from('live_audio_assets')
@@ -128,6 +131,8 @@ export async function getSoundSettings(
       volume: row.volume,
       cooldown: row.cooldown,
       enabled: row.enabled,
+      audience: row.audience,
+      minimumFanLevel: row.minimum_fan_level,
     }));
   return {
     emotes: [...recent.values()],
@@ -203,6 +208,10 @@ export async function saveSoundRule(
     p_volume: fields.volume,
     p_cooldown: fields.cooldown,
     p_enabled: fields.enabled,
+    ...(fields.audience && {
+      p_audience: fields.audience,
+      p_minimum_fan_level: fields.minimumFanLevel,
+    }),
   });
   if (
     error?.code === '23514' &&
