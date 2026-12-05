@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { AudioAsset, SoundRule } from '../model';
+import type { AudioAsset, DetectedEmote, SoundRule } from '../model';
+import { StickerIdentity } from './emote-list';
 import styles from './emote-sounds.module.css';
 
 interface SoundFormProps {
   assets: AudioAsset[];
+  emote: DetectedEmote;
   rule?: SoundRule;
   ready: boolean;
   busy: boolean;
   run: (action: string, form?: FormData) => Promise<boolean>;
 }
 
-export function SoundForm({ assets, rule, ready, busy, run }: SoundFormProps) {
+export function SoundForm({ assets, emote, rule, ready, busy, run }: SoundFormProps) {
   const [volume, setVolume] = useState(rule?.volume ?? 65);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -23,6 +25,9 @@ export function SoundForm({ assets, rule, ready, busy, run }: SoundFormProps) {
     <form className={styles.form} onSubmit={submit}>
       <fieldset disabled={busy}>
         <legend>Sonido del sticker</legend>
+        <div className={styles.formSticker}>
+          <StickerIdentity emote={emote} />
+        </div>
         <label>
           Audio de mi biblioteca
           <select name="path" required defaultValue={rule?.path ?? ''}>

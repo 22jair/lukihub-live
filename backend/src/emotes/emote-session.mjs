@@ -12,7 +12,7 @@ export class EmoteSession {
     return [...this.#observed.values()].reverse();
   }
 
-  receive({ creatorId, username, roomId, messageId, emotes }) {
+  receive({ creatorId, username, roomId, messageId, emotes }, discover) {
     const fresh = [];
     for (const emote of emotes) {
       const delivery = roomId && messageId && `${roomId}:${messageId}:${emote.id}`;
@@ -26,21 +26,27 @@ export class EmoteSession {
         }
       }
 
-      const key = `${creatorId}:${emote.id}`;
-      const previous = this.#observed.get(key);
-      this.#observed.delete(key);
-      this.#observed.set(key, {
-        ...emote,
-        creatorId,
-        username,
-        image: emote.image || previous?.image || '',
-      });
-      if (this.#observed.size > MAX_OBSERVED) {
-        this.#observed.delete(this.#observed.keys().next().value);
+      if (discover) {
+        this.#remember(creatorId, username, emote);
       }
       fresh.push(emote.id);
     }
 
     return fresh.length ? { type: 'audio-emotes', creatorId, ids: fresh } : null;
+  }
+
+  #remember(creatorId, username, emote) {
+    const key = `${creatorId}:${emote.id}`;
+    const previous = this.#observed.get(key);
+    this.#observed.delete(key);
+    this.#observed.set(key, {
+      ...emote,
+      creatorId,
+      username,
+      image: emote.image || previous?.image || '',
+    });
+    if (this.#observed.size > MAX_OBSERVED) {
+      this.#observed.delete(this.#observed.keys().next().value);
+    }
   }
 }

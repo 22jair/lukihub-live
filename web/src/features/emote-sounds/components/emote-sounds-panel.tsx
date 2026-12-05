@@ -6,12 +6,8 @@ import { DEMO_EMOTE, getEmoteKey } from '../model';
 import type { DetectedEmote } from '../model';
 import { sendSoundAction, useSoundSettings } from './use-sound-settings';
 import { SoundForm } from './sound-rule-form';
+import { EmoteList } from './emote-list';
 import styles from './emote-sounds.module.css';
-
-function labelFor(emote: DetectedEmote) {
-  if (emote.id === 'demo') return 'Sticker de prueba';
-  return emote.username ? `@${emote.username} · ${emote.id}` : `Emote ${emote.id}`;
-}
 
 function debugUrl(sourceUrl: string) {
   const url = new URL(sourceUrl);
@@ -21,9 +17,10 @@ function debugUrl(sourceUrl: string) {
 
 export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
   const [revision, setRevision] = useState(0);
-  const { settings, loadError } = useSoundSettings(revision);
-  const [selection, setSelection] = useState('demo:demo');
+  const { settings, loadError, syncId, setSyncId } = useSoundSettings(revision);
+  const [selection, setSelection] = useState('');
   const [removedStickers, setRemovedStickers] = useState<string[]>([]);
+  const [checkedKeys, setCheckedKeys] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -46,10 +43,12 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
       });
   }
   for (const key of removedStickers) emotes.delete(key);
-  const selectedKey = emotes.has(selection) ? selection : 'demo:demo';
-  const emote = emotes.get(selectedKey) ?? DEMO_EMOTE;
+  const selectedKey = emotes.has(selection) ? selection : '';
+  const emote = emotes.get(selectedKey);
   const rule = rules.get(selectedKey);
   const ready = settings?.audioReady ?? false;
+  const removableKeys = [...emotes.keys()].filter((key) => key !== 'demo:demo');
+  const checked = new Set(checkedKeys.filter((key) => emotes.has(key)));
 
   useEffect(() => {
     const player = preview.current;
@@ -66,8 +65,10 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
     setBusy(true);
     setError('');
     setNotice('');
-    form.set('creatorId', emote.creatorId);
-    form.set('emoteId', emote.id);
+    if (emote) {
+      form.set('creatorId', emote.creatorId);
+      form.set('emoteId', emote.id);
+    }
     try {
       const result = await sendSoundAction(action, controller.signal, form);
       if (controller.signal.aborted) return false;
@@ -81,27 +82,38 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
       } else if (action === 'upload') {
         setRevision((value) => value + 1);
         setNotice('Audio guardado en tu biblioteca.');
-      } else if (action === 'remove-emote') {
-        preview.current?.pause();
-        setPreviewUrl('');
-        setRemovedStickers((keys) => [...keys, selectedKey]);
-        setSelection('demo:demo');
+      } else if (action === 'sync-start' || action === 'sync-stop') {
+        setSyncId(result.syncing ? String(form.get('syncId')) : '');
         setRevision((value) => value + 1);
+      } else if (action === 'remove-emotes') {
+        const removed = form.getAll('emoteKey').map(String);
+        if (removed.includes(selectedKey)) {
+          selectEmote('');
+        }
+        setRemovedStickers((keys) => [...keys, ...removed]);
+        setCheckedKeys([]);
+        setRevision((value) => value + 1);
+        const title =
+          removed.length === 1
+            ? 'Sticker quitado'
+            : `${removed.length} stickers quitados`;
         if (result.synced)
-          toast.success('Sticker quitado', {
-            description: 'El MP3 sigue en Mis audios.',
+          toast.success(title, {
+            description: 'Tus archivos siguen en Mis audios.',
           });
         else
-          toast.warning('Sticker quitado', {
+          toast.warning(title, {
             description: 'La fuente actualizará la configuración al reconectar.',
           });
       } else if (action === 'save' || action === 'delete') {
         setRevision((value) => value + 1);
-        setNotice(
-          result.synced
-            ? 'Configuración guardada.'
-            : 'Se guardó. La fuente actualizará la configuración al reconectar.',
-        );
+        const title =
+          action === 'save' ? 'Sonido asignado al sticker' : 'Regla eliminada';
+        if (result.synced) toast.success(title);
+        else
+          toast.warning(title, {
+            description: 'La fuente actualizará la configuración al reconectar.',
+          });
       } else {
         setNotice('Prueba enviada a la fuente de audio activa.');
       }
@@ -110,8 +122,10 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
       if (!controller.signal.aborted) {
         const message =
           cause instanceof Error ? cause.message : 'No pudimos completar la acción.';
-        if (action === 'remove-emote')
-          toast.error('No pudimos quitar el sticker', { description: message });
+        if (action === 'remove-emotes')
+          toast.error('No pudimos quitar los stickers', { description: message });
+        else if (action === 'sync-start' || action === 'sync-stop')
+          toast.warning('No pudimos cambiar la sincronización', { description: message });
         else setError(message);
       }
       return false;
@@ -119,6 +133,35 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
+  }
+
+  function selectEmote(key: string) {
+    preview.current?.pause();
+    setPreviewUrl('');
+    setSelection(key);
+  }
+
+  function toggleSync() {
+    const form = new FormData();
+    form.set('syncId', syncId || crypto.randomUUID());
+    void run(syncId ? 'sync-stop' : 'sync-start', form);
+  }
+
+  function removeSelected(keys: string[]) {
+    if (!keys.length) return;
+    const title =
+      keys.length === 1
+        ? '¿Quitar este sticker?'
+        : `¿Quitar estos ${keys.length} stickers?`;
+    if (
+      !window.confirm(
+        `${title} Se quitarán sus reglas de sonido y no volverán a aparecer automáticamente. Tus archivos MP3 seguirán en Mis audios.`,
+      )
+    )
+      return;
+    const form = new FormData();
+    keys.forEach((key) => form.append('emoteKey', key));
+    void run('remove-emotes', form);
   }
 
   useEffect(() => {
@@ -191,66 +234,76 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
           )}
         </section>
         <section className={styles.card} aria-label="Configurar stickers">
-          <h2>Mis stickers</h2>
-          <p className={styles.hint}>
-            Conecta TikTok desde el panel de Live y pide a un espectador que envíe un
-            sticker para añadirlo a la lista.
-          </p>
+          <div className={styles.stickerHeading}>
+            <div>
+              <h2>Mis stickers</h2>
+              <p className={styles.hint} role="status">
+                {syncId
+                  ? 'Buscando stickers nuevos en el chat del LIVE.'
+                  : 'Sincronización desactivada.'}
+              </p>
+            </div>
+            <button
+              className={syncId ? 'secondary-link' : 'primary-link'}
+              type="button"
+              disabled={busy || !settings}
+              onClick={toggleSync}
+            >
+              {syncId ? 'Detener sincronización' : 'Sincronizar stickers'}
+            </button>
+          </div>
           {settings?.status.state === 'connected' && !settings.creatorIdentified && (
-            <p role="status">
-              TikTok no devolvió un ID de creador. Los emotes de este LIVE no se pueden
-              asociar todavía.
-            </p>
+            <p role="status">TikTok aún no ha identificado al creador de este LIVE.</p>
           )}
           {loadError && (
-            <p role="alert" className={styles.error}>
-              {loadError}
-            </p>
+            <div className={styles.error}>
+              <p role="alert">{loadError}</p>
+              <button
+                className="secondary-link"
+                type="button"
+                onClick={() => setRevision((value) => value + 1)}
+              >
+                Reintentar
+              </button>
+            </div>
           )}
-          <div className={styles.emotes} role="group" aria-label="Seleccionar emote">
-            {[...emotes].map(([key, item]) => {
-              const assigned = rules.get(key);
-              const label = labelFor(item);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={key === selectedKey}
-                  title={label}
-                  disabled={busy}
-                  onClick={() => {
-                    preview.current?.pause();
-                    setPreviewUrl('');
-                    setSelection(key);
-                  }}
-                >
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      referrerPolicy="no-referrer"
-                      alt=""
-                      width={44}
-                      height={44}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span aria-hidden="true" className={styles.thumbnail}>
-                      {item.id === 'demo' ? '♪' : '✦'}
-                    </span>
-                  )}
-                  <span>{label}</span>
-                  {assigned && (
-                    <small>{assigned.enabled ? 'Con audio' : 'En pausa'}</small>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {settings ? (
+          <EmoteList
+            emotes={emotes}
+            rules={rules}
+            selectedKey={selectedKey}
+            checked={checked}
+            disabled={busy || !settings}
+            onSelect={selectEmote}
+            onCheck={(key, selected) =>
+              setCheckedKeys((keys) =>
+                selected ? [...keys, key] : keys.filter((item) => item !== key),
+              )
+            }
+            onCheckAll={(selected) => setCheckedKeys(selected ? removableKeys : [])}
+          />
+          {checked.size > 0 && (
+            <div className={styles.selectionBar}>
+              <span role="status">
+                {checked.size === 1
+                  ? '1 sticker marcado para quitar'
+                  : `${checked.size} stickers marcados para quitar`}
+              </span>
+              <button
+                className={styles.remove}
+                type="button"
+                disabled={busy}
+                onClick={() => removeSelected([...checked])}
+              >
+                Quitar seleccionados
+              </button>
+            </div>
+          )}
+          {settings && emote ? (
             <>
               <SoundForm
                 key={selectedKey + JSON.stringify(rule)}
                 assets={settings.assets}
+                emote={emote}
                 {...{ rule, ready, busy, run }}
               />
               {emote.id !== 'demo' && (
@@ -258,19 +311,16 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
                   className={styles.remove}
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        '¿Quitar este sticker de Mis stickers? No volverá a aparecer automáticamente. Si tiene un sonido asignado, el MP3 seguirá en tu biblioteca.',
-                      )
-                    )
-                      void run('remove-emote');
-                  }}
+                  onClick={() => removeSelected([selectedKey])}
                 >
                   Quitar sticker
                 </button>
               )}
             </>
+          ) : settings ? (
+            <p className={styles.editorHint}>
+              Pulsa un sticker para configurar su sonido. Usa las casillas para quitarlos.
+            </p>
           ) : (
             <p role="status">Cargando configuración…</p>
           )}
@@ -307,6 +357,16 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
           >
             Abrir prueba en navegador
           </a>
+          {settings && !ready && (
+            <button
+              className="secondary-link"
+              type="button"
+              disabled={busy}
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              Actualizar estado
+            </button>
+          )}
         </div>
         <hr />
         <p className={styles.hint}>

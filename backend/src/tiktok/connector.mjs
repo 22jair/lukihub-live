@@ -1,5 +1,9 @@
 import { createGiftNormalizer } from './normalize-gift.mjs';
-import { normalizeEmoteMessage, readRoomCreator } from '../emotes/normalize-emote.mjs';
+import {
+  normalizeEmoteMessage,
+  readLiveProfileCreator,
+  readRoomCreator,
+} from '../emotes/normalize-emote.mjs';
 
 function createProvider(sdk, username, signApiKey) {
   const Provider = sdk.TikTokLiveConnection ?? sdk.WebcastPushConnection;
@@ -32,12 +36,14 @@ function ignoreLateProviderError() {
 
 class TikTokConnector {
   #provider;
+  #username;
   #subscribers = new Set();
   #normalizeGift = createGiftNormalizer();
   #listeners;
 
-  constructor(provider, events) {
+  constructor(provider, events, username) {
     this.#provider = provider;
+    this.#username = username;
     this.#listeners = this.#createListeners(events);
 
     provider.on('error', ignoreLateProviderError);
@@ -55,7 +61,31 @@ class TikTokConnector {
 
   async connect() {
     const state = await this.#provider.connect();
-    return { creatorId: readRoomCreator(state), roomId: state?.roomId };
+    const roomId = state?.roomId ?? this.#provider.roomId;
+    const roomInfo = state?.roomInfo ?? this.#provider.roomInfo;
+    const creatorId =
+      readRoomCreator({ roomInfo }) || (await this.#readCreatorFromProfile(roomId));
+    return { creatorId, roomId };
+  }
+
+  async #readCreatorFromProfile(roomId) {
+    const client = this.#provider.webClient;
+    if (!roomId || !client?.getJsonObjectFromTikTokApi) {
+      return '';
+    }
+
+    try {
+      const profile = await client.getJsonObjectFromTikTokApi(
+        'api-live/user/room/',
+        { uniqueId: this.#username, sourceType: '54' },
+        false,
+        { timeout: { request: 3000 }, retry: { limit: 0 } },
+      );
+      return readLiveProfileCreator(profile, roomId, this.#username);
+    } catch {
+      // El perfil es complementario. Una falla no debe interrumpir los regalos.
+      return '';
+    }
   }
 
   async disconnect() {
@@ -88,9 +118,16 @@ class TikTokConnector {
   }
 
   #handleEmote(event, kind) {
-    const message = normalizeEmoteMessage(event, kind);
-    if (message) {
-      this.#notify('emotes', message);
+    let message;
+    for (const listener of this.#subscribers) {
+      if (!listener.emotes || listener.wantsEmotes?.() === false) {
+        continue;
+      }
+      message ??= normalizeEmoteMessage(event, kind);
+      if (!message) {
+        return;
+      }
+      listener.emotes(message);
     }
   }
 
@@ -116,6 +153,6 @@ export function createTikTokConnectorFactory({
     const provider = createProvider(sdk, username, signApiKey);
     const events = readEventNames(sdk);
 
-    return new TikTokConnector(provider, events);
+    return new TikTokConnector(provider, events, username);
   };
 }

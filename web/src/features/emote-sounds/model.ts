@@ -1,5 +1,6 @@
 export const AUDIO_BUCKET = 'live-emote-audio';
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+export const MAX_STICKERS_PER_REMOVAL = 1500;
 export const DEMO_EMOTE = { creatorId: 'demo', id: 'demo', username: '', image: '' };
 
 export interface DetectedEmote {
@@ -37,4 +38,17 @@ export function readEmoteKey(creatorId: unknown, emoteId: unknown) {
 
 export function getEmoteKey(creatorId: string, emoteId: string) {
   return `${creatorId}:${emoteId}`;
+}
+
+export function readRemovableEmotes(values: FormDataEntryValue[]) {
+  if (!values.length || values.length > MAX_STICKERS_PER_REMOVAL) return null;
+  const emotes = [];
+  for (const value of new Set(values)) {
+    if (typeof value !== 'string') return null;
+    const parts = value.split(':');
+    const key = parts.length === 2 ? readEmoteKey(parts[0], parts[1]) : null;
+    if (!key || key.emoteId === 'demo') return null;
+    emotes.push(key);
+  }
+  return emotes;
 }

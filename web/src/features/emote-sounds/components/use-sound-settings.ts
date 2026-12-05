@@ -11,10 +11,18 @@ interface Settings {
   status: LiveStatus;
   creatorIdentified: boolean;
   audioReady: boolean;
+  syncing: boolean;
 }
 
-async function requestSoundSettings(signal: AbortSignal, form?: FormData) {
-  const response = await fetch('/api/emote-sounds', {
+async function requestSoundSettings(
+  signal: AbortSignal,
+  form?: FormData,
+  syncId?: string,
+) {
+  const url = syncId
+    ? '/api/emote-sounds?sync=' + encodeURIComponent(syncId)
+    : '/api/emote-sounds';
+  const response = await fetch(url, {
     ...(form ? { method: 'POST', body: form } : {}),
     cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
@@ -38,24 +46,32 @@ export function useSoundSettings(revision: number) {
   const initialized = useRef(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [syncId, setSyncId] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let refreshing = false;
 
     async function refresh() {
+      if (refreshing || document.hidden || controller.signal.aborted) return;
+      clearTimeout(timer);
+      refreshing = true;
       try {
         if (!initialized.current) {
           await sendSoundAction('initialize', controller.signal);
           if (controller.signal.aborted) return;
           initialized.current = true;
         }
-        if (!document.hidden) {
-          const data = await requestSoundSettings(controller.signal);
-          if (controller.signal.aborted) return;
-          setSettings(data);
-          setLoadError('');
-        }
+        const data: Settings = await requestSoundSettings(
+          controller.signal,
+          undefined,
+          syncId,
+        );
+        if (controller.signal.aborted) return;
+        setSettings(data);
+        setLoadError('');
+        if (syncId && !data.syncing) setSyncId('');
       } catch (error) {
         if (!controller.signal.aborted)
           setLoadError(
@@ -64,16 +80,26 @@ export function useSoundSettings(revision: number) {
               : 'No se pudo cargar la configuración.',
           );
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 7000);
+        refreshing = false;
+        if (syncId && !document.hidden && !controller.signal.aborted) {
+          timer = setTimeout(refresh, 7000);
+        }
       }
     }
 
+    function onVisibilityChange() {
+      if (document.hidden) clearTimeout(timer);
+      else void refresh();
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
     void refresh();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [revision]);
+  }, [revision, syncId]);
 
-  return { settings, loadError };
+  return { settings, loadError, syncId, setSyncId };
 }

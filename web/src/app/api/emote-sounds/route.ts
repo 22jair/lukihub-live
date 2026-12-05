@@ -1,9 +1,15 @@
 import { getAppOrigin } from '../../../features/auth/config';
 import { createServerAuthClient } from '../../../features/auth/server';
-import { controlBackend } from '../../../features/live/backend-control';
+import { controlBackend, LiveControlError } from '../../../features/live/backend-control';
+import type { LiveAccount } from '../../../features/live/backend-control';
 import { ensureJarRuntime } from '../../../features/live/jar-runtime';
+import { isLinkId } from '../../../features/live/links';
 import { getLiveAccess } from '../../../features/live/lifecycle';
-import { MAX_AUDIO_BYTES, readEmoteKey } from '../../../features/emote-sounds/model';
+import {
+  MAX_AUDIO_BYTES,
+  readEmoteKey,
+  readRemovableEmotes,
+} from '../../../features/emote-sounds/model';
 import type { DetectedEmote } from '../../../features/emote-sounds/model';
 import {
   deleteSoundRule,
@@ -12,6 +18,7 @@ import {
   getSoundSettings,
   previewSoundRule,
   removeEmote,
+  removeEmotes,
   saveSoundRule,
   SoundInputError,
 } from '../../../features/emote-sounds/repository';
@@ -118,21 +125,66 @@ export async function GET(request: Request) {
   const access = await getLiveAccess();
   if (access.status !== 'active') return json({ error: 'Inicia sesión de nuevo.' }, 401);
   try {
+    const syncId = new URL(request.url).searchParams.get('sync');
+    if (syncId !== null && !isLinkId(syncId)) {
+      throw new SoundInputError('Sincronización no válida.');
+    }
     const [state, client] = await Promise.all([
-      controlBackend('emote-catalog', access.account, undefined, request.signal),
+      controlBackend(
+        'emote-catalog',
+        access.account,
+        undefined,
+        request.signal,
+        syncId ? { syncId } : undefined,
+      ),
       createServerAuthClient(),
     ]);
-    const observed = state.observed as DetectedEmote[];
+    const observed = syncId ? (state.observed as DetectedEmote[]) : [];
     const settings = await panelSettings(client, access.user.id, observed);
     return json({
       ...settings,
       status: state.status,
       creatorIdentified: state.creatorIdentified,
       audioReady: state.audioReady,
+      syncing: state.syncing === true,
     });
   } catch (error) {
     return failure(error);
   }
+}
+
+async function setEmoteSync(
+  action: 'sync-start' | 'sync-stop',
+  form: FormData,
+  account: LiveAccount,
+  signal: AbortSignal,
+) {
+  const syncId = form.get('syncId');
+  if (!isLinkId(syncId)) {
+    throw new SoundInputError('Sincronización no válida.');
+  }
+  try {
+    const state = await controlBackend(`emote-${action}`, account, undefined, signal, {
+      syncId,
+    });
+    if (action === 'sync-stop' && state.observed.length) {
+      const client = await createServerAuthClient(true);
+      await panelSettings(client, account.userId, state.observed);
+    }
+    return json({ syncing: state.syncing });
+  } catch (error) {
+    if (error instanceof LiveControlError) return json({ error: error.message }, 409);
+    throw error;
+  }
+}
+
+async function notifyRulesChanged(account: LiveAccount) {
+  invalidateSettings(account.userId);
+  const synced = await controlBackend('emote-rules-changed', account).then(
+    () => true,
+    () => false,
+  );
+  return json({ ok: true, synced });
 }
 
 export async function POST(request: Request) {
@@ -152,6 +204,9 @@ export async function POST(request: Request) {
       await controlBackend('emote-simulate', access.account, undefined, request.signal);
       return json({ ok: true });
     }
+    if (action === 'sync-start' || action === 'sync-stop') {
+      return await setEmoteSync(action, form, access.account, request.signal);
+    }
     const client = await createServerAuthClient(true);
     const userId = access.user.id;
     const path = String(form.get('path') ?? '');
@@ -164,6 +219,13 @@ export async function POST(request: Request) {
     }
     if (action === 'listen')
       return json({ url: await previewAsset(client, userId, path) });
+    if (action === 'remove-emotes') {
+      const keys = readRemovableEmotes(form.getAll('emoteKey'));
+      if (!keys) throw new SoundInputError('Selecciona los stickers que quieres quitar.');
+      if (keys.length === 1) await removeEmote(client, keys[0]);
+      else await removeEmotes(client, keys);
+      return await notifyRulesChanged(access.account);
+    }
     const key = readEmoteKey(form.get('creatorId'), form.get('emoteId'));
     if (!key) throw new SoundInputError('Selecciona un emote válido.');
     if (action === 'preview')
@@ -192,12 +254,7 @@ export async function POST(request: Request) {
       return json({ error: 'Acción no disponible.' }, 404);
     }
 
-    invalidateSettings(userId);
-    const synced = await controlBackend('emote-rules-changed', access.account).then(
-      () => true,
-      () => false,
-    );
-    return json({ ok: true, synced });
+    return await notifyRulesChanged(access.account);
   } catch (error) {
     return failure(error);
   }

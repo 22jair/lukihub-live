@@ -38,20 +38,52 @@ test('Detecta los emotes estructurados en ambos formatos y deduplica la entrega'
   assert.deepEqual(standalone, mixed);
   const connector = new FakeConnector();
   connector.connect = async () => ({ creatorId, roomId: common.roomId });
-  const session = createLiveSession({ createConnector: async () => connector });
+  let audioReady = false;
+  let now = 1000;
+  const session = createLiveSession({
+    createConnector: async () => connector,
+    hasAudioSource: () => audioReady,
+    now: () => now,
+  });
   const received = [];
   session.subscribe((event) => received.push(event));
   await session.connect('ari');
+  connector.emit('emotes', standalone);
+  assert.equal(received.filter((event) => event.type === 'audio-emotes').length, 0);
+  assert.deepEqual(session.readEmoteCatalog().observed, []);
+
+  // An audio source works independently of catalog discovery.
+  audioReady = true;
+  connector.emit('emotes', { ...standalone, messageId: '149' });
+  assert.equal(received.filter((event) => event.type === 'audio-emotes').length, 1);
+
+  session.startEmoteSync('panel-a');
+  received.length = 0;
   connector.emit('emotes', standalone);
   connector.emit('emotes', mixed);
   assert.deepEqual(
     received.filter((event) => event.type === 'audio-emotes'),
     [{ type: 'audio-emotes', creatorId, ids: [emoteId] }],
   );
-  assert.equal(session.emoteCatalog.observed[0].image, item.image.urlList[0]);
+  assert.deepEqual(session.readEmoteCatalog('panel-b', true).observed, []);
+  const active = session.readEmoteCatalog('panel-a');
+  assert.equal(active.syncing, true);
+  assert.equal(active.observed[0].image, item.image.urlList[0]);
+  assert.equal(session.readEmoteCatalog('panel-a', true).syncing, false);
+  const different = { id: '3', image: '' };
+  connector.emit('emotes', { ...mixed, messageId: '151', emotes: [different] });
+  assert.equal(received.at(-1).ids[0], different.id);
+  assert.deepEqual(
+    session.readEmoteCatalog('panel-a').observed.map((emote) => emote.id),
+    [emoteId],
+  );
+
+  session.startEmoteSync('panel-b');
+  now += 25_001;
+  assert.equal(session.readEmoteCatalog('panel-b').syncing, false);
   await session.disconnect();
-  connector.emit('emotes', { ...mixed, messageId: '151' });
-  assert.equal(received.filter((event) => event.type === 'audio-emotes').length, 1);
+  connector.emit('emotes', { ...mixed, messageId: '152' });
+  assert.equal(received.filter((event) => event.type === 'audio-emotes').length, 2);
 });
 
 test('Una sola fuente de audio por sesión, traspaso sin historial y aislamiento de la jarra', async () => {

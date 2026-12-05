@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createTikTokConnectorFactory } from '../src/tiktok/connector.mjs';
 
-function sdkFixture(modern) {
+function sdkFixture(modern, { state, webClient } = {}) {
   let provider;
   class Provider extends EventEmitter {
     constructor(username, options) {
       super();
       this.username = username;
       this.options = options;
+      this.webClient = webClient;
       provider = this;
     }
     async connect() {
@@ -19,6 +20,7 @@ function sdkFixture(modern) {
         msgId: '1',
         giftPictureUrl: 'https://p19-webcast.tiktokcdn.com/gift/test.png',
       });
+      return state;
     }
     async disconnect() {
       this.stopped = true;
@@ -82,4 +84,61 @@ for (const modern of [true, false]) {
 test('Conector: error claro si el paquete no ofrece una clase compatible', async () => {
   const factory = createTikTokConnectorFactory({ loadSdk: async () => ({}) });
   await assert.rejects(factory('ari'), /incompatible/);
+});
+
+test('Conector: prefiere el ID exacto del anfitrión y consulta el perfil solo si falta', async () => {
+  const creatorId = '7000000000000000001';
+  const roomId = '52';
+  const state = { roomId, roomInfo: { data: { owner_user_id: creatorId } } };
+  const profileUser = { id: creatorId, roomId, uniqueId: 'ari' };
+  let requests = 0;
+  const webClient = {
+    async getJsonObjectFromTikTokApi(path, { uniqueId }) {
+      assert.equal(path, 'api-live/user/room/');
+      assert.equal(uniqueId, 'ari');
+      requests++;
+      return { statusCode: 0, data: { user: profileUser } };
+    },
+  };
+  const fixture = sdkFixture(true, { state, webClient });
+  const factory = createTikTokConnectorFactory({ loadSdk: async () => fixture.sdk });
+  const fromRoom = await factory('ari');
+  assert.deepEqual(await fromRoom.connect(), { creatorId, roomId });
+  assert.equal(requests, 0);
+
+  state.roomInfo.data.owner_user_id = Number(creatorId);
+  const fromProfile = await factory('ari');
+  assert.deepEqual(await fromProfile.connect(), { creatorId, roomId });
+  assert.equal(requests, 1);
+
+  profileUser.roomId = '53';
+  const fromDifferentRoom = await factory('ari');
+  assert.deepEqual(await fromDifferentRoom.connect(), { creatorId: '', roomId });
+  assert.equal(requests, 2);
+});
+
+test('Conector: omite la lectura de emotes mientras nadie los necesita', async () => {
+  const fixture = sdkFixture(false);
+  const factory = createTikTokConnectorFactory({ loadSdk: async () => fixture.sdk });
+  const connector = await factory('ari');
+  const received = [];
+  let watching = false;
+  let reads = 0;
+  connector.subscribe({
+    wantsEmotes: () => watching,
+    emotes: (message) => received.push(message),
+  });
+  const chat = {
+    get emotes() {
+      reads++;
+      return [{ emote: { emoteId: '12' } }];
+    },
+  };
+  fixture.provider.emit('chat', chat);
+  assert.equal(reads, 0);
+  watching = true;
+  fixture.provider.emit('chat', chat);
+  assert.equal(reads, 1);
+  assert.deepEqual(received[0].emotes, [{ id: '12', image: '' }]);
+  await connector.disconnect();
 });

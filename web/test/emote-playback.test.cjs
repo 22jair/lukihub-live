@@ -1,5 +1,96 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { runInNewContext } = require('node:vm');
+
+test('La fuente de prueba distingue un sticker recibido sin regla y permite oír un MP3 guardado', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  const elements = new Map();
+  const debug = {
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, new EventTarget());
+      return elements.get(selector);
+    },
+  };
+  const window = new EventTarget();
+  t.after(() => window.dispatchEvent(new Event('pagehide')));
+  const view = readFileSync(
+    join(__dirname, '../public/overlays/emote-sounds/source.js'),
+    'utf8',
+  );
+  const rules = [
+    {
+      creatorId: 'demo',
+      emoteId: 'demo',
+      path: 'demo.mp3',
+      enabled: true,
+      volume: 65,
+      cooldown: 0,
+    },
+  ];
+  let socket;
+  runInNewContext(view.replace(/^import .*;\r?\n/gm, ''), {
+    createClipCache: () => ({ resolve: async (path) => 'blob:' + path, clear() {} }),
+    createPlayback,
+    location: {
+      origin: 'http://127.0.0.1:3000',
+      search: '?overlay=id&key=key&debug=1',
+      hash: '',
+    },
+    URL,
+    URLSearchParams,
+    AbortController,
+    window,
+    document: { querySelector: (selector) => (selector === '#debug' ? debug : audio) },
+    WebSocket: class {
+      constructor() {
+        socket = this;
+      }
+      close() {}
+    },
+    setTimeout,
+    clearTimeout,
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        session: 'session',
+        token: 'token',
+        rules,
+      }),
+    }),
+  });
+  const settle = () => new Promise(setImmediate);
+  await settle();
+  function emit(data) {
+    socket.onmessage({ data: JSON.stringify(data) });
+  }
+  emit({ type: 'status', state: 'connected', username: 'ari' });
+  emit({ type: 'audio-source', active: true });
+  await settle();
+  assert.match(elements.get('#live-status').textContent, /@ari/);
+  assert.match(elements.get('[role="status"]').textContent, /Falta asignar/);
+  emit({ type: 'audio-emotes', creatorId: '10', ids: ['20'] });
+  assert.match(elements.get('#last-sticker').textContent, /20.*Sin audio asignado/);
+  assert.deepEqual(played, []);
+
+  elements.get('#test-audio').dispatchEvent(new Event('click'));
+  await settle();
+  assert.deepEqual(played, ['blob:demo.mp3']);
+  audio.dispatchEvent(new Event('ended'));
+
+  rules.push({ ...rules[0], creatorId: '10', emoteId: '20', path: 'ari.mp3' });
+  emit({ type: 'audio-rules-changed' });
+  await settle();
+  emit({ type: 'audio-emotes', creatorId: '10', ids: ['20'] });
+  await settle();
+  assert.match(elements.get('#last-sticker').textContent, /20.*Audio enviado/);
+  assert.deepEqual(played, ['blob:demo.mp3', 'blob:ari.mp3']);
+});
 
 test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', async () => {
   const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
@@ -29,9 +120,9 @@ test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', as
     enabled: true,
   };
   playback.setRules([rule, { ...rule, emoteId: '3', cooldown: 0, path: '/next.mp3' }]);
-  playback.enqueue({ creatorId: '99', ids: ['2'] });
+  assert.equal(playback.enqueue({ creatorId: '99', ids: ['2'] }), 'unassigned');
   playback.enqueue({ creatorId: '1', ids: ['9', '2', '3'] });
-  playback.enqueue({ creatorId: '1', ids: ['2'] });
+  assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'cooldown');
   for (let index = 0; index < 5; index++)
     playback.enqueue({ creatorId: '1', ids: ['3'] });
   assert.deepEqual(requests, ['/first.mp3']);
@@ -44,13 +135,54 @@ test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', as
   assert.equal(requests.length, 5);
   time += 4000;
   playback.setRules([{ ...rule, enabled: false }]);
-  playback.enqueue({ creatorId: '1', ids: ['2'] });
+  assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'paused');
   assert.equal(requests.length, 5);
   playback.enqueue({ creatorId: '1', ids: ['2'], test: true });
   assert.equal(requests.length, 6);
   playback.stop();
   await Promise.resolve();
   assert.equal(played.length, 5);
+});
+
+test('El reintento manual reproduce incluso tras vencer el intento automático', async () => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const states = [];
+  const audio = new EventTarget();
+  let now = 1000;
+  let blocked = true;
+  audio.pause = () => {};
+  audio.removeAttribute = () => {};
+  audio.load = () => {};
+  audio.play = async () => {
+    if (blocked) throw new DOMException('Se necesita un clic', 'NotAllowedError');
+  };
+  const playback = createPlayback({
+    audio,
+    now: () => now,
+    resolveClip: async (path) => path,
+    onState: (state) => states.push(state),
+  });
+  const rule = {
+    creatorId: '1',
+    emoteId: '2',
+    enabled: true,
+    volume: 60,
+    cooldown: 0,
+    path: '/a.mp3',
+  };
+  playback.setRules([{ ...rule, volume: 0 }]);
+  assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'muted');
+  playback.setRules([rule]);
+  assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'queued');
+  await new Promise(setImmediate);
+  assert.deepEqual(states, ['blocked']);
+
+  now += 9000;
+  blocked = false;
+  assert.equal(playback.retryPlayback(), true);
+  await new Promise(setImmediate);
+  assert.deepEqual(states, ['blocked', 'playing']);
+  playback.stop();
 });
 
 test('La fuente reutiliza los MP3, limita memoria y descarta descargas tras desconectar', async () => {

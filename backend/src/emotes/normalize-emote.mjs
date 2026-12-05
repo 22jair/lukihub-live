@@ -12,10 +12,28 @@ export function readRoomCreator(state) {
   return (
     readId(owner?.id_str) ||
     readId(owner?.idStr) ||
-    readId(owner?.id) ||
     readId(room?.owner_user_id_str) ||
-    readId(room?.ownerUserId)
+    readId(room?.ownerUserIdStr) ||
+    readId(owner?.id) ||
+    readId(room?.ownerUserId) ||
+    readId(room?.owner_user_id)
   );
+}
+
+export function readLiveProfileCreator(profile, roomId, username) {
+  const user = profile?.data?.user;
+  const profileRoomId = readId(user?.roomId);
+  const profileUsername = user?.uniqueId;
+  if (
+    profile?.statusCode ||
+    !profileRoomId ||
+    profileRoomId !== readId(roomId) ||
+    (typeof profileUsername === 'string' &&
+      profileUsername.toLowerCase() !== username.toLowerCase())
+  ) {
+    return '';
+  }
+  return readId(user?.idStr) || readId(user?.id_str) || readId(user?.id);
 }
 
 export function normalizeEmoteMessage(message, kind) {

@@ -34,7 +34,7 @@ class SessionRegistry {
       controlToken: randomBytes(32).toString('hex'),
       viewToken: randomBytes(32).toString('hex'),
     };
-    const session = this.#createSession();
+    const session = this.#createSession(credentials.id);
     const entry = {
       ...credentials,
       session,

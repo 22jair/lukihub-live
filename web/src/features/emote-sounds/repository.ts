@@ -222,6 +222,11 @@ export async function removeEmote(client: Client, key: EmoteKey) {
   if (error) throw error;
 }
 
+export async function removeEmotes(client: Client, keys: EmoteKey[]) {
+  const { error } = await client.rpc('remove_live_emotes', { p_emotes: keys });
+  if (error) throw error;
+}
+
 export async function deleteSoundRule(client: Client, userId: string, key: EmoteKey) {
   const { error } = await client
     .from('live_emote_sounds')
