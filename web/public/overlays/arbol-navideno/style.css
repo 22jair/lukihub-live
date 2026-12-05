@@ -2,18 +2,18 @@
 :root{font-family:'Segoe UI',Arial,sans-serif;color:#fff0f8;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
 .tree-scene{position:relative;width:360px;height:590px;isolation:isolate;overflow:hidden;transform-origin:top left}
-.tree-halo{position:absolute;inset:70px 20px 85px;background:radial-gradient(ellipse,#f5d4b91a,transparent 70%);pointer-events:none;animation:halo-breathe 8s ease-in-out infinite}
+.tree-halo{position:absolute;inset:70px 20px 85px;background:radial-gradient(ellipse,#f5d4b916,transparent 70%);pointer-events:none;animation:halo-breathe 8s ease-in-out infinite}
 .tree-top{position:absolute;top:0;left:0;width:100%;text-align:center;z-index:4;pointer-events:none}
 .light-tree{position:absolute;inset:0;width:360px;height:590px;overflow:visible;pointer-events:none}
 .outline{display:none}
 .silk-tier{fill:url(#silk);stroke:#ffe9df80;stroke-width:.65;filter:drop-shadow(0 5px 5px #40213233)}
 .pearl-hem{fill:none;stroke:#fff0e1d9;stroke-width:1.8;stroke-linecap:round;filter:drop-shadow(0 1px 2px #fff0d73b)}
-.garland{fill:none;stroke:#f7dcb8;stroke-width:1;opacity:.85;filter:drop-shadow(0 0 2px #f4d5ac66)}
-.travel{fill:none;stroke:#fff2d5;stroke-width:2;stroke-linecap:round;stroke-dasharray:5 1107;animation:travel 12s linear infinite;filter:drop-shadow(0 0 3px #ffe8bd)}
+.garland{fill:none;stroke:#f7dcb8;stroke-width:1;opacity:.75;filter:drop-shadow(0 0 2px #f4d5ac66)}
+.travel{fill:none;stroke:#fff2d5;stroke-width:2;stroke-linecap:round;stroke-dasharray:5 1107;animation:travel 12s linear infinite;filter:drop-shadow(0 0 3px #ffe8bdcc)}
 .trunk{stroke:#dfadc475;stroke-width:3;stroke-linecap:round}
-.bulb{fill:#ffe7ed;filter:drop-shadow(0 0 3px #ffe2ba);animation:bulb 5s ease-in-out infinite}
-.bulb:nth-child(3n){fill:#ffe2b4;filter:drop-shadow(0 0 5px #ffc986)}
-.bulb:nth-child(3n + 1){fill:#ffd0e6;filter:drop-shadow(0 0 5px #f2a9d0)}
+.bulb{fill:#ffe7ed;fill-opacity:.88;filter:drop-shadow(0 0 3px #ffe2bacc);animation:bulb 5s ease-in-out infinite}
+.bulb:nth-child(3n){fill:#ffe2b4;filter:drop-shadow(0 0 4px #ffc986cc)}
+.bulb:nth-child(3n + 1){fill:#ffd0e6;filter:drop-shadow(0 0 4px #f2a9d0cc)}
 .mod{position:absolute;width:58px;height:58px;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:2;transition:filter .7s ease,opacity .7s ease}
 .mod:not(.active){filter:brightness(.96);opacity:1}
 .mod-button{position:relative;width:58px;height:58px;display:block;padding:4px;border:1px solid #ffe7cc;border-radius:50%;background:linear-gradient(135deg,#fff3d6,#d7a5bd 40%,#f7dfcf 70%,#ab7a96);box-shadow:inset 0 0 0 1px #a67a8970,inset 0 0 8px #fff1d55c,0 2px 5px #30101f66,0 0 0 2px #efd7bc30;cursor:pointer;animation:float 5s ease-in-out infinite;animation-delay:var(--delay);transition:box-shadow .7s,border-color .7s,scale .7s}
@@ -43,7 +43,7 @@
 .snow{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:.65}.flake{position:absolute;top:-8px;border-radius:50%;background:#fff3fa;opacity:0;animation:snowfall linear infinite}
 .mini-ornament{animation:mini-swing 5.5s ease-in-out infinite}.mini-thread{stroke:#efd2e2;stroke-width:.8;opacity:.6}
 .mini-pearl{fill:#f8e5da;stroke:#fff8ed;stroke-width:.8;filter:drop-shadow(0 0 3px #fff0cf55)}.mini-pink{fill:#d99abf;stroke:#ffe1f0;stroke-width:.8;filter:drop-shadow(0 0 3px #edb3d055)}
-.tree-sparkle{fill:#fff2dc;filter:drop-shadow(0 0 5px #ffe6d5);animation:detail-twinkle 4s ease-in-out infinite}
+.tree-sparkle{fill:#fff2dc;fill-opacity:.88;filter:drop-shadow(0 0 4px #ffe6d5cc);animation:detail-twinkle 4s ease-in-out infinite}
 .crown-star{display:block;width:108px;height:108px;margin:0 auto;overflow:visible;transform-origin:50% 55%;animation:crown-drift 7s ease-in-out infinite}
 .star-frame{fill:#f9e6bf12;stroke:url(#star-gold);stroke-width:1.25;stroke-linejoin:round;filter:drop-shadow(0 0 3px #ffe0a977);animation:crown-light 5s ease-in-out infinite}
 .star-inner{fill:#fff0d008;stroke:#fff3d78c;stroke-width:.45;stroke-linejoin:round}.star-facets{fill:none;stroke:#fbe8c360;stroke-width:.5}
