@@ -16,12 +16,17 @@
       <svg class="crown-star" viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <linearGradient id="star-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0"/><stop offset=".38" stop-color="#f6dfb6"/><stop offset=".7" stop-color="#c9a775"/><stop offset="1" stop-color="#fff0d5"/></linearGradient>
-          <radialGradient id="star-aura"><stop stop-color="#ffe8bd" stop-opacity=".28"/><stop offset="1" stop-color="#ffe8bd" stop-opacity="0"/></radialGradient>
+          <radialGradient id="star-aura"><stop stop-color="#ffe8bd" stop-opacity=".85"/><stop offset=".4" stop-color="#ffe8bd" stop-opacity=".55"/><stop offset="1" stop-color="#ffe8bd" stop-opacity="0"/></radialGradient>
+          <path id="crown-outline" d="M50 13 L59 38 L86 39 L65 55 L72 81 L50 66 L28 81 L35 55 L14 39 L41 38 Z"/>
+          <clipPath id="star-photo-clip"><circle cx="50" cy="49" r="12"/></clipPath>
         </defs>
         <circle cx="50" cy="50" r="48" fill="url(#star-aura)"/>
-        <path class="star-frame" d="M50 13 L59 38 L86 39 L65 55 L72 81 L50 66 L28 81 L35 55 L14 39 L41 38 Z"/>
+        <use href="#crown-outline" class="star-bloom star-bloom-outer"/>
+        <use href="#crown-outline" class="star-bloom star-bloom-inner"/>
+        <use href="#crown-outline" class="star-frame"/>
         <path class="star-inner" d="M50 23 L57 42 L76 43 L61 54 L66 73 L50 62 L34 73 L39 54 L24 43 L43 42 Z"/>
         <path class="star-facets" d="M50 13 L50 50 L86 39 M50 50 L72 81 M50 50 L28 81 M50 50 L14 39"/>
+        <image id="star-photo" x="38" y="37" width="24" height="24" clip-path="url(#star-photo-clip)" preserveAspectRatio="xMidYMid slice"/>
         <path class="star-trace" d="M50 13 L59 38 L86 39 L65 55 L72 81 L50 66 L28 81 L35 55 L14 39 L41 38 Z"/>
         <circle class="star-glint" cx="59" cy="38" r="2"/>
       </svg>

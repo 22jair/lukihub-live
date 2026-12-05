@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { toast } from 'sonner';
 import { OverlayResolutionGuide } from '../../components/overlay-resolution-guide';
 import { modTree } from '../catalog/overlays';
 import { OverlaySource } from '../studio/overlay-source';
-import { TREE_ROW_LIMITS, parseTreeSettings } from './model';
+import { STAR_PHOTO_SLOT, TREE_ROW_LIMITS, parseTreeSettings } from './model';
 import type { TreeBall, TreeSettings } from './model';
 import { prepareTreePhoto } from './prepare-photo';
 import { TreePreview } from './tree-preview';
 import { BallFields, TreeAvatar } from './ball-fields';
+import { TreePhotoFields } from './tree-photo-fields';
 import styles from './tree-editor.module.css';
 
 interface TreeEditorProps {
@@ -23,13 +25,14 @@ interface DraftPhoto {
   url: string;
 }
 
+const treeToast = 'community-tree';
+
 export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) {
   const [draft, setDraft] = useState(settings);
   const [savedUrls, setSavedUrls] = useState(photoUrls);
   const [photos, setPhotos] = useState<Record<string, DraftPhoto>>({});
   const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'photo' | null>(null);
-  const [message, setMessage] = useState<{ text: string; error: boolean }>();
   const ballButtons = useRef(new Map<string, HTMLButtonElement>());
   const photoObjects = useRef(new Map<string, string>());
   const operation = useRef<AbortController | null>(null);
@@ -43,12 +46,13 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
     };
   }, []);
 
-  function imageFor(ball: TreeBall) {
+  function imageFor(ball: Pick<TreeBall, 'id' | 'photo'>) {
     return photos[ball.id]?.url ?? (ball.photo ? savedUrls[ball.photo] : undefined);
   }
 
   const preview = {
     ...draft,
+    starPhoto: imageFor({ id: STAR_PHOTO_SLOT, photo: draft.starPhoto }) ?? null,
     rows: draft.rows.map((row) =>
       row.map((ball) => ({ ...ball, photo: imageFor(ball) ?? null })),
     ),
@@ -59,7 +63,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
       ...current,
       rows: current.rows.map((row, rowIndex) => (index === rowIndex ? update(row) : row)),
     }));
-    setMessage(undefined);
   }
 
   function forgetPhoto(id: string) {
@@ -79,7 +82,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
     const controller = new AbortController();
     operation.current = controller;
     setBusy('photo');
-    setMessage(undefined);
     try {
       const blob = await prepareTreePhoto(file);
       if (controller.signal.aborted) return;
@@ -89,9 +91,9 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
       setPhotos((current) => ({ ...current, [id]: { blob, url } }));
     } catch (error) {
       if (!controller.signal.aborted) {
-        setMessage({
-          error: true,
-          text: error instanceof Error ? error.message : 'No se pudo preparar la foto.',
+        toast.error('No pudimos preparar la foto', {
+          id: treeToast,
+          description: error instanceof Error ? error.message : 'Prueba con otra imagen.',
         });
       }
     } finally {
@@ -108,7 +110,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
     const controller = new AbortController();
     operation.current = controller;
     setBusy('save');
-    setMessage(undefined);
 
     const form = new FormData();
     form.set('settings', JSON.stringify(draft));
@@ -122,27 +123,45 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
         body: form,
         signal: controller.signal,
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'No se pudo guardar el árbol.');
-      const saved = parseTreeSettings(result.settings);
-      if (!saved)
-        throw new Error(
-          'No pudimos confirmar el guardado. Recarga antes de volver a editar.',
-        );
+      const result = await response.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        const details = {
+          id: treeToast,
+          description:
+            typeof result?.error === 'string' ? result.error : 'Vuelve a intentarlo.',
+        };
+        if (response.status >= 400 && response.status < 500) {
+          toast.warning('No se pudo guardar el árbol', details);
+        } else {
+          toast.error('No pudimos guardar el árbol', details);
+        }
+        return;
+      }
+      const saved = parseTreeSettings(result?.settings);
+      if (!saved || !result?.photoUrls) {
+        toast.warning('Guardado sin confirmar', {
+          id: treeToast,
+          description: 'Recarga el editor antes de volver a editar.',
+        });
+        return;
+      }
       setDraft(saved);
       setSavedUrls(result.photoUrls);
       setPhotos({});
       photoObjects.current.forEach((url) => URL.revokeObjectURL(url));
       photoObjects.current.clear();
-      setMessage({
-        error: false,
-        text: 'Árbol guardado. Recarga la fuente en tu programa de transmisión para aplicar los cambios.',
+      toast.success('Árbol guardado', {
+        id: treeToast,
+        description:
+          'Recarga la fuente en tu programa de transmisión para aplicar los cambios.',
+        duration: 8000,
       });
-    } catch (error) {
+    } catch {
       if (!controller.signal.aborted) {
-        setMessage({
-          error: true,
-          text: error instanceof Error ? error.message : 'No se pudo guardar el árbol.',
+        toast.error('No pudimos guardar el árbol', {
+          id: treeToast,
+          description: 'Vuelve a intentarlo.',
         });
       }
     } finally {
@@ -168,7 +187,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
               value={draft.treeColor}
               onChange={(event) => {
                 setDraft({ ...draft, treeColor: event.currentTarget.value });
-                setMessage(undefined);
               }}
             />
           </label>
@@ -179,10 +197,23 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
               value={draft.starColor}
               onChange={(event) => {
                 setDraft({ ...draft, starColor: event.currentTarget.value });
-                setMessage(undefined);
               }}
             />
           </label>
+        </fieldset>
+        <fieldset className={styles.starPhoto} disabled={busy !== null}>
+          <legend>
+            Foto de la estrella <span>Opcional</span>
+          </legend>
+          <TreePhotoFields
+            hasPhoto={Boolean(photos[STAR_PHOTO_SLOT] || draft.starPhoto)}
+            pickPhoto={(file) => void pickPhoto(STAR_PHOTO_SLOT, file)}
+            clearPhoto={() => {
+              forgetPhoto(STAR_PHOTO_SLOT);
+              setDraft((current) => ({ ...current, starPhoto: null }));
+            }}
+            clearLabel="Quitar foto"
+          />
         </fieldset>
         <section className={styles.ornaments} aria-labelledby="tree-ornaments">
           <h2 id="tree-ornaments">Bolas del árbol</h2>
@@ -309,7 +340,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
                 ? 'Preparando foto…'
                 : 'Guardar árbol'}
           </button>
-          {message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
         </div>
       </form>
       <details className={styles.source}>

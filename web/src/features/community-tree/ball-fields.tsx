@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { DEFAULT_TREE_PHOTO, TREE_NAME_LIMIT } from './model';
 import type { TreeBall } from './model';
 import styles from './tree-editor.module.css';
+import { TreePhotoFields } from './tree-photo-fields';
 
 interface BallFieldsProps {
   ball: TreeBall;
@@ -73,29 +74,12 @@ export function BallFields({
             onChange={(event) => rename(event.currentTarget.value)}
           />
         </label>
-        <div className={styles.photoActions}>
-          <label className={`${styles.textButton} ${styles.photoPicker}`}>
-            {image ? 'Cambiar foto' : 'Subir foto'}
-            <input
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              aria-describedby="tree-photo-hint"
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) pickPhoto(file);
-              }}
-            />
-          </label>
-          {image && (
-            <button className={styles.textButton} type="button" onClick={clearPhoto}>
-              Usar foto predeterminada
-            </button>
-          )}
-        </div>
-        <p className={styles.hint} id="tree-photo-hint">
-          JPG, PNG o WebP · Hasta 10 MB.
-        </p>
+        <TreePhotoFields
+          hasPhoto={Boolean(image)}
+          pickPhoto={pickPhoto}
+          clearPhoto={clearPhoto}
+          clearLabel="Usar foto predeterminada"
+        />
       </div>
       <div className={styles.ballActions}>
         <button

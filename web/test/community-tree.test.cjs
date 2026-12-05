@@ -15,10 +15,10 @@ function setup() {
     getSavedTree: async () => settings,
     signTreePhotos: async (_, tree) =>
       Object.fromEntries(
-        tree.rows
-          .flat()
-          .filter((ball) => ball.photo && assets.has(ball.photo))
-          .map((ball) => [ball.photo, origin + '/' + ball.photo]),
+        model
+          .treePhotoPaths(tree)
+          .filter((path) => assets.has(path))
+          .map((path) => [path, origin + '/' + path]),
       ),
     saveTreeSettings: async (_, userId, tree) => {
       assert.equal(userId, owner);
@@ -60,10 +60,10 @@ function setup() {
     get settings() {
       return settings;
     },
-    async save(next, photo, requestOrigin = origin) {
+    async save(next, photo, requestOrigin = origin, slot = next.rows[0][0].id) {
       const form = new FormData();
       form.set('settings', JSON.stringify(next));
-      if (photo) form.set('photo-' + next.rows[0][0].id, new Blob([photo]), 'foto.png');
+      if (photo) form.set('photo-' + slot, new Blob([photo]), 'foto.png');
       return POST(
         new Request(origin + '/api/tree-settings', {
           method: 'POST',
@@ -98,6 +98,38 @@ test('Guardar árbol recorta y convierte la foto, conservando la referencia al e
   assert.equal(updated.status, 200);
   assert.equal(db.settings.rows[0][0].photo, path);
   assert.equal(db.assets.size, 1);
+});
+
+test('La estrella admite guardar, publicar y quitar una foto opcional', async () => {
+  const db = setup();
+  const { starPhoto, ...legacy } = db.settings;
+  assert.equal(starPhoto, null);
+  assert.equal((await db.save(legacy)).status, 200);
+  assert.equal(db.settings.starPhoto, null);
+
+  const photo = await sharp({
+    create: { width: 24, height: 24, channels: 3, background: '#0a80ff' },
+  })
+    .png()
+    .toBuffer();
+  const response = await db.save(db.settings, photo, origin, 'star');
+  assert.equal(response.status, 200);
+  const { settings, photoUrls } = await response.json();
+  const path = settings.starPhoto;
+  assert.match(path, new RegExp('^' + owner + '/[0-9a-f]{64}\\.webp$'));
+  assert.equal(photoUrls[path], origin + '/' + path);
+  assert.equal((await db.save(settings)).status, 200);
+  assert.equal(db.assets.size, 1);
+
+  const { photoUrls: clearedUrls } = await (
+    await db.save({ ...settings, starPhoto: null })
+  ).json();
+  assert.equal(db.settings.starPhoto, null);
+  assert.deepEqual(clearedUrls, {});
+  assert.equal(
+    (await db.save({ ...settings, starPhoto: path.replace(owner, other) })).status,
+    400,
+  );
 });
 
 test('Guardar árbol rechaza filas excedidas, fotos de otra cuenta y archivos inválidos', async () => {

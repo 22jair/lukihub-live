@@ -68,6 +68,9 @@ class Element {
   getAttribute(key) {
     return this.attributes[key];
   }
+  removeAttribute(key) {
+    delete this.attributes[key];
+  }
   matches(selector) {
     if (selector.startsWith('.')) return this.classes.has(selector.slice(1));
     if (selector.startsWith('#')) return this.id === selector.slice(1);
@@ -596,6 +599,14 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
   assert.equal(tree.cards.length, 0);
   assert.equal(controls.actions.length, 0);
   assert.equal(tree.applySettings(config), true);
+  const starPhoto = page.document.getElementById('star-photo');
+  assert.equal(starPhoto.getAttribute('href'), undefined);
+  const firstCard = tree.cards[0];
+  tree.applySettings({ ...config, starPhoto: 'https://example.test/streamer.webp' });
+  assert.equal(starPhoto.getAttribute('href'), 'https://example.test/streamer.webp');
+  assert.equal(tree.cards[0], firstCard);
+  tree.applySettings(config);
+  assert.equal(starPhoto.getAttribute('href'), undefined);
   assert.equal(tree.mods[0].x, 180);
   assert.deepEqual(
     Array.from(tree.mods.slice(4, 8), (ball) => ball.x),

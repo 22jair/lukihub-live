@@ -22,6 +22,7 @@ const scene = document.querySelector('.tree-scene');
 const container = document.getElementById('mods');
 const activeName = document.getElementById('activeName');
 const spotlight = document.getElementById('spotlight');
+const starPhotoImage = document.getElementById('star-photo');
 const mods = [];
 const cards = [];
 let textTimer;
@@ -117,7 +118,7 @@ function paintTree(treeColor, starColor) {
     mixColor(starColor, 0, 0.24),
     starlight,
   ]);
-  paintGradient('star-aura', [starlight, starlight]);
+  paintGradient('star-aura', [starlight, starlight, starlight]);
   scene.style.setProperty('--tree-tint', tint);
   scene.style.setProperty('--star-tint', starColor);
   scene.style.setProperty('--star-light', starlight);
@@ -130,7 +131,7 @@ const customRows = [
   { y: 420, spacing: 82, max: 4 },
 ];
 
-function applySettings({ treeColor, starColor, rows }) {
+function applySettings({ treeColor, starColor, starPhoto, rows }) {
   if (
     !custom ||
     !/^#[0-9a-f]{6}$/i.test(treeColor) ||
@@ -142,6 +143,11 @@ function applySettings({ treeColor, starColor, rows }) {
     return false;
   }
   paintTree(treeColor, starColor);
+  if (typeof starPhoto !== 'string' || !starPhoto) {
+    starPhotoImage.removeAttribute('href');
+  } else if (starPhotoImage.getAttribute('href') !== starPhoto) {
+    starPhotoImage.setAttribute('href', starPhoto);
+  }
   const signature = JSON.stringify(rows);
   if (signature !== renderedRows) {
     renderedRows = signature;

@@ -18,6 +18,7 @@
   min-width: 0;
 }
 .palette,
+.starPhoto,
 .ornaments,
 .source {
   min-width: 0;
@@ -32,10 +33,20 @@
   flex-wrap: wrap;
   gap: 8px 20px;
 }
-.palette legend {
+.palette legend,
+.starPhoto legend {
   padding-inline: 5px;
   font-size: 14px;
   font-weight: 650;
+}
+.starPhoto legend span {
+  margin-inline-start: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.starPhoto p {
+  margin-top: 6px;
 }
 .palette label {
   display: flex;
@@ -202,6 +213,7 @@
   color: #a32323;
 }
 .form button:disabled,
+.starPhoto:disabled .photoPicker,
 .row:disabled .photoPicker {
   opacity: 0.5;
   cursor: default;
@@ -214,13 +226,6 @@
   background: #f9faf7;
   border: 1px solid var(--line);
   border-radius: 10px;
-}
-.save p {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
-.save p[role='alert'] {
-  color: #a32323;
 }
 .source {
   grid-area: source;

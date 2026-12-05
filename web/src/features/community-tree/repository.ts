@@ -4,16 +4,19 @@ import { getAuthConfig, getAppOrigin } from '../auth/config';
 import { createServerAuthClient } from '../auth/server';
 import { modTree } from '../catalog/overlays';
 import { isLinkId, isLinkKey } from '../live/links';
-import { initialTreeSettings, parseTreeSettings, withTreePhotoUrls } from './model';
+import {
+  initialTreeSettings,
+  parseTreeSettings,
+  treePhotoPaths,
+  withTreePhotoUrls,
+} from './model';
 import type { TreeSettings } from './model';
 
 export const TREE_PHOTO_BUCKET = 'live-tree-photos';
 type Client = Awaited<ReturnType<typeof createServerAuthClient>>;
 
 export async function signTreePhotos(client: Client, settings: TreeSettings) {
-  const photos = [
-    ...new Set(settings.rows.flat().flatMap(({ photo }) => (photo ? [photo] : []))),
-  ];
+  const photos = [...new Set(treePhotoPaths(settings))];
   if (photos.length === 0) return {};
 
   const { data, error } = await client.storage
