@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { DEFAULT_TREE_PHOTO, TREE_NAME_LIMIT } from './model';
 import type { TreeBall } from './model';
 import styles from './tree-editor.module.css';
@@ -11,7 +12,23 @@ interface BallFieldsProps {
   pickPhoto: (file: File) => void;
   clearPhoto: () => void;
   move: (offset: -1 | 1) => void;
-  remove: () => void;
+  remove: (button: HTMLButtonElement) => void;
+  close: () => void;
+}
+
+export function TreeAvatar({ image }: { image: string | undefined }) {
+  return (
+    <img
+      className={styles.avatar}
+      src={image || DEFAULT_TREE_PHOTO}
+      alt=""
+      onError={(event) => {
+        const avatar = event.currentTarget;
+        if (avatar.getAttribute('src') !== DEFAULT_TREE_PHOTO)
+          avatar.src = DEFAULT_TREE_PHOTO;
+      }}
+    />
+  );
 }
 
 export function BallFields({
@@ -24,23 +41,31 @@ export function BallFields({
   clearPhoto,
   move,
   remove,
+  close,
 }: BallFieldsProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
   const number = position + 1;
   return (
-    <div className={styles.ball}>
-      <img
-        className={styles.avatar}
-        src={image || DEFAULT_TREE_PHOTO}
-        alt=""
-        onError={(event) => {
-          const avatar = event.currentTarget;
-          if (avatar.getAttribute('src') !== DEFAULT_TREE_PHOTO)
-            avatar.src = DEFAULT_TREE_PHOTO;
-        }}
-      />
+    <section
+      id="tree-ball-editor"
+      className={styles.ball}
+      aria-labelledby="tree-ball-heading"
+    >
+      <div className={styles.ballHeader}>
+        <h3 id="tree-ball-heading" ref={heading} tabIndex={-1}>
+          Editar bola {number}
+        </h3>
+        <button className={styles.textButton} type="button" onClick={close}>
+          Listo
+        </button>
+      </div>
       <div className={styles.ballBody}>
         <label>
-          Nombre de la bola {number}
+          Nombre
           <input
             type="text"
             value={ball.name}
@@ -48,23 +73,29 @@ export function BallFields({
             onChange={(event) => rename(event.currentTarget.value)}
           />
         </label>
-        <label>
-          Foto de la bola {number}
-          <input
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              if (file) pickPhoto(file);
-            }}
-          />
-        </label>
-        {image && (
-          <button className={styles.textButton} type="button" onClick={clearPhoto}>
-            Usar foto predeterminada
-          </button>
-        )}
+        <div className={styles.photoActions}>
+          <label className={`${styles.textButton} ${styles.photoPicker}`}>
+            {image ? 'Cambiar foto' : 'Subir foto'}
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              aria-describedby="tree-photo-hint"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (file) pickPhoto(file);
+              }}
+            />
+          </label>
+          {image && (
+            <button className={styles.textButton} type="button" onClick={clearPhoto}>
+              Usar foto predeterminada
+            </button>
+          )}
+        </div>
+        <p className={styles.hint} id="tree-photo-hint">
+          JPG, PNG o WebP · Hasta 10 MB.
+        </p>
       </div>
       <div className={styles.ballActions}>
         <button
@@ -83,10 +114,15 @@ export function BallFields({
         >
           →
         </button>
-        <button type="button" onClick={remove} aria-label={`Quitar bola ${number}`}>
+        <button
+          className={styles.removeBall}
+          type="button"
+          onClick={(event) => remove(event.currentTarget)}
+          aria-label={`Quitar bola ${number}`}
+        >
           Quitar
         </button>
       </div>
-    </div>
+    </section>
   );
 }

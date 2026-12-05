@@ -26,6 +26,7 @@ interface OverlayPreviewProps {
   src: string;
   name: string;
   interactive?: boolean;
+  collapseControls?: boolean;
   configureFrame?: (frame: Window) => void;
 }
 
@@ -33,6 +34,7 @@ export function OverlayPreview({
   src,
   name,
   interactive = false,
+  collapseControls = false,
   configureFrame,
 }: OverlayPreviewProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -94,6 +96,70 @@ export function OverlayPreview({
     setFormVersion((version) => version + 1);
   }
 
+  const effectControls = controls?.actions.length ? (
+    <form key={formVersion} onSubmit={runEffect}>
+      <fieldset disabled={busy}>
+        <label>
+          Efecto
+          <select name="effect">
+            {controls.actions.map((action) => (
+              <option key={action.id} value={action.id}>
+                {action.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {controls.participants.length > 0 && (
+          <label>
+            Participante
+            <select name="participant">
+              {controls.participants.map((label, index) => (
+                <option key={index} value={index}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {controls.fields.map((field, index) => (
+          <label key={index}>
+            {field.label}
+            {field.choices ? (
+              <select name={`field-${index}`} defaultValue={field.getValue()}>
+                {field.choices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                name={`field-${index}`}
+                defaultValue={field.getValue()}
+                maxLength={field.maxLength}
+              />
+            )}
+          </label>
+        ))}
+        <div className={styles.actions}>
+          <button className="primary-link" type="submit">
+            {busy ? 'Reproduciendo…' : 'Probar efecto'}
+          </button>
+          <button className="secondary-link" type="button" onClick={reset}>
+            {controls.resetLabel}
+          </button>
+        </div>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  ) : (
+    <p role="status">
+      {settled
+        ? 'Los controles de prueba no están disponibles.'
+        : 'Cargando la vista previa…'}
+    </p>
+  );
+
   return (
     <div className={styles.preview} data-interactive={interactive}>
       <div className={styles.stage}>
@@ -105,74 +171,18 @@ export function OverlayPreview({
           onLoad={interactive ? readControls : undefined}
         />
       </div>
-      {interactive && (
-        <div className={styles.controls}>
-          <h2>Probar en la vista previa</h2>
-          {controls?.actions.length ? (
-            <form key={formVersion} onSubmit={runEffect}>
-              <fieldset disabled={busy}>
-                <label>
-                  Efecto
-                  <select name="effect">
-                    {controls.actions.map((action) => (
-                      <option key={action.id} value={action.id}>
-                        {action.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {controls.participants.length > 0 && (
-                  <label>
-                    Participante
-                    <select name="participant">
-                      {controls.participants.map((label, index) => (
-                        <option key={index} value={index}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {controls.fields.map((field, index) => (
-                  <label key={index}>
-                    {field.label}
-                    {field.choices ? (
-                      <select name={`field-${index}`} defaultValue={field.getValue()}>
-                        {field.choices.map((choice) => (
-                          <option key={choice.value} value={choice.value}>
-                            {choice.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        name={`field-${index}`}
-                        defaultValue={field.getValue()}
-                        maxLength={field.maxLength}
-                      />
-                    )}
-                  </label>
-                ))}
-                <div className={styles.actions}>
-                  <button className="primary-link" type="submit">
-                    {busy ? 'Reproduciendo…' : 'Probar efecto'}
-                  </button>
-                  <button className="secondary-link" type="button" onClick={reset}>
-                    {controls.resetLabel}
-                  </button>
-                </div>
-              </fieldset>
-              {error && <p role="alert">{error}</p>}
-            </form>
-          ) : (
-            <p role="status">
-              {settled
-                ? 'Los controles de prueba no están disponibles.'
-                : 'Cargando la vista previa…'}
-            </p>
-          )}
-        </div>
-      )}
+      {interactive &&
+        (collapseControls ? (
+          <details className={styles.controls}>
+            <summary>Probar efectos</summary>
+            {effectControls}
+          </details>
+        ) : (
+          <div className={styles.controls}>
+            <h2>Probar en la vista previa</h2>
+            {effectControls}
+          </div>
+        ))}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { TREE_ROW_LIMITS, parseTreeSettings } from './model';
 import type { TreeBall, TreeSettings } from './model';
 import { prepareTreePhoto } from './prepare-photo';
 import { TreePreview } from './tree-preview';
-import { BallFields } from './ball-fields';
+import { BallFields, TreeAvatar } from './ball-fields';
 import styles from './tree-editor.module.css';
 
 interface TreeEditorProps {
@@ -27,8 +27,10 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
   const [draft, setDraft] = useState(settings);
   const [savedUrls, setSavedUrls] = useState(photoUrls);
   const [photos, setPhotos] = useState<Record<string, DraftPhoto>>({});
+  const [selectedBallId, setSelectedBallId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'photo' | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean }>();
+  const ballButtons = useRef(new Map<string, HTMLButtonElement>());
   const photoObjects = useRef(new Map<string, string>());
   const operation = useRef<AbortController | null>(null);
 
@@ -155,10 +157,6 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
     <div className={styles.editor}>
       <div className={styles.previewColumn}>
         <TreePreview settings={preview} src={modTree.source + '?custom=1&preview=1'} />
-        <section className={styles.source} aria-label="Fuente del árbol">
-          <OverlaySource url={sourceUrl} openLabel="Abrir mi árbol" privateLink />
-          <OverlayResolutionGuide size={modTree.size} />
-        </section>
       </div>
       <form className={styles.form} onSubmit={save}>
         <fieldset disabled={busy !== null} className={styles.palette}>
@@ -186,70 +184,123 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
             />
           </label>
         </fieldset>
-        <p className={styles.hint}>
-          Elige fotos JPG, PNG o WebP de hasta 10 MB. Se recortan al centro y se reducen
-          automáticamente.
-        </p>
-        {draft.rows.map((row, rowIndex) => (
-          <fieldset key={rowIndex} className={styles.row} disabled={busy !== null}>
-            <legend>
-              Fila {rowIndex + 1} · {row.length} de {TREE_ROW_LIMITS[rowIndex]}
-            </legend>
-            {row.map((ball, position) => (
-              <BallFields
-                key={ball.id}
-                ball={ball}
-                position={position}
-                count={row.length}
-                image={imageFor(ball)}
-                rename={(name) =>
-                  editRow(rowIndex, (current) =>
-                    current.map((item) =>
-                      item.id === ball.id ? { ...item, name } : item,
-                    ),
-                  )
-                }
-                pickPhoto={(file) => void pickPhoto(ball.id, file)}
-                clearPhoto={() => {
-                  forgetPhoto(ball.id);
-                  editRow(rowIndex, (current) =>
-                    current.map((item) =>
-                      item.id === ball.id ? { ...item, photo: null } : item,
-                    ),
-                  );
-                }}
-                move={(offset) =>
-                  editRow(rowIndex, (current) => {
-                    const next = [...current];
-                    const other = position + offset;
-                    [next[position], next[other]] = [next[other], next[position]];
-                    return next;
-                  })
-                }
-                remove={() => {
-                  forgetPhoto(ball.id);
-                  editRow(rowIndex, (current) =>
-                    current.filter((item) => item.id !== ball.id),
-                  );
-                }}
-              />
-            ))}
-            {row.length < TREE_ROW_LIMITS[rowIndex] && (
-              <button
-                className="secondary-link"
-                type="button"
-                onClick={() =>
-                  editRow(rowIndex, (current) => [
-                    ...current,
-                    { id: crypto.randomUUID(), name: '', photo: null },
-                  ])
-                }
-              >
-                Agregar bola
-              </button>
-            )}
-          </fieldset>
-        ))}
+        <section className={styles.ornaments} aria-labelledby="tree-ornaments">
+          <h2 id="tree-ornaments">Bolas del árbol</h2>
+          <p className={styles.hint}>
+            Selecciona una bola para cambiar su foto, nombre o posición.
+          </p>
+          {draft.rows.map((row, rowIndex) => {
+            const position = row.findIndex((ball) => ball.id === selectedBallId);
+            const ball = row[position];
+            const limit = TREE_ROW_LIMITS[rowIndex];
+
+            return (
+              <fieldset key={rowIndex} className={styles.row} disabled={busy !== null}>
+                <legend>
+                  Fila {rowIndex + 1}{' '}
+                  <span>
+                    {row.length} de {limit}
+                  </span>
+                </legend>
+                <div className={styles.ballList}>
+                  {row.map((item, index) => {
+                    const isSelected = item.id === selectedBallId;
+                    return (
+                      <button
+                        key={item.id}
+                        ref={(button) => {
+                          if (button) ballButtons.current.set(item.id, button);
+                          else ballButtons.current.delete(item.id);
+                        }}
+                        className={styles.ballButton}
+                        type="button"
+                        aria-label={`Fila ${rowIndex + 1}, bola ${index + 1}${item.name.trim() ? `: ${item.name.trim()}` : ''}`}
+                        aria-expanded={isSelected}
+                        aria-controls={isSelected ? 'tree-ball-editor' : undefined}
+                        onClick={() => setSelectedBallId(isSelected ? null : item.id)}
+                      >
+                        <TreeAvatar image={imageFor(item)} />
+                        <span>{item.name.trim() || `Bola ${index + 1}`}</span>
+                      </button>
+                    );
+                  })}
+                  {row.length < limit && (
+                    <button
+                      className={styles.ballButton}
+                      data-add-ball
+                      type="button"
+                      aria-label={`Agregar bola a la fila ${rowIndex + 1}`}
+                      onClick={() => {
+                        const id = crypto.randomUUID();
+                        editRow(rowIndex, (current) => [
+                          ...current,
+                          { id, name: '', photo: null },
+                        ]);
+                        setSelectedBallId(id);
+                      }}
+                    >
+                      <span className={styles.addIcon} aria-hidden="true">
+                        +
+                      </span>
+                      <span>Agregar</span>
+                    </button>
+                  )}
+                </div>
+                {ball && (
+                  <BallFields
+                    key={ball.id}
+                    ball={ball}
+                    position={position}
+                    count={row.length}
+                    image={imageFor(ball)}
+                    close={() => {
+                      ballButtons.current.get(ball.id)?.focus();
+                      setSelectedBallId(null);
+                    }}
+                    rename={(name) =>
+                      editRow(rowIndex, (current) =>
+                        current.map((item) =>
+                          item.id === ball.id ? { ...item, name } : item,
+                        ),
+                      )
+                    }
+                    pickPhoto={(file) => void pickPhoto(ball.id, file)}
+                    clearPhoto={() => {
+                      forgetPhoto(ball.id);
+                      editRow(rowIndex, (current) =>
+                        current.map((item) =>
+                          item.id === ball.id ? { ...item, photo: null } : item,
+                        ),
+                      );
+                    }}
+                    move={(offset) =>
+                      editRow(rowIndex, (current) => {
+                        const next = [...current];
+                        const other = position + offset;
+                        [next[position], next[other]] = [next[other], next[position]];
+                        return next;
+                      })
+                    }
+                    remove={(button) => {
+                      const neighbor = row[position + 1] ?? row[position - 1];
+                      const focusTarget = neighbor
+                        ? ballButtons.current.get(neighbor.id)
+                        : button
+                            .closest('fieldset')
+                            ?.querySelector<HTMLButtonElement>('[data-add-ball]');
+                      focusTarget?.focus();
+                      setSelectedBallId(null);
+                      forgetPhoto(ball.id);
+                      editRow(rowIndex, (current) =>
+                        current.filter((item) => item.id !== ball.id),
+                      );
+                    }}
+                  />
+                )}
+              </fieldset>
+            );
+          })}
+        </section>
         <div className={styles.save}>
           <button className="primary-link" type="submit" disabled={busy !== null}>
             {busy === 'save'
@@ -261,6 +312,11 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
           {message && <p role={message.error ? 'alert' : 'status'}>{message.text}</p>}
         </div>
       </form>
+      <details className={styles.source}>
+        <summary>Usar en LIVE Studio u OBS</summary>
+        <OverlaySource url={sourceUrl} openLabel="Abrir mi árbol" privateLink />
+        <OverlayResolutionGuide size={modTree.size} />
+      </details>
     </div>
   );
 }

@@ -21,6 +21,7 @@ export function TreePreview({ settings, src }: { settings: TreeSettings; src: st
       name="tu árbol"
       src={src}
       interactive
+      collapseControls
       configureFrame={configureFrame}
     />
   );
