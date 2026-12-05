@@ -49,11 +49,13 @@ export async function getSoundSettings(
   userId: string,
   observed: DetectedEmote[],
 ) {
-  const [emotes, rules, library] = await Promise.all([
+  const observedIds = [...new Set(observed.map((emote) => emote.id))];
+  const [emotes, rules, library, removed] = await Promise.all([
     client
       .from('live_emotes')
       .select('creator_id,emote_id,username,image')
       .eq('user_id', userId)
+      .eq('removed', false)
       .order('detected_at', { ascending: false })
       .limit(160),
     client
@@ -66,10 +68,25 @@ export async function getSoundSettings(
       .eq('user_id', userId)
       .order('file_name')
       .order('audio_path'),
+    observedIds.length
+      ? client
+          .from('live_emotes')
+          .select('creator_id,emote_id')
+          .eq('user_id', userId)
+          .eq('removed', true)
+          .in('emote_id', observedIds)
+      : { data: [], error: null },
   ]);
   if (library.error) throw library.error;
   if (emotes.error) throw emotes.error;
   if (rules.error) throw rules.error;
+  if (removed.error) throw removed.error;
+  const removedKeys = new Set(
+    removed.data.map((row) => getEmoteKey(row.creator_id, row.emote_id)),
+  );
+  const visible = observed.filter(
+    (emote) => !removedKeys.has(getEmoteKey(emote.creatorId, emote.id)),
+  );
   const detected = new Map<string, DetectedEmote>();
   for (const row of emotes.data) {
     detected.set(getEmoteKey(row.creator_id, row.emote_id), {
@@ -79,7 +96,7 @@ export async function getSoundSettings(
       image: row.image,
     });
   }
-  const newEmotes = observed.filter(
+  const newEmotes = visible.filter(
     (emote) => !detected.has(getEmoteKey(emote.creatorId, emote.id)),
   );
   if (newEmotes.length) {
@@ -96,20 +113,22 @@ export async function getSoundSettings(
     if (error) throw error;
   }
   const recent = new Map(
-    observed.map((emote) => [getEmoteKey(emote.creatorId, emote.id), emote]),
+    visible.map((emote) => [getEmoteKey(emote.creatorId, emote.id), emote]),
   );
   for (const [key, emote] of detected) {
-    if (!recent.has(key)) recent.set(key, emote);
+    if (!recent.has(key) && !removedKeys.has(key)) recent.set(key, emote);
   }
-  const soundRules = rules.data.map((row): SoundRule => ({
-    creatorId: row.creator_id,
-    emoteId: row.emote_id,
-    fileName: row.file_name,
-    path: row.audio_path,
-    volume: row.volume,
-    cooldown: row.cooldown,
-    enabled: row.enabled,
-  }));
+  const soundRules = rules.data
+    .filter((row) => !removedKeys.has(getEmoteKey(row.creator_id, row.emote_id)))
+    .map((row): SoundRule => ({
+      creatorId: row.creator_id,
+      emoteId: row.emote_id,
+      fileName: row.file_name,
+      path: row.audio_path,
+      volume: row.volume,
+      cooldown: row.cooldown,
+      enabled: row.enabled,
+    }));
   return {
     emotes: [...recent.values()],
     rules: soundRules,
@@ -176,17 +195,30 @@ export async function saveSoundRule(
     .maybeSingle();
   if (readError) throw readError;
   if (!asset) throw new SoundInputError('Selecciona un audio de tu biblioteca.');
-  const { error } = await client.from('live_emote_sounds').upsert(
-    {
-      user_id: userId,
-      creator_id: key.creatorId,
-      emote_id: key.emoteId,
-      audio_path: path,
-      file_name: asset.file_name,
-      ...fields,
-    },
-    { onConflict: 'user_id,creator_id,emote_id' },
-  );
+  const { error } = await client.rpc('save_live_emote_sound', {
+    p_creator_id: key.creatorId,
+    p_emote_id: key.emoteId,
+    p_audio_path: path,
+    p_file_name: asset.file_name,
+    p_volume: fields.volume,
+    p_cooldown: fields.cooldown,
+    p_enabled: fields.enabled,
+  });
+  if (
+    error?.code === '23514' &&
+    error.message === 'El sticker fue quitado de Mis stickers.'
+  )
+    throw new SoundInputError(error.message);
+  if (error) throw error;
+}
+
+export async function removeEmote(client: Client, key: EmoteKey) {
+  if (key.emoteId === 'demo')
+    throw new SoundInputError('El sticker de prueba se conserva.');
+  const { error } = await client.rpc('remove_live_emote', {
+    p_creator_id: key.creatorId,
+    p_emote_id: key.emoteId,
+  });
   if (error) throw error;
 }
 

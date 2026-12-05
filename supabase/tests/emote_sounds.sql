@@ -36,6 +36,7 @@ begin
   if exists(select 1 from public.live_audio_assets) or exists(select 1 from public.live_emote_sounds) or exists(select 1 from public.live_emotes) then
     raise exception 'Una cuenta vio reglas o emotes de otra';
   end if;
+  perform public.remove_live_emote('10','20');
   set local role anon;
   source := public.emote_audio_source(source_id,source_key);
   if (source->>'session')::uuid is distinct from runtime_id
@@ -56,6 +57,32 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claims',json_build_object('sub',owner_id,'session_id',owner_session_id)::text,true);
+  if exists(select 1 from public.live_emotes where emote_id='20' and removed) then
+    raise exception 'Otra cuenta quitó un sticker del dueño';
+  end if;
+  perform public.save_live_emote_sound('10','21',path,'test.mp3',65,3,true);
+  perform public.remove_live_emote('10','20');
+  perform public.remove_live_emote('10','20');
+  insert into public.live_emotes(user_id,creator_id,emote_id,username) values(owner_id,'10','20','prueba')
+    on conflict do nothing;
+  if not exists(select 1 from public.live_emotes where emote_id='20' and removed and image='')
+    or exists(select 1 from public.live_emote_sounds where emote_id='20')
+    or not exists(select 1 from public.live_emote_sounds where emote_id='21')
+    or not exists(select 1 from public.live_audio_assets where audio_path=path) then
+    raise exception 'Quitar el sticker no conservó el catálogo o el audio correctamente';
+  end if;
+  begin
+    perform public.save_live_emote_sound('10','20',path,'test.mp3',65,3,true);
+    raise exception 'Se asignó audio a un sticker que ya se había quitado';
+  exception when check_violation then null;
+  end;
+  set local role anon;
+  source := public.emote_audio_source(source_id,source_key);
+  if jsonb_array_length(source->'rules') is distinct from 1
+    or source->'rules'->0->>'emoteId' is distinct from '21' then
+    raise exception 'La fuente recibió la regla de un sticker quitado';
+  end if;
+  set local role authenticated;
   perform public.end_live_session();
   set local role anon;
   perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);

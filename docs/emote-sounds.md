@@ -15,6 +15,8 @@ En TikTok LIVE Studio añade la URL de **Copiar enlace** como fuente **Enlace** 
 
 ## Datos y reproducción
 
+En **Mis stickers**, selecciona uno y pulsa **Quitar sticker** para sacarlo del catálogo. La aplicación recuerda la decisión aunque el sticker vuelva a aparecer en un LIVE. Si tenía un sonido asignado, elimina esa regla y conserva el MP3 en **Mis audios**. Usa **Eliminar regla** para quitar solo el sonido y dejar el sticker disponible.
+
 - Un emote se identifica por ID del creador e ID del emote. El conector recoge emotes estructurados tanto en mensajes de emotes como dentro de comentarios. Si TikTok no entrega el ID del propietario, el formulario muestra el estado y evita asociar un emote a otro creador por error.
 - Node mantiene un catálogo reciente de hasta 80 emotes por sesión. El formulario guarda los nuevos emotes al consultarlo. Supabase guarda las reglas por cuenta y los MP3 en un bucket privado. El servidor web conserva temporalmente hasta 32 catálogos de cuenta durante un minuto, con invalidación al editar y al detectar stickers nuevos. La fuente conserva hasta cuatro MP3 reproducidos (8 MiB de archivos como máximo) hasta su relevo o desconexión. La fuente resuelve la configuración con su enlace y obtiene URLs de audio de 45 segundos. Una migración SQL transaccional de prueba verifica aislamiento y revocación.
 - Esperan hasta cuatro clips, con ocho segundos de vigencia. Cada clip puede sonar hasta ocho segundos. La espera por emote es configurable. Cada sesión activa tiene un solo reproductor y el relevo comienza con la cola vacía.
