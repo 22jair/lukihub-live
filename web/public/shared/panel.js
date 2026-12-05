@@ -4,6 +4,7 @@
     scene,
     viewport,
     profiles = [],
+    requiresParticipant = false,
     fields = [],
     controller,
     actions,
@@ -19,11 +20,17 @@
     if (params.get('preview') === '1' && !params.has('live') && !params.has('overlay')) {
       // The same-origin React preview uses the scene's local simulation controller.
       window.OverlayPreviewControls = Object.freeze({
-        actions: Object.entries(actions).map(([id, action]) => ({
-          id,
-          label: action.title,
-        })),
-        participants: profiles.map((profile) => profile.label || profile.name),
+        get actions() {
+          return requiresParticipant && profiles.length === 0
+            ? []
+            : Object.entries(actions).map(([id, action]) => ({
+                id,
+                label: action.title,
+              }));
+        },
+        get participants() {
+          return profiles.map((profile) => profile.label || profile.name);
+        },
         fields,
         run: controller.execute,
         reset: () => {

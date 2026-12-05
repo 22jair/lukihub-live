@@ -43,6 +43,17 @@
   letter-spacing: -0.02em;
 }
 
+.controls summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.controls[open] summary {
+  margin-bottom: 12px;
+}
+
 .controls p {
   margin: 10px 0 0;
   font-size: 14px;

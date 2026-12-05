@@ -19,7 +19,7 @@
     }
     function restart() {
       clearInterval(timer);
-      if (!locked)
+      if (!locked && cards.length > 1)
         timer = setInterval(() => {
           if (!document.hidden && !locked) highlight((active + 1) % cards.length);
         }, interval);

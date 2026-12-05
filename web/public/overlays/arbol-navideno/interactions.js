@@ -61,9 +61,9 @@
     const star = document.querySelector('.crown-star');
     await fx.parallel([
       animate(star, [
-        { filter: 'drop-shadow(0 0 3px #ffe0af55)', scale: '1' },
-        { filter: 'drop-shadow(0 0 13px #ffe0afdd)', scale: '1.12', offset: .35 },
-        { filter: 'drop-shadow(0 0 3px #ffe0af55)', scale: '1' }
+        { filter: 'drop-shadow(0 0 3px var(--star-light, #ffe0af55))', scale: '1' },
+        { filter: 'drop-shadow(0 0 13px var(--star-light, #ffe0afdd))', scale: '1.12', offset: .35 },
+        { filter: 'drop-shadow(0 0 3px var(--star-light, #ffe0af55))', scale: '1' }
       ], { duration: 1500, easing: 'ease-in-out' }),
       ...Array.from({ length: reducedMotion ? 0 : 10 }, (_, i) => {
         const particle = dot('gift-spark', 180, 53);
@@ -96,7 +96,7 @@
   // Compatibilidad con controles locales que usan el nombre anterior.
   window.AriInteractions = controller;
   OverlayPanel.mount({
-    scene, viewport: tree.viewport, profiles: tree.mods, controller, actions,
+    scene, viewport: tree.viewport, profiles: tree.mods, requiresParticipant: true, controller, actions,
     title: 'Un poquito de magia.', eyebrow: 'EL ARBOL DE LOS MODS',
     intro: 'Elige a alguien del equipito y prueba su momento en el arbol.',
     resetLabel: 'Limpiar estrellas de asistencia',

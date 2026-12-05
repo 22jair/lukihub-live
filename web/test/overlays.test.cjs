@@ -577,3 +577,59 @@ test('La vista previa reutiliza las acciones locales del árbol y la jarra', asy
   assert.equal(jar.context.GiftJar.count, 0);
   assert.equal(load('arbol-navideno').context.OverlayPreviewControls, undefined);
 });
+
+test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predeterminada', () => {
+  const example = load('arbol-navideno');
+  const page = load('arbol-navideno', { search: '?custom=1&preview=1' });
+  const tree = page.context.ModTree;
+  const controls = page.context.OverlayPreviewControls;
+  const config = {
+    treeColor: '#007641',
+    starColor: '#ff8800',
+    rows: [1, 3, 4, 4].map((count, row) =>
+      Array.from({ length: count }, (_, ball) => ({
+        name: 'Bola ' + row + '.' + ball,
+        photo: null,
+      })),
+    ),
+  };
+  assert.equal(tree.cards.length, 0);
+  assert.equal(controls.actions.length, 0);
+  assert.equal(tree.applySettings(config), true);
+  assert.equal(tree.mods[0].x, 180);
+  assert.deepEqual(
+    Array.from(tree.mods.slice(4, 8), (ball) => ball.x),
+    [72, 144, 216, 288],
+  );
+  assert.equal(controls.participants.length, 12);
+  assert.match(tree.cards[0].querySelector('img').src, /default-profile\.webp$/);
+  assert.equal(
+    page.document
+      .getElementById('silk')
+      .querySelectorAll('stop')[1]
+      .getAttribute('stop-color'),
+    '#007641',
+  );
+  assert.equal(
+    page.document
+      .getElementById('star-gold')
+      .querySelectorAll('stop')[1]
+      .getAttribute('stop-color'),
+    '#ff8800',
+  );
+  config.rows[0].push({ name: '', photo: null });
+  assert.equal(tree.applySettings(config), true);
+  assert.equal(tree.cards.length, 13);
+  config.rows[0].push({ name: '', photo: null });
+  assert.equal(tree.applySettings(config), false);
+  config.rows = [[], [], [], []];
+  tree.applySettings(config);
+  assert.equal(page.intervals.size, 0);
+  assert.equal(page.document.getElementById('spotlight').hidden, true);
+  assert.equal(controls.actions.length, 0);
+  assert.equal(example.context.ModTree.cards.length, 12);
+  assert.doesNotMatch(
+    example.context.ModTree.cards[0].querySelector('img').src,
+    /default-profile/,
+  );
+});
