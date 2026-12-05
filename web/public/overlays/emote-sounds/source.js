@@ -6,14 +6,26 @@ const search = new URLSearchParams(location.search);
 const id = hash.get('overlay') || search.get('overlay');
 const key = hash.get('key') || search.get('key');
 const debug = document.querySelector('#debug');
-const status = debug.querySelector('p');
-const retryButton = debug.querySelector('button');
+const status = debug.querySelector('[role="status"]');
+const liveStatus = debug.querySelector('#live-status');
+const lastSticker = debug.querySelector('#last-sticker');
+const testButton = debug.querySelector('#test-audio');
+const retryButton = debug.querySelector('#retry-audio');
 debug.hidden = search.get('debug') !== '1';
 
 function describe(message, blocked = false) {
+  if (debug.hidden) return;
   status.textContent = message;
   retryButton.hidden = !blocked;
 }
+
+const stickerResults = {
+  unassigned: 'Sin audio asignado.',
+  paused: 'Regla en pausa.',
+  muted: 'Volumen en 0 %.',
+  cooldown: 'Aún está en el tiempo de espera.',
+  queued: 'Audio enviado al reproductor.',
+};
 
 let socket;
 let active = false;
@@ -24,6 +36,7 @@ let reading;
 let delay = 1000;
 let runtime;
 let refreshTimer;
+let testRule;
 
 async function readSource(signal, clip) {
   const endpoint = new URL(
@@ -58,17 +71,36 @@ const playback = createPlayback({
   resolveClip: clips.resolve,
   onState(state) {
     if (state === 'blocked')
-      describe('El navegador bloqueó el audio. Actívalo y repite la prueba.', true);
+      describe('El navegador bloqueó el audio. Pulsa Reintentar audio.', true);
     if (state === 'error') describe('No se pudo reproducir el clip.');
-    if (state === 'expired') describe('El clip caducó. Repite la prueba.');
+    if (state === 'load-error')
+      describe('No se pudo descargar el MP3. Repite la prueba.');
     if (state === 'playing') describe('Reproduciendo sonido.');
   },
 });
-retryButton.addEventListener('click', playback.retryPlayback);
+function testSavedAudio() {
+  if (!ready || !testRule) return;
+  playback.enqueue({
+    creatorId: testRule.creatorId,
+    ids: [testRule.emoteId],
+    test: true,
+  });
+}
+
+if (!debug.hidden) {
+  testButton.addEventListener('click', testSavedAudio);
+  retryButton.addEventListener('click', () => {
+    if (!playback.retryPlayback()) testSavedAudio();
+  });
+}
 
 function reset() {
   active = false;
   ready = false;
+  testRule = undefined;
+  testButton.disabled = true;
+  if (!debug.hidden)
+    lastSticker.textContent = 'Todavía no se recibió un sticker del LIVE.';
   reading?.abort();
   clearTimeout(refreshTimer);
   playback.setRules([]);
@@ -78,6 +110,7 @@ function reset() {
 function reconnect() {
   if (disposed) return;
   reset();
+  if (!debug.hidden) liveStatus.textContent = 'Comprobando la conexión con TikTok LIVE.';
   clearTimeout(timer);
   timer = setTimeout(connect, delay);
   delay = Math.min(delay * 2, 10_000);
@@ -102,9 +135,20 @@ async function refreshRules(initial = false) {
     if (!ready || serialized !== runtimeRules) {
       playback.setRules(data.rules);
       runtimeRules = serialized;
+      if (!debug.hidden) {
+        const liveRules = data.rules.filter(
+          (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
+        );
+        testRule = liveRules[0] ?? data.rules.find((rule) => rule.volume > 0);
+        testButton.disabled = !testRule;
+        describe(
+          liveRules.length
+            ? `Fuente activa. Stickers guardados con audio activo: ${liveRules.length}.`
+            : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker de TikTok.',
+        );
+      }
     }
     ready = true;
-    if (initial) describe('Fuente activa. Esperando emotes.');
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refreshRules, 60_000);
   } catch {
@@ -128,10 +172,19 @@ function handleMessage(message) {
     else describe('En espera. Ya hay otra fuente de audio activa.');
   } else if (active && data.type === 'audio-rules-changed') {
     void refreshRules(true);
-  } else if (data.type === 'status' && data.state !== 'connected') {
-    playback.stop();
+  } else if (data.type === 'status') {
+    if (!debug.hidden) {
+      liveStatus.textContent =
+        data.state === 'connected'
+          ? `TikTok LIVE conectado${data.username ? ' · @' + data.username : ''}.`
+          : 'TikTok LIVE sin conexión activa.';
+    }
+    if (data.state !== 'connected') playback.stop();
   } else if (ready && data.type === 'audio-emotes' && Array.isArray(data.ids)) {
-    playback.enqueue(data);
+    const result = playback.enqueue(data);
+    if (!debug.hidden && !data.test && data.creatorId !== 'demo') {
+      lastSticker.textContent = `Recibido: ${data.ids.slice(0, 4).join(', ')}. ${stickerResults[result]}`;
+    }
   }
 }
 

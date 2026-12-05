@@ -24,18 +24,21 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
   }
 
   function enqueue({ creatorId, ids, test }) {
-    const rule = ids
-      .map((id) => rules.get(`${creatorId}:${id}`))
-      .find((candidate) => candidate && (candidate.enabled || test));
-    if (!rule) return;
+    const matches = ids.map((id) => rules.get(`${creatorId}:${id}`)).filter(Boolean);
+    if (!matches.length) return 'unassigned';
+    const enabled = matches.filter((rule) => rule.enabled || test);
+    if (!enabled.length) return 'paused';
+    const rule = enabled.find((candidate) => candidate.volume > 0);
+    if (!rule) return 'muted';
     const key = `${creatorId}:${rule.emoteId}`;
     const started = now();
     if (!test && started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000)
-      return;
+      return 'cooldown';
     if (!test) lastPlayed.set(key, started);
     if (queue.length === MAX_PENDING) queue.shift();
     queue.push({ rule, expires: started + MAX_WAIT_MS });
     next();
+    return 'queued';
   }
 
   function next() {
@@ -74,7 +77,7 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
         onState('blocked');
         finish(false);
       } else {
-        onState('error');
+        onState(url ? 'error' : 'load-error');
         finish();
       }
     }
@@ -101,15 +104,11 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
   }
 
   function retryPlayback() {
-    if (!retry) return;
+    if (!retry) return false;
     const { clip, url } = retry;
     retry = undefined;
-    if (clip.expires <= now()) {
-      onState('expired');
-      next();
-      return;
-    }
-    void play(clip, url);
+    void play({ ...clip, expires: now() + MAX_WAIT_MS }, url);
+    return true;
   }
 
   return { enqueue, setRules, stop, retryPlayback };

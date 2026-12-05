@@ -11,6 +11,8 @@ const actions = new Set([
   'simulate',
   'clear',
   'emote-catalog',
+  'emote-sync-start',
+  'emote-sync-stop',
   'emote-rules-changed',
   'emote-simulate',
   'emote-test',
@@ -93,8 +95,25 @@ class AccountController {
 
   #executeEmoteAction(action, id, session, payload) {
     const audioReady = this.#hasAudioSource(id);
-    if (action === 'emote-catalog') {
-      return { ...session.emoteCatalog, audioReady };
+    if (
+      action === 'emote-catalog' ||
+      action === 'emote-sync-start' ||
+      action === 'emote-sync-stop'
+    ) {
+      const syncId = payload?.syncId;
+      if (
+        (action !== 'emote-catalog' || syncId !== undefined) &&
+        (typeof syncId !== 'string' || !uuid.test(syncId))
+      ) {
+        throw new RequestError('Sincronizacion no valida.', 400);
+      }
+      if (action === 'emote-sync-start') {
+        session.startEmoteSync(syncId);
+      }
+      return {
+        ...session.readEmoteCatalog(syncId, action === 'emote-sync-stop'),
+        audioReady,
+      };
     }
     if (action === 'emote-rules-changed') {
       session.notifyAudioRulesChanged();

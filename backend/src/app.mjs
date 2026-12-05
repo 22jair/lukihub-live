@@ -91,14 +91,16 @@ export function createApplication({
   createConnector = createTikTokConnectorFactory({ signApiKey: config.signApiKey }),
   timers,
 }) {
-  const sessions = createSessionRegistry({
-    createSession: () => createLiveSession({ createConnector }),
-  });
   let gateway;
+  const hasAudioSource = (id) => gateway.hasAudioSource(id);
+  const sessions = createSessionRegistry({
+    createSession: (id) =>
+      createLiveSession({ createConnector, hasAudioSource: () => hasAudioSource(id) }),
+  });
   const accounts = createAccountController({
     sessions,
     revokeSources: (id) => gateway.revoke(id),
-    hasAudioSource: (id) => gateway.hasAudioSource(id),
+    hasAudioSource,
   });
   const handleRequest = createRequestHandler({
     accounts,

@@ -83,6 +83,23 @@ begin
     raise exception 'La fuente recibió la regla de un sticker quitado';
   end if;
   set local role authenticated;
+  perform public.save_live_emote_sound('11','21',path,'test.mp3',65,3,true);
+  perform public.save_live_emote_sound('11','22',path,'test.mp3',65,3,true);
+  begin
+    perform public.remove_live_emotes('[{"creatorId":"10","emoteId":"21"},{"creatorId":"demo","emoteId":"demo"}]');
+    raise exception 'Se aceptó una selección con el sticker de prueba';
+  exception when check_violation then null;
+  end;
+  if not exists(select 1 from public.live_emote_sounds where creator_id='10' and emote_id='21') then
+    raise exception 'La selección inválida quitó parcialmente los stickers';
+  end if;
+  perform public.remove_live_emotes('[{"creatorId":"10","emoteId":"21"},{"creatorId":"11","emoteId":"21"},{"creatorId":"10","emoteId":"21"}]');
+  if (select count(*) from public.live_emotes where emote_id='21' and removed) <> 2
+    or exists(select 1 from public.live_emote_sounds where emote_id='21')
+    or not exists(select 1 from public.live_emote_sounds where emote_id='22')
+    or not exists(select 1 from public.live_audio_assets where audio_path=path) then
+    raise exception 'La eliminación masiva no respetó la selección o los audios compartidos';
+  end if;
   perform public.end_live_session();
   set local role anon;
   perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { RequestError } from '../errors.mjs';
 import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
 
+const EMOTE_SYNC_LEASE_MS = 25_000;
+
 function parseUsername(input) {
   const username = String(input ?? '')
     .trim()
@@ -32,14 +34,19 @@ class LiveSession {
   #currentAttempt = null;
   #jarGifts = new Map();
   #emotes = new EmoteSession();
+  #emoteSync = null;
+  #hasAudioSource;
+  #now;
   #status = {
     type: 'status',
     state: 'disconnected',
     username: '',
   };
 
-  constructor({ createConnector }) {
+  constructor({ createConnector, hasAudioSource = () => false, now = Date.now }) {
     this.#createConnector = createConnector;
+    this.#hasAudioSource = hasAudioSource;
+    this.#now = now;
   }
 
   get status() {
@@ -53,12 +60,42 @@ class LiveSession {
     };
   }
 
-  get emoteCatalog() {
+  startEmoteSync(id) {
+    if (this.#status.state !== 'connected') {
+      throw new RequestError('Conecta un LIVE de TikTok antes de sincronizar.', 409);
+    }
+    if (!this.#currentAttempt?.creatorId) {
+      throw new RequestError(
+        'El LIVE está conectado, pero TikTok no devolvió el ID del creador. Reconecta el LIVE e intenta de nuevo.',
+        409,
+      );
+    }
+    this.#emoteSync = { id, expiresAt: this.#now() + EMOTE_SYNC_LEASE_MS };
+  }
+
+  readEmoteCatalog(id, stop = false) {
+    const ownedSync = Boolean(id && this.#emoteSync?.id === id);
+    if (ownedSync && stop) {
+      this.#pauseEmoteSync();
+    } else if (ownedSync && this.#isDiscovering()) {
+      this.#emoteSync.expiresAt = this.#now() + EMOTE_SYNC_LEASE_MS;
+    }
     return {
-      observed: this.#emotes.catalog,
+      observed: ownedSync ? this.#emotes.catalog : [],
+      syncing: ownedSync && this.#isDiscovering(),
       creatorIdentified: Boolean(this.#currentAttempt?.creatorId),
       status: this.status,
     };
+  }
+
+  #isDiscovering() {
+    return this.#now() < (this.#emoteSync?.expiresAt ?? 0);
+  }
+
+  #pauseEmoteSync() {
+    if (this.#emoteSync) {
+      this.#emoteSync.expiresAt = 0;
+    }
   }
 
   notifyAudioRulesChanged() {
@@ -173,6 +210,7 @@ class LiveSession {
   #createEventHandlers(attempt) {
     return {
       gift: (event) => this.#publishGift(attempt, event),
+      wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
       disconnected: () => this.#finishAttempt(attempt, 'disconnected'),
       ended: () => this.#finishAttempt(attempt, 'ended'),
@@ -187,21 +225,27 @@ class LiveSession {
   }
 
   #publishEmotes(attempt, message) {
+    const discover = this.#isDiscovering();
+    const audioReady = this.#hasAudioSource();
     if (
       !this.#isCurrentAttempt(attempt) ||
       attempt.finished ||
       !attempt.creatorId ||
-      this.#status.state !== 'connected'
+      this.#status.state !== 'connected' ||
+      (!discover && !audioReady)
     ) {
       return;
     }
-    const event = this.#emotes.receive({
-      ...message,
-      roomId: message.roomId || attempt.roomId,
-      creatorId: attempt.creatorId,
-      username: attempt.username,
-    });
-    if (event) {
+    const event = this.#emotes.receive(
+      {
+        ...message,
+        roomId: message.roomId || attempt.roomId,
+        creatorId: attempt.creatorId,
+        username: attempt.username,
+      },
+      discover,
+    );
+    if (audioReady && event) {
       this.#publish(event);
     }
   }
@@ -262,6 +306,9 @@ class LiveSession {
   }
 
   #setStatus(state, username = this.#status.username) {
+    if (state !== 'connected') {
+      this.#pauseEmoteSync();
+    }
     this.#status = { type: 'status', state, username };
     this.#publish(this.#status);
   }

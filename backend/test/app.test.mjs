@@ -110,6 +110,10 @@ test('Aplicación: simula un emote desde el panel sin conectar TikTok', async (t
   t.after(() => system.app.close());
   const browser = await system.createBrowser();
   assert.equal((await browser.command('/emote-simulate')).code, 409);
+  const sync = { payload: { syncId: randomUUID() } };
+  const disconnected = await browser.command('/emote-sync-start', sync);
+  assert.equal(disconnected.code, 409);
+  assert.match(disconnected.data.error, /Conecta un LIVE/);
 
   const { id, controlToken } = browser.credentials;
   const token = createAudioToken('a'.repeat(64), id, controlToken);
@@ -123,6 +127,8 @@ test('Aplicación: simula un emote desde el panel sin conectar TikTok', async (t
   const catalog = await browser.command('/emote-catalog');
   assert.equal(catalog.data.audioReady, true);
   assert.equal(catalog.data.status.state, 'disconnected');
+  assert.equal(catalog.data.syncing, false);
+  assert.deepEqual(catalog.data.observed, []);
   assert.equal((await browser.command('/emote-simulate')).code, 200);
   assert.deepEqual(source.messages.at(-1), {
     type: 'audio-emotes',
@@ -133,6 +139,21 @@ test('Aplicación: simula un emote desde el panel sin conectar TikTok', async (t
     browser.client.messages.some((event) => event.type === 'audio-emotes'),
     false,
   );
+});
+
+test('Aplicación: al sincronizar distingue un LIVE conectado sin ID de creador', async (t) => {
+  const system = setup();
+  t.after(() => system.app.close());
+  const browser = await system.createBrowser();
+  const connection = await browser.command('/connect', { username: 'ari' });
+  assert.equal(connection.data.state, 'connected');
+
+  const payload = { syncId: randomUUID() };
+  const sync = await browser.command('/emote-sync-start', { payload });
+  assert.equal(sync.code, 409);
+  assert.match(sync.data.error, /TikTok no devolvió el ID del creador/);
+  const catalog = await browser.command('/emote-catalog', { payload });
+  assert.equal(catalog.data.syncing, false);
 });
 
 test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos ni controles', async () => {
