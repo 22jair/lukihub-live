@@ -189,6 +189,12 @@ function handleMessage(message) {
     data.ticket.length <= 2400
   ) {
     playback.enqueuePreview('pj-live:' + data.ticket);
+  } else if (active && data.type === 'audio-pj-diagnostic') {
+    describe(
+      data.reason === 'settings'
+        ? 'Llegó !pj desde TikTok, pero falta cargar su regla de audiencia. Reconecta TikTok.'
+        : 'Llegó !pj desde TikTok, pero los permisos detectados no cumplen la regla.',
+    );
   } else if (data.type === 'status') {
     if (!debug.hidden) {
       liveStatus.textContent =

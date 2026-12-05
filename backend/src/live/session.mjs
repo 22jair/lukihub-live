@@ -261,10 +261,20 @@ class LiveSession {
       !attempt.finished &&
       this.#status.state === 'connected' &&
       (!roomId || !attempt.roomId || roomId === String(attempt.roomId)) &&
-      (toAudio || this.#hasChatSource()) &&
-      rule &&
-      allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
+      (toAudio || this.#hasChatSource())
     ) {
+      if (
+        !rule ||
+        !allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
+      ) {
+        if (toAudio) {
+          this.#publish({
+            type: 'audio-pj-diagnostic',
+            reason: rule ? 'audience' : 'settings',
+          });
+        }
+        return;
+      }
       this.#publish(toAudio ? { type: 'audio-pj-live', text: event.text } : event);
     }
   }

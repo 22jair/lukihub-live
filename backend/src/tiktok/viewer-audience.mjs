@@ -13,9 +13,10 @@ function readFanLevel(value) {
 export function readViewerAudience(message) {
   const identity = message.userIdentity;
   const badges = Array.isArray(message.user?.badgeList) ? message.user.badgeList : [];
-  const scenes = Array.isArray(message.userSceneTypes)
-    ? message.userSceneTypes
-    : badges.map((badge) => badge?.sceneType);
+  const scenes = [
+    ...(Array.isArray(message.userSceneTypes) ? message.userSceneTypes : []),
+    ...badges.map((badge) => badge?.sceneType),
+  ];
   const fanClubInfo = message.user?.fansClubInfo;
   const fanClub = message.user?.fansClub?.data;
   const anchor = fanClub?.anchorId;
