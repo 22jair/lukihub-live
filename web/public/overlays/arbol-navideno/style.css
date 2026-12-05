@@ -16,17 +16,16 @@
 .bulb:nth-child(3n + 1){fill:#ffd0e6;filter:drop-shadow(0 0 4px #f2a9d0cc)}
 .mod{position:absolute;width:58px;height:58px;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:2;transition:filter .7s ease,opacity .7s ease}
 .mod:not(.active){filter:brightness(.96);opacity:1}
-.mod-button{position:relative;width:58px;height:58px;display:block;padding:4px;border:1px solid #ffe7cc;border-radius:50%;background:linear-gradient(135deg,#fff3d6,#d7a5bd 40%,#f7dfcf 70%,#ab7a96);box-shadow:inset 0 0 0 1px #a67a8970,inset 0 0 8px #fff1d55c,0 2px 5px #30101f66,0 0 0 2px #efd7bc30;cursor:pointer;animation:float 5s ease-in-out infinite;animation-delay:var(--delay);transition:box-shadow .7s,border-color .7s,scale .7s}
-.mod-button:before{content:'';position:absolute;top:-6px;left:23px;width:10px;height:7px;border:1px solid #ffe9ca;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#b58f73,#ffecd1,#bc927c)}
-.mod-button:after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 23% 13%,#fffc,transparent 25%);pointer-events:none}
-.mod-button img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;background:#241621}
-.mod-button:focus-visible{outline:2px solid #fff0b9;outline-offset:5px}
+.mod-ornament{position:relative;width:58px;height:58px;display:block;padding:4px;border:1px solid #ffe7cc;border-radius:50%;background:linear-gradient(135deg,#fff3d6,#d7a5bd 40%,#f7dfcf 70%,#ab7a96);box-shadow:inset 0 0 0 1px #a67a8970,inset 0 0 8px #fff1d55c,0 2px 5px #30101f66,0 0 0 2px #efd7bc30;animation:float 5s ease-in-out infinite;animation-delay:var(--delay);transition:box-shadow .7s,border-color .7s,scale .7s}
+.mod-ornament:before{content:'';position:absolute;top:-6px;left:23px;width:10px;height:7px;border:1px solid #ffe9ca;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#b58f73,#ffecd1,#bc927c)}
+.mod-ornament:after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 23% 13%,#fffc,transparent 25%);pointer-events:none}
+.mod-ornament img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;background:#241621}
 .mod-name{position:absolute;z-index:2;left:50%;top:calc(100% + 5px);bottom:auto;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:max-content;max-width:76px;min-height:15px;padding:3px 7px;border:1px solid #ffe6c799;border-radius:12px;background:linear-gradient(180deg,#f7e9dcdd,#e7c7d5f2);box-shadow:0 2px 5px #24101c20;color:#674551;font-family:'Segoe UI',Arial,sans-serif;font-size:8px;font-weight:600;letter-spacing:.1px;line-height:1.1;opacity:1;white-space:nowrap;overflow:visible;overflow-wrap:normal;transition:background .7s,color .7s;pointer-events:none;text-align:center}
 .mod-name.long-name{font-size:7px;letter-spacing:-.15px;padding-left:5px;padding-right:5px}
 .mod-spark{position:absolute;right:-9px;top:-12px;color:#fff6d9;font:18px Georgia,serif;opacity:0;transition:opacity .7s;text-shadow:0 0 8px #ffe6cd;pointer-events:none}
 .mod.active{filter:none;opacity:1;z-index:10}
-.mod.active .mod-button{scale:1.13;border-color:#fff1cd;box-shadow:0 0 0 2px #ffe6b84d,0 0 16px #f8d6af75,0 0 25px #efc1d329,inset 0 0 7px #fff0d066;animation:featured-gentle 4s ease-in-out infinite}
-.mod.active .mod-button:after{background:linear-gradient(115deg,transparent 30%,#fff4d54d 46%,#fff8e580 50%,transparent 64%);background-size:280% 100%;animation:featured-sheen 1.6s ease-out 1}
+.mod.active .mod-ornament{scale:1.13;border-color:#fff1cd;box-shadow:0 0 0 2px #ffe6b84d,0 0 16px #f8d6af75,0 0 25px #efc1d329,inset 0 0 7px #fff0d066;animation:featured-gentle 4s ease-in-out infinite}
+.mod.active .mod-ornament:after{background:linear-gradient(115deg,transparent 30%,#fff4d54d 46%,#fff8e580 50%,transparent 64%);background-size:280% 100%;animation:featured-sheen 1.6s ease-out 1}
 .mod.active .mod-name{background:linear-gradient(125deg,#fff6e7,#f0d2db);border-color:#ffe8c2;color:#5e3c4c;box-shadow:0 2px 5px #24101c20,0 0 9px #f5d8ac4d}
 .mod.active .mod-spark{right:-10px;top:-12px;font-size:18px;color:#fff1cf;text-shadow:0 0 5px #ffe6cd99;opacity:.9;animation:gentle-glint 3s ease-in-out infinite}
 .spotlight{position:absolute;top:501px;width:100%;text-align:center;transition:opacity .3s,transform .3s}
@@ -66,7 +65,7 @@
 @keyframes crown-drift{0%,100%{transform:translateY(1px) rotate(-3deg)}50%{transform:translateY(-3px) rotate(3deg)}}
 @keyframes crown-light{0%,100%{opacity:.9}50%{opacity:1}}
 @keyframes star-contour{to{stroke-dashoffset:-303}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.flake,.star-trace{display:none}.mod.active .mod-button:after{background:radial-gradient(ellipse at 23% 13%,#fff8,transparent 25%)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.flake,.star-trace{display:none}.mod.active .mod-ornament:after{background:radial-gradient(ellipse at 23% 13%,#fff8,transparent 25%)}}
 
 .tree-custom .silk-tier { stroke: var(--tree-tint, #ffe9df); }
 .tree-custom .pearl-hem { stroke: var(--tree-tint, #fff0e1); }

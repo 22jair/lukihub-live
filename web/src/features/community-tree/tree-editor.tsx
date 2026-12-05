@@ -175,7 +175,7 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
   return (
     <div className={styles.editor}>
       <div className={styles.previewColumn}>
-        <TreePreview settings={preview} src={modTree.source + '?custom=1&preview=1'} />
+        <TreePreview settings={preview} src={modTree.source + '?custom=1'} />
       </div>
       <form className={styles.form} onSubmit={save}>
         <fieldset disabled={busy !== null} className={styles.palette}>

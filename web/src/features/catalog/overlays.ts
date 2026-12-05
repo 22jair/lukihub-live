@@ -19,14 +19,13 @@ export const modTree = {
   id: 'mod-tree',
   name: 'El árbol de los mods',
   category: 'Navidad',
-  description:
-    'Un árbol perlado con los doce mods, luces champán y pequeños momentos para celebrar a la comunidad.',
-  features: ['Fondo transparente', '12 perfiles', '4 interacciones'],
+  description: 'Un árbol perlado con las fotos de tu comunidad y luces champán.',
+  features: ['Fondo transparente', 'Fotos y colores personalizables'],
   size: MOD_TREE_SIZE,
   studioName: 'Árbol de la comunidad',
   studioPath: '/panel/overlays/arbol',
   source: '/overlays/arbol-navideno/index.html',
-  preview: '/overlays/arbol-navideno/index.html?preview=1',
+  preview: '/overlays/arbol-navideno/index.html',
 } as const satisfies Overlay;
 
 export const giftJar = {

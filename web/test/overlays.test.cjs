@@ -134,16 +134,8 @@ function load(
     createElement: (tag) => new Element(tag),
     createElementNS: (_, tag) => new Element(tag),
   };
-  let failNext = false,
-    animations = 0;
   Element.prototype.animate = function () {
-    animations++;
-    const fail = failNext;
-    failNext = false;
-    return {
-      finished: fail ? Promise.reject(new Error('animation failed')) : Promise.resolve(),
-      cancel() {},
-    };
+    return { finished: Promise.resolve(), cancel() {} };
   };
   const intervals = new Map(),
     scheduled = new Map(),
@@ -223,97 +215,27 @@ function load(
     scheduled,
     listeners,
     frames,
-    fail() {
-      failNext = true;
-    },
-    get animations() {
-      return animations;
-    },
   };
 }
-const variants = [
-  {
-    name: 'arbol-navideno',
-    api: 'ModTree',
-    controller: 'TreeInteractions',
-    scene: '.tree-scene',
-    layer: '.interaction-layer',
-    busy: 'is-interacting',
-    marker: '.presence-pearl',
-  },
-];
-for (const variant of variants) {
-  for (const reduced of [false, true])
-    test(`${variant.name}: efectos, limpieza y recuperacion (reduced=${reduced})`, async () => {
-      const page = load(variant.name, { reduced }),
-        api = page.context[variant.api],
-        controller = page.context[variant.controller];
-      assert.equal(api.cards.length, 12);
-      for (const image of page.document.body.querySelectorAll('img'))
-        assert.ok(fs.existsSync(fileURLToPath(image.src)));
-      for (const action of ['enter', 'present', 'present', 'gift', 'snow']) {
-        assert.equal(await controller.execute(action, 0), true);
-        assert.equal(controller.busy, false);
-        assert.equal(page.document.querySelector(variant.layer).children.length, 0);
-        assert.equal(
-          page.document.querySelector(variant.scene).classList.contains(variant.busy),
-          false,
-        );
-        assert.equal(page.intervals.size, 1);
-      }
-      assert.equal(page.document.body.querySelectorAll(variant.marker).length, 1);
-      assert.equal(await controller.execute('toString', 0), false);
-      assert.equal(await controller.execute('snow', -1), false);
-      assert.equal(await controller.execute('gift', '0'), false);
-      const running = controller.execute('gift', 1);
-      assert.equal(page.intervals.size, 0);
-      assert.equal(await controller.execute('enter', 2), false);
-      api.cards[2].querySelector('button').onclick(); // No reanuda la rotacion durante el efecto.
-      assert.equal(page.intervals.size, 0);
-      await running;
-      page.fail();
-      await assert.rejects(controller.execute('enter', 0), /animation failed/);
-      assert.equal(controller.busy, false);
-      assert.equal(page.intervals.size, 1);
-      assert.equal(page.document.querySelector(variant.layer).children.length, 0);
-      assert.equal(await controller.execute('enter', 0), true);
-    });
-  test(`${variant.name}: panel compartido, seleccion, bloqueo y reinicio`, async () => {
-    const page = load(variant.name, { panel: true });
-    const panel = page.document.querySelector('.overlay-panel');
-    assert.ok(panel);
-    const select = panel.querySelector('select');
-    assert.equal(select.children.length, 12);
-    const radio = panel.querySelectorAll('input')[1];
-    radio.checked = true;
-    radio.onchange();
-    select.value = '3';
-    const run = panel.querySelector('.panel-run');
-    const task = run.onclick();
-    assert.equal(run.disabled, true);
-    assert.equal(select.disabled, true);
-    await task;
-    assert.equal(run.disabled, false);
-    assert.equal(page.document.body.querySelectorAll(variant.marker).length, 1);
-    panel.querySelector('.panel-reset').onclick();
-    assert.equal(page.document.body.querySelectorAll(variant.marker).length, 0);
-    for (const link of panel.querySelectorAll('a'))
-      assert.ok(
-        fs.existsSync(
-          link.href === '/'
-            ? path.resolve(root, 'overlays', variant.name, 'index.html')
-            : path.resolve(root, 'overlays', variant.name, link.href),
-        ),
-      );
-  });
-  test(`${variant.name}: modo limpio por defecto y compatibilidad overlay=1`, () => {
-    for (const search of ['', '?overlay=1', '?panel=1&overlay=1'])
-      assert.equal(
-        load(variant.name, { search }).document.querySelector('.overlay-panel'),
-        null,
-      );
-  });
-}
+test('Árbol: conserva las fotos y la rotación automática en los enlaces anteriores', () => {
+  for (const search of ['', '?preview=1', '?panel=1', '?panel=1&overlay=1']) {
+    const page = load('arbol-navideno', { search });
+    const scene = page.document.querySelector('.tree-scene');
+    assert.equal(page.document.querySelector('.overlay-panel'), null);
+    assert.equal(page.context.OverlayPreviewControls, undefined);
+    assert.equal(page.context.TreeInteractions, undefined);
+    assert.equal(scene.querySelectorAll('button').length, 0);
+    const cards = scene.querySelectorAll('.mod');
+    assert.equal(cards.length, 12);
+    for (const image of scene.querySelectorAll('img'))
+      assert.ok(fs.existsSync(fileURLToPath(image.src)));
+    assert.equal(cards[0].classList.contains('active'), true);
+    assert.equal(page.intervals.size, 1);
+    page.intervals.values().next().value();
+    assert.equal(cards[0].classList.contains('active'), false);
+    assert.equal(cards[1].classList.contains('active'), true);
+  }
+});
 for (const reduced of [false, true])
   test(`Bombonera: llenado fisico, tamano fijo y rebose persistente (reduced=${reduced})`, async () => {
     const page = load('bombonera-navidad', { search: '?demo=0', reduced });
@@ -557,35 +479,23 @@ test('Bombonera: centra el lienzo compacto en fuentes anchas, altas y pequeñas'
   }
 });
 
-test('La vista previa reutiliza las acciones locales del árbol y la jarra', async () => {
-  const tree = load('arbol-navideno', { search: '?preview=1', reduced: true });
-  const treeControls = tree.context.OverlayPreviewControls;
-  assert.equal(tree.document.querySelector('.overlay-panel'), null);
-  assert.equal(treeControls.participants.length, 12);
-  assert.ok(treeControls.actions.some((action) => action.id === 'present'));
-  assert.equal(await treeControls.run('present', 0), true);
-  assert.ok(tree.document.querySelector('.presence-pearl'));
-  treeControls.reset();
-  assert.equal(tree.document.querySelector('.presence-pearl'), null);
-
+test('La jarra conserva su simulador en la vista previa', async () => {
   const jar = load('bombonera-navidad', { search: '?preview=1&demo=0', reduced: true });
   const jarControls = jar.context.OverlayPreviewControls;
-  assert.equal(jarControls.participants.length, 0);
   const [gift] = jarControls.fields;
   gift.onChange(gift.choices.at(-1).value);
   assert.equal(gift.getValue(), gift.choices.at(-1).value);
-  assert.equal(await jarControls.run('drop', 0), true);
+  assert.equal(await jarControls.run('drop'), true);
   assert.equal(jar.context.GiftJar.count, 1);
   jarControls.reset();
   assert.equal(jar.context.GiftJar.count, 0);
-  assert.equal(load('arbol-navideno').context.OverlayPreviewControls, undefined);
 });
 
 test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predeterminada', () => {
   const example = load('arbol-navideno');
-  const page = load('arbol-navideno', { search: '?custom=1&preview=1' });
+  const page = load('arbol-navideno', { search: '?custom=1' });
   const tree = page.context.ModTree;
-  const controls = page.context.OverlayPreviewControls;
+  const ornaments = page.document.getElementById('mods');
   const config = {
     treeColor: '#007641',
     starColor: '#ff8800',
@@ -596,24 +506,20 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
       })),
     ),
   };
-  assert.equal(tree.cards.length, 0);
-  assert.equal(controls.actions.length, 0);
+  assert.equal(ornaments.children.length, 0);
   assert.equal(tree.applySettings(config), true);
   const starPhoto = page.document.getElementById('star-photo');
   assert.equal(starPhoto.getAttribute('href'), undefined);
-  const firstCard = tree.cards[0];
+  const firstCard = ornaments.children[0];
   tree.applySettings({ ...config, starPhoto: 'https://example.test/streamer.webp' });
   assert.equal(starPhoto.getAttribute('href'), 'https://example.test/streamer.webp');
-  assert.equal(tree.cards[0], firstCard);
+  assert.equal(ornaments.children[0], firstCard);
   tree.applySettings(config);
   assert.equal(starPhoto.getAttribute('href'), undefined);
-  assert.equal(tree.mods[0].x, 180);
-  assert.deepEqual(
-    Array.from(tree.mods.slice(4, 8), (ball) => ball.x),
-    [72, 144, 216, 288],
-  );
-  assert.equal(controls.participants.length, 12);
-  assert.match(tree.cards[0].querySelector('img').src, /default-profile\.webp$/);
+  const xPosition = (card) => Number(card.style.cssText.match(/--x:(\d+)px/)[1]);
+  assert.equal(xPosition(ornaments.children[0]), 180);
+  assert.deepEqual(ornaments.children.slice(4, 8).map(xPosition), [72, 144, 216, 288]);
+  assert.match(ornaments.children[0].querySelector('img').src, /default-profile\.webp$/);
   assert.equal(
     page.document
       .getElementById('silk')
@@ -630,17 +536,16 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
   );
   config.rows[0].push({ name: '', photo: null });
   assert.equal(tree.applySettings(config), true);
-  assert.equal(tree.cards.length, 13);
+  assert.equal(ornaments.children.length, 13);
   config.rows[0].push({ name: '', photo: null });
   assert.equal(tree.applySettings(config), false);
   config.rows = [[], [], [], []];
   tree.applySettings(config);
   assert.equal(page.intervals.size, 0);
   assert.equal(page.document.getElementById('spotlight').hidden, true);
-  assert.equal(controls.actions.length, 0);
-  assert.equal(example.context.ModTree.cards.length, 12);
+  assert.equal(example.document.getElementById('mods').children.length, 12);
   assert.doesNotMatch(
-    example.context.ModTree.cards[0].querySelector('img').src,
+    example.document.getElementById('mods').children[0].querySelector('img').src,
     /default-profile/,
   );
 });

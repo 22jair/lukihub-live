@@ -14,9 +14,8 @@ interface PreviewField {
 
 interface PreviewControls {
   actions: readonly { id: string; label: string }[];
-  participants: readonly string[];
   fields: readonly PreviewField[];
-  run: (action: string, participant: number) => Promise<boolean>;
+  run: (action: string) => Promise<boolean>;
   reset: () => void;
   resetLabel: string;
   subscribe: (setBusy: (busy: boolean) => void) => () => void;
@@ -26,7 +25,6 @@ interface OverlayPreviewProps {
   src: string;
   name: string;
   interactive?: boolean;
-  collapseControls?: boolean;
   configureFrame?: (frame: Window) => void;
 }
 
@@ -34,7 +32,6 @@ export function OverlayPreview({
   src,
   name,
   interactive = false,
-  collapseControls = false,
   configureFrame,
 }: OverlayPreviewProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -43,6 +40,7 @@ export function OverlayPreview({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [formVersion, setFormVersion] = useState(0);
+  const eagerPreview = interactive || Boolean(configureFrame);
 
   useEffect(() => controls?.subscribe(setBusy), [controls]);
 
@@ -56,19 +54,18 @@ export function OverlayPreview({
         | undefined;
       if (frame?.location.href === 'about:blank') return;
       if (frame) configureFrame?.(frame);
-      const api = frame?.OverlayPreviewControls;
-      setControls(api ? { ...api } : null);
+      if (interactive) setControls(frame?.OverlayPreviewControls ?? null);
     } catch {
       setControls(null);
     }
     setSettled(true);
-  }, [configureFrame]);
+  }, [configureFrame, interactive]);
 
   useEffect(() => {
-    if (interactive && frameRef.current?.contentDocument?.readyState === 'complete') {
+    if (eagerPreview && frameRef.current?.contentDocument?.readyState === 'complete') {
       readControls();
     }
-  }, [interactive, src, readControls]);
+  }, [eagerPreview, src, readControls]);
 
   async function runEffect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,14 +73,13 @@ export function OverlayPreview({
 
     const values = new FormData(event.currentTarget);
     const action = String(values.get('effect') ?? '');
-    const participant = Number(values.get('participant') ?? 0);
     setError('');
 
     try {
       controls.fields.forEach((field, index) => {
         field.onChange(String(values.get(`field-${index}`) ?? ''));
       });
-      await controls.run(action, participant);
+      await controls.run(action);
     } catch {
       setError('No pudimos reproducir el efecto. Inténtalo de nuevo.');
     }
@@ -109,18 +105,6 @@ export function OverlayPreview({
             ))}
           </select>
         </label>
-        {controls.participants.length > 0 && (
-          <label>
-            Participante
-            <select name="participant">
-              {controls.participants.map((label, index) => (
-                <option key={index} value={index}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {controls.fields.map((field, index) => (
           <label key={index}>
             {field.label}
@@ -161,28 +145,22 @@ export function OverlayPreview({
   );
 
   return (
-    <div className={styles.preview} data-interactive={interactive}>
+    <div className={styles.preview} data-large-preview={eagerPreview}>
       <div className={styles.stage}>
         <iframe
           ref={frameRef}
           title={`Vista previa de ${name}`}
           src={src}
-          loading={interactive ? 'eager' : 'lazy'}
-          onLoad={interactive ? readControls : undefined}
+          loading={eagerPreview ? 'eager' : 'lazy'}
+          onLoad={eagerPreview ? readControls : undefined}
         />
       </div>
-      {interactive &&
-        (collapseControls ? (
-          <details className={styles.controls}>
-            <summary>Probar efectos</summary>
-            {effectControls}
-          </details>
-        ) : (
-          <div className={styles.controls}>
-            <h2>Probar en la vista previa</h2>
-            {effectControls}
-          </div>
-        ))}
+      {interactive && (
+        <div className={styles.controls}>
+          <h2>Probar en la vista previa</h2>
+          {effectControls}
+        </div>
+      )}
     </div>
   );
 }

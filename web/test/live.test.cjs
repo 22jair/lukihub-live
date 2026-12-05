@@ -239,7 +239,7 @@ test('Las páginas se renderizan en servidor sin necesitar window ni abrir socke
   );
 
   assert.match(catalog, /El árbol de los mods/);
-  assert.match(catalog, /src="\/overlays\/arbol-navideno\/index\.html\?preview=1"/);
+  assert.match(catalog, /src="\/overlays\/arbol-navideno\/index\.html"/);
   assert.match(catalog, /src="\/overlays\/bombonera-navidad\/index\.html\?preview=1"/);
   assert.doesNotMatch(catalog, /(?:src|href)="[^"]*live=1/);
   assert.match(catalog, /La bombonera de Navidad/);
