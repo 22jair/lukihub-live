@@ -226,13 +226,14 @@ class LiveSession {
 
   #publishEmotes(attempt, message) {
     const discover = this.#isDiscovering();
-    const audioReady = this.#hasAudioSource();
+    const play = this.#hasAudioSource();
     if (
       !this.#isCurrentAttempt(attempt) ||
       attempt.finished ||
       !attempt.creatorId ||
       this.#status.state !== 'connected' ||
-      (!discover && !audioReady)
+      (message.roomId && attempt.roomId && message.roomId !== String(attempt.roomId)) ||
+      (!discover && !play)
     ) {
       return;
     }
@@ -243,9 +244,9 @@ class LiveSession {
         creatorId: attempt.creatorId,
         username: attempt.username,
       },
-      discover,
+      { discover, play },
     );
-    if (audioReady && event) {
+    if (event) {
       this.#publish(event);
     }
   }

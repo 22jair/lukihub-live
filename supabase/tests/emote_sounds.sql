@@ -41,6 +41,7 @@ begin
   source := public.emote_audio_source(source_id,source_key);
   if (source->>'session')::uuid is distinct from runtime_id
     or source->'rules'->0->>'path' is distinct from path
+    or source->'rules'->0->>'audience' is distinct from 'moderators_and_subscribers'
     or source->>'binding' is distinct from encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
     or source ? 'token' then
     raise exception 'La fuente no obtuvo su configuración privada';
@@ -61,6 +62,13 @@ begin
     raise exception 'Otra cuenta quitó un sticker del dueño';
   end if;
   perform public.save_live_emote_sound('10','21',path,'test.mp3',65,3,true);
+  perform public.save_live_emote_sound('10','21',path,'test.mp3',65,3,true,'moderators_and_fan_club',20);
+  perform public.save_live_emote_sound('10','21',path,'test.mp3',40,3,true);
+  begin
+    perform public.save_live_emote_sound('10','21',path,'test.mp3',65,3,true,'moderators_and_fan_club',null);
+    raise exception 'Se aceptó una regla de Quiéreme sin nivel';
+  exception when check_violation then null;
+  end;
   perform public.remove_live_emote('10','20');
   perform public.remove_live_emote('10','20');
   insert into public.live_emotes(user_id,creator_id,emote_id,username) values(owner_id,'10','20','prueba')
@@ -82,8 +90,19 @@ begin
     or source->'rules'->0->>'emoteId' is distinct from '21' then
     raise exception 'La fuente recibió la regla de un sticker quitado';
   end if;
+  if source->'rules'->0->>'audience' is distinct from 'moderators_and_fan_club'
+    or (source->'rules'->0->>'minimumFanLevel')::int is distinct from 20
+    or (source->'rules'->0->>'volume')::int is distinct from 40 then
+    raise exception 'La fuente no recibió el nivel guardado tras actualizar por la API anterior';
+  end if;
   set local role authenticated;
-  perform public.save_live_emote_sound('11','21',path,'test.mp3',65,3,true);
+  perform public.save_live_emote_sound('11','21',path,'test.mp3',65,3,true,'subscribers_and_fan_club',1);
+  perform public.save_live_emote_sound('11','21',path,'test.mp3',65,3,true,'moderators_and_subscribers_and_fan_club',1);
+  perform public.save_live_emote_sound('11','21',path,'test.mp3',65,3,true,'public',null);
+  if not exists (
+    select 1 from public.live_emote_sounds
+    where creator_id='11' and emote_id='21' and audience='public' and minimum_fan_level is null
+  ) then raise exception 'Público no limpió el nivel de Quiéreme'; end if;
   perform public.save_live_emote_sound('11','22',path,'test.mp3',65,3,true);
   begin
     perform public.remove_live_emotes('[{"creatorId":"10","emoteId":"21"},{"creatorId":"demo","emoteId":"demo"}]');

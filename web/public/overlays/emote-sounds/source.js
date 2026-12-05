@@ -23,6 +23,7 @@ const stickerResults = {
   unassigned: 'Sin audio asignado.',
   paused: 'Regla en pausa.',
   muted: 'Volumen en 0 %.',
+  restricted: 'El espectador no cumple la regla de audiencia.',
   cooldown: 'Aún está en el tiempo de espera.',
   queued: 'Audio enviado al reproductor.',
 };
@@ -99,8 +100,7 @@ function reset() {
   ready = false;
   testRule = undefined;
   testButton.disabled = true;
-  if (!debug.hidden)
-    lastSticker.textContent = 'Todavía no se recibió un sticker del LIVE.';
+  if (!debug.hidden) lastSticker.textContent = 'Esperando un sticker del LIVE.';
   reading?.abort();
   clearTimeout(refreshTimer);
   playback.setRules([]);
@@ -180,9 +180,13 @@ function handleMessage(message) {
           : 'TikTok LIVE sin conexión activa.';
     }
     if (data.state !== 'connected') playback.stop();
-  } else if (ready && data.type === 'audio-emotes' && Array.isArray(data.ids)) {
+  } else if (ready && Array.isArray(data.ids)) {
+    const live = data.type === 'audio-live-emotes';
+    const manual =
+      data.type === 'audio-emotes' && (data.test === true || data.creatorId === 'demo');
+    if (!live && !manual) return;
     const result = playback.enqueue(data);
-    if (!debug.hidden && !data.test && data.creatorId !== 'demo') {
+    if (!debug.hidden && live && result !== 'duplicate') {
       lastSticker.textContent = `Recibido: ${data.ids.slice(0, 4).join(', ')}. ${stickerResults[result]}`;
     }
   }

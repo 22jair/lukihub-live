@@ -333,6 +333,10 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
           Pega el enlace en LIVE Studio y activa el sonido de la fuente. En OBS, añádelo
           como fuente de navegador.
         </p>
+        <p className={styles.hint}>
+          Elige quién activa cada sonido al editar el sticker. La opción Público permite
+          que lo active cualquiera.
+        </p>
         <p data-ready={ready} className={styles.state} role="status">
           {ready ? 'Fuente de audio conectada' : 'En espera de una fuente de audio'}
         </p>

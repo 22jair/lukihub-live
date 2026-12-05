@@ -1,38 +1,48 @@
 const MAX_OBSERVED = 80;
-const MAX_RECENT_MESSAGES = 512;
 
 export const DEMO_EMOTE = { creatorId: 'demo', id: 'demo', username: '', image: '' };
 
-// Discovery and duplicate filtering are scoped to this account's runtime.
+// Discovery is scoped to this account's runtime.
 export class EmoteSession {
   #observed = new Map();
-  #recent = new Set();
 
   get catalog() {
     return [...this.#observed.values()].reverse();
   }
 
-  receive({ creatorId, username, roomId, messageId, emotes }, discover) {
-    const fresh = [];
-    for (const emote of emotes) {
-      const delivery = roomId && messageId && `${roomId}:${messageId}:${emote.id}`;
-      if (delivery && this.#recent.has(delivery)) {
-        continue;
-      }
-      if (delivery) {
-        this.#recent.add(delivery);
-        if (this.#recent.size > MAX_RECENT_MESSAGES) {
-          this.#recent.delete(this.#recent.values().next().value);
-        }
-      }
-
-      if (discover) {
+  receive(
+    { creatorId, username, roomId, messageId, audience, emotes },
+    { discover, play },
+  ) {
+    if (discover) {
+      for (const emote of emotes) {
         this.#remember(creatorId, username, emote);
       }
-      fresh.push(emote.id);
     }
 
-    return fresh.length ? { type: 'audio-emotes', creatorId, ids: fresh } : null;
+    if (!play) {
+      return null;
+    }
+
+    const {
+      moderator = false,
+      subscriber = false,
+      fanLevel = 0,
+      fanClubAnchorId,
+      scopedFanLevel = 0,
+    } = audience ?? {};
+    return {
+      type: 'audio-live-emotes',
+      creatorId,
+      ids: emotes.map((emote) => emote.id),
+      deliveryId: roomId && messageId ? `${roomId}:${messageId}` : '',
+      audience: {
+        moderator,
+        subscriber,
+        fanLevel:
+          fanClubAnchorId === creatorId ? Math.max(fanLevel, scopedFanLevel) : fanLevel,
+      },
+    };
   }
 
   #remember(creatorId, username, emote) {
