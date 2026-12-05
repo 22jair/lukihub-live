@@ -256,11 +256,21 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
   const pjComment = { ...comment, text: '!pj Hola Ari' };
   connector.emit('chat', { roomId: '', audience: { fanLevel: 2 }, event: pjComment });
   assert.equal(received(second).length, 5);
+  assert.equal(
+    audio.messages.some((message) => message.type === 'audio-pj-live'),
+    false,
+  );
+  second.close();
   connector.emit('chat', { roomId: '', audience: { moderator: true }, event: pjComment });
-  assert.deepEqual(received(second).at(-1), pjComment);
+  const delivery = audio.messages.at(-1);
+  assert.equal(delivery.type, 'audio-pj-live');
+  assert.equal(
+    JSON.parse(Buffer.from(delivery.ticket.split('.')[0], 'base64url'))[2],
+    pjComment.text,
+  );
   await browser.command('/disconnect');
   emit('fan_late', { fanLevel: 20 });
-  assert.equal(received(second).length, 6);
+  assert.equal(received(second).length, 5);
 });
 
 test('Aplicación: dos navegadores conectan cuentas distintas sin cruzar regalos ni controles', async () => {

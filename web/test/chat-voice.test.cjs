@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createModuleLoader } = require('./load-typescript.cjs');
+const { createHmac } = require('node:crypto');
 
 const { load } = createModuleLoader({
   SpeechSynthesisUtterance: class {
@@ -11,6 +12,27 @@ const { load } = createModuleLoader({
 });
 const { getSpokenText } = load('../src/features/chat-voice/comments.ts');
 const { createVoicePlayer } = load('../src/features/chat-voice/player.ts');
+
+test('Sonidos solo sintetiza un !pj firmado, reciente y de su propia sesión', () => {
+  const secret = 'a'.repeat(64);
+  const { load: loadTicket } = createModuleLoader({
+    Buffer,
+    process: { env: { LIVE_CONTROL_SECRET: secret } },
+  });
+  const { redeemLivePjTicket } = loadTicket(
+    '../src/features/chat-voice/live-source-ticket.ts',
+  );
+  const payload = Buffer.from(
+    JSON.stringify([Date.now(), 'nonce', '!pj Hola Ari']),
+  ).toString('base64url');
+  const signature = createHmac('sha256', secret)
+    .update(`pj-live:\nsession-a\n${payload}`)
+    .digest('hex');
+  const ticket = `${payload}.${signature}`;
+  assert.equal(redeemLivePjTicket('session-b', ticket), null);
+  assert.equal(redeemLivePjTicket('session-a', ticket), 'Hola Ari');
+  assert.equal(redeemLivePjTicket('session-a', ticket), null);
+});
 
 test('la prueba en Sonidos se entrega una vez y solo a la sesión de origen', () => {
   const { load: loadPreview } = createModuleLoader({}, { 'server-only': {} });

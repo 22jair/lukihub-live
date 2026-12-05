@@ -7,6 +7,7 @@ import { getLiveAccess } from '../../../../../features/live/lifecycle';
 import { ensureJarRuntime } from '../../../../../features/live/jar-runtime';
 import { readControlBody } from '../../../../../features/live/control-request';
 import { normalizeTikTokUsername } from '../../../../../features/live/settings';
+import { getChatVoiceSettings } from '../../../../../features/chat-voice/settings-repository';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -49,6 +50,20 @@ export async function POST(
   }
   try {
     await ensureJarRuntime(access.account, request.signal);
+    if (command === 'connect') {
+      const settings = await getChatVoiceSettings(access.account.userId).catch(
+        () => null,
+      );
+      if (settings) {
+        await controlBackend(
+          'chat-session',
+          access.account,
+          undefined,
+          request.signal,
+          settings,
+        );
+      }
+    }
     const result = await controlBackend(
       command,
       access.account,

@@ -131,6 +131,12 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
     },
     {
       '../../../../../features/live/lifecycle': { getLiveAccess: async () => access },
+      '../../../../../features/chat-voice/settings-repository': {
+        getChatVoiceSettings: async () => ({
+          audience: 'public',
+          pjAudience: 'moderators',
+        }),
+      },
       '../../../../../features/live/jar-runtime': {
         ensureJarRuntime: async (account) => {
           calls.push({ account });
@@ -165,11 +171,12 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
   );
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
-  assert.equal(calls[1].account, current);
-  assert.equal(calls[1].username, 'ari.23ff');
+  assert.equal(calls[1].action, 'chat-session');
+  assert.equal(calls[2].account, current);
+  assert.equal(calls[2].username, 'ari.23ff');
   access = { status: 'replaced' };
   const denied = await send('{"username":"ari.23ff"}');
   assert.equal(denied.status, 401);
   assert.equal((await denied.json()).code, 'LIVE_SESSION_REPLACED');
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });

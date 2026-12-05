@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from 'node:crypto';
 import { RequestError } from '../errors.mjs';
 
 const OPEN = 1;
@@ -54,7 +55,18 @@ class EventsGateway {
       return;
     }
 
-    const message = JSON.stringify(event);
+    let message;
+    if (event.type === 'audio-pj-live') {
+      const payload = Buffer.from(
+        JSON.stringify([Date.now(), randomUUID(), event.text]),
+      ).toString('base64url');
+      const signature = createHmac('sha256', this.#controlSecret)
+        .update(`pj-live:\n${sessionId}\n${payload}`)
+        .digest('hex');
+      message = JSON.stringify({ type: event.type, ticket: `${payload}.${signature}` });
+    } else {
+      message = JSON.stringify(event);
+    }
     const channel = event.type.startsWith('audio-')
       ? 'audio'
       : event.type.startsWith('chat-')
