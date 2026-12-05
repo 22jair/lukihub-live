@@ -6,11 +6,12 @@ import { toast } from 'sonner';
 import { OverlayResolutionGuide } from '../../components/overlay-resolution-guide';
 import { modTree } from '../catalog/overlays';
 import { OverlaySource } from '../studio/overlay-source';
-import { TREE_ROW_LIMITS, parseTreeSettings } from './model';
+import { STAR_PHOTO_SLOT, TREE_ROW_LIMITS, parseTreeSettings } from './model';
 import type { TreeBall, TreeSettings } from './model';
 import { prepareTreePhoto } from './prepare-photo';
 import { TreePreview } from './tree-preview';
 import { BallFields, TreeAvatar } from './ball-fields';
+import { TreePhotoFields } from './tree-photo-fields';
 import styles from './tree-editor.module.css';
 
 interface TreeEditorProps {
@@ -45,12 +46,13 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
     };
   }, []);
 
-  function imageFor(ball: TreeBall) {
+  function imageFor(ball: Pick<TreeBall, 'id' | 'photo'>) {
     return photos[ball.id]?.url ?? (ball.photo ? savedUrls[ball.photo] : undefined);
   }
 
   const preview = {
     ...draft,
+    starPhoto: imageFor({ id: STAR_PHOTO_SLOT, photo: draft.starPhoto }) ?? null,
     rows: draft.rows.map((row) =>
       row.map((ball) => ({ ...ball, photo: imageFor(ball) ?? null })),
     ),
@@ -198,6 +200,20 @@ export function TreeEditor({ settings, photoUrls, sourceUrl }: TreeEditorProps) 
               }}
             />
           </label>
+        </fieldset>
+        <fieldset className={styles.starPhoto} disabled={busy !== null}>
+          <legend>
+            Foto de la estrella <span>Opcional</span>
+          </legend>
+          <TreePhotoFields
+            hasPhoto={Boolean(photos[STAR_PHOTO_SLOT] || draft.starPhoto)}
+            pickPhoto={(file) => void pickPhoto(STAR_PHOTO_SLOT, file)}
+            clearPhoto={() => {
+              forgetPhoto(STAR_PHOTO_SLOT);
+              setDraft((current) => ({ ...current, starPhoto: null }));
+            }}
+            clearLabel="Quitar foto"
+          />
         </fieldset>
         <section className={styles.ornaments} aria-labelledby="tree-ornaments">
           <h2 id="tree-ornaments">Bolas del árbol</h2>

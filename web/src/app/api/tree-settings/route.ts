@@ -4,8 +4,10 @@ import { createServerAuthClient } from '../../../features/auth/server';
 import { getLiveAccess } from '../../../features/live/lifecycle';
 import {
   MAX_TREE_PHOTO_BYTES,
+  STAR_PHOTO_SLOT,
   TREE_ROW_LIMITS,
   parseTreeSettings,
+  treePhotoPaths,
 } from '../../../features/community-tree/model';
 import {
   optimizeTreePhoto,
@@ -19,7 +21,7 @@ import {
 } from '../../../features/community-tree/repository';
 
 const maxRequestBytes =
-  TREE_ROW_LIMITS.reduce((sum, max) => sum + max, 0) * MAX_TREE_PHOTO_BYTES + 32_768;
+  TREE_ROW_LIMITS.reduce((sum, max) => sum + max, 1) * MAX_TREE_PHOTO_BYTES + 32_768;
 
 function json(body: unknown, status = 200) {
   return Response.json(body, {
@@ -83,22 +85,24 @@ export async function POST(request: Request) {
 
     const client = await createServerAuthClient(true);
     const saved = await getSavedTree(client, userId);
-    const savedPhotos = new Set(saved.rows.flat().map(({ photo }) => photo));
+    const savedPhotos = new Set(treePhotoPaths(saved));
     const assets = new Map<string, Buffer>();
-    for (const ball of settings.rows.flat()) {
-      if (!savedPhotos.has(ball.photo) && ball.photo !== null) {
+    const star = { id: STAR_PHOTO_SLOT, photo: settings.starPhoto };
+    for (const slot of [star, ...settings.rows.flat()]) {
+      if (slot.photo !== null && !savedPhotos.has(slot.photo)) {
         throw new TreeInputError('Vuelve a seleccionar la foto que quieres usar.');
       }
-      const file = form.get(`photo-${ball.id}`);
+      const file = form.get(`photo-${slot.id}`);
       if (file === null) continue;
       if (!(file instanceof File) || file.size > MAX_TREE_PHOTO_BYTES) {
         throw new TreeInputError('La foto preparada supera el tamaño permitido.');
       }
       const image = await optimizeTreePhoto(Buffer.from(await file.arrayBuffer()));
       const digest = createHash('sha256').update(image).digest('hex');
-      ball.photo = `${userId}/${digest}.webp`;
-      if (!savedPhotos.has(ball.photo)) assets.set(ball.photo, image);
+      slot.photo = `${userId}/${digest}.webp`;
+      if (!savedPhotos.has(slot.photo)) assets.set(slot.photo, image);
     }
+    settings.starPhoto = star.photo;
 
     const bucket = client.storage.from(TREE_PHOTO_BUCKET);
     for (const [path, image] of assets) {
@@ -109,7 +113,7 @@ export async function POST(request: Request) {
       if (result.error) throw result.error;
     }
     const photoUrls = await signTreePhotos(client, settings);
-    if (settings.rows.flat().some(({ photo }) => photo && !photoUrls[photo])) {
+    if (treePhotoPaths(settings).some((photo) => !photoUrls[photo])) {
       throw new Error('No se pudo preparar una de las fotos.');
     }
     await saveTreeSettings(client, userId, settings);
