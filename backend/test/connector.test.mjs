@@ -86,6 +86,62 @@ test('Conector: error claro si el paquete no ofrece una clase compatible', async
   await assert.rejects(factory('ari'), /incompatible/);
 });
 
+test('Conector: entrega el texto solo al lector de chat y conserva los emotes del mensaje', async () => {
+  const fixture = sdkFixture(true);
+  const factory = createTikTokConnectorFactory({ loadSdk: async () => fixture.sdk });
+  const connector = await factory('ari');
+  let wantsChat = false;
+  const comments = [];
+  const emotes = [];
+  connector.subscribe({
+    wantsChat: () => wantsChat,
+    chat: (comment) => comments.push(comment),
+    emotes: (message) => emotes.push(message),
+  });
+  await connector.connect();
+  const message = {
+    user: { displayId: 'Viewer.1', fansClubInfo: { fansLevel: 20 } },
+    userIdentity: { isModeratorOfAnchor: true },
+    userSceneTypes: [4],
+    content: ' !voz Hola Ari ',
+    common: { roomId: '52' },
+    emotes: [{ emote: { emoteId: '42' } }],
+  };
+  fixture.provider.emit('chat', message);
+  assert.equal(comments.length, 0);
+  wantsChat = true;
+  fixture.provider.emit('chat', message);
+  fixture.provider.emit('chat', { ...message, content: '' });
+  fixture.provider.emit('chat', {
+    ...message,
+    user: { ...message.user, displayId: undefined, uniqueId: 'Viewer.1' },
+    content: undefined,
+    comment: 'Texto anterior',
+  });
+  assert.deepEqual(comments, [
+    {
+      roomId: '52',
+      audience: {
+        moderator: true,
+        subscriber: true,
+        fanLevel: 20,
+        fanClubAnchorId: '',
+        scopedFanLevel: 0,
+      },
+      event: { type: 'chat-comment', username: 'viewer.1', text: '!voz Hola Ari' },
+    },
+    {
+      ...comments[0],
+      event: { type: 'chat-comment', username: 'viewer.1', text: 'Texto anterior' },
+    },
+  ]);
+  assert.deepEqual(
+    emotes.map(({ emotes }) => emotes[0].id),
+    ['42', '42', '42', '42'],
+  );
+  await connector.disconnect();
+});
+
 test('Conector: prefiere el ID exacto del anfitrión y consulta el perfil solo si falta', async () => {
   const creatorId = '7000000000000000001';
   const roomId = '52';

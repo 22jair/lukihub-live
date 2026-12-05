@@ -1,3 +1,4 @@
+import { parseAudienceRule } from '../../../web/public/shared/live-audience.mjs';
 import { RequestError } from '../errors.mjs';
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -5,6 +6,7 @@ const actions = new Set([
   'activate',
   'deactivate',
   'session',
+  'chat-session',
   'status',
   'connect',
   'disconnect',
@@ -74,10 +76,19 @@ class AccountController {
     if (action === 'session') {
       return credentials;
     }
-    const { session } = this.#sessions.authorizeControl(
+    const { session, chatToken } = this.#sessions.authorizeControl(
       credentials.id,
       credentials.controlToken,
     );
+    if (action === 'chat-session') {
+      const rule = parseAudienceRule(payload?.audience, payload?.minimumFanLevel);
+      const revision = payload?.revision;
+      if (!rule || !Number.isSafeInteger(revision) || revision < 0) {
+        throw new RequestError('Audiencia de chat no valida.', 400);
+      }
+      session.setChatAudience(rule, revision);
+      return { id: credentials.id, chatToken };
+    }
     if (action === 'connect') {
       await session.connect(username);
     } else if (action === 'disconnect') {

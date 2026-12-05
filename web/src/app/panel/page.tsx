@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { overlays } from '../../features/catalog/overlays';
 import { getStudioAccess } from '../../features/studio/access';
-import { studioHome, studioSounds } from '../../features/studio/routes';
+import { studioChatVoice, studioHome, studioSounds } from '../../features/studio/routes';
 import styles from '../../features/studio/studio.module.css';
 
 export default async function StudioPage() {
@@ -23,6 +23,10 @@ export default async function StudioPage() {
         <Link className={styles.cardLink} href={studioSounds}>
           <h2>Sonidos de emotes</h2>
           <p>Sube audios y asígnalos a los stickers del chat.</p>
+        </Link>
+        <Link className={styles.cardLink} href={studioChatVoice}>
+          <h2>Chat por voz</h2>
+          <p>Escucha los comentarios de TikTok con una voz de tu navegador.</p>
         </Link>
       </div>
     </>

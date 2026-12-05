@@ -1,3 +1,5 @@
+import { scopeViewerAudience } from '../tiktok/viewer-audience.mjs';
+
 const MAX_OBSERVED = 80;
 
 export const DEMO_EMOTE = { creatorId: 'demo', id: 'demo', username: '', image: '' };
@@ -24,24 +26,12 @@ export class EmoteSession {
       return null;
     }
 
-    const {
-      moderator = false,
-      subscriber = false,
-      fanLevel = 0,
-      fanClubAnchorId,
-      scopedFanLevel = 0,
-    } = audience ?? {};
     return {
       type: 'audio-live-emotes',
       creatorId,
       ids: emotes.map((emote) => emote.id),
       deliveryId: roomId && messageId ? `${roomId}:${messageId}` : '',
-      audience: {
-        moderator,
-        subscriber,
-        fanLevel:
-          fanClubAnchorId === creatorId ? Math.max(fanLevel, scopedFanLevel) : fanLevel,
-      },
+      audience: scopeViewerAudience(audience, creatorId),
     };
   }
 

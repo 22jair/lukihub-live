@@ -3,12 +3,14 @@ import { overlays } from '../catalog/overlays';
 export const studioHome = '/panel';
 export const studioOverlays = '/panel/overlays';
 export const studioSounds = '/panel/sonidos';
+export const studioChatVoice = '/panel/chat-voz';
 export const studioConnections = '/panel/configuracion/conexiones';
 
 const studioDestinations = new Set<string>([
   studioHome,
   studioOverlays,
   studioSounds,
+  studioChatVoice,
   studioConnections,
   ...overlays.map((overlay) => overlay.studioPath),
 ]);

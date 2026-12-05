@@ -5,6 +5,7 @@ interface StatusObserver {
   onStatus: (status: LiveStatus) => void;
   onConnection: (connection: BackendConnection) => void;
   onSessionExpired?: () => void;
+  onEvent?: (event: unknown) => void;
 }
 
 /** Posee un socket y su temporizador; la función devuelta libera ambos. */
@@ -62,6 +63,8 @@ export function subscribeToLiveStatus(url: string, observer: StatusObserver): ()
 
       if (status) {
         observer.onStatus(status);
+      } else {
+        observer.onEvent?.(event);
       }
     };
 

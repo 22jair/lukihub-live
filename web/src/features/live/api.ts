@@ -1,15 +1,20 @@
 import { LiveSessionChangedError } from './protocol';
-import type { ViewSession, LiveCommand } from './protocol';
+import type { ChatVoiceSession, LiveCommand, ViewSession } from './protocol';
 
-export function getSessionEventsUrl(pageOrigin: string, session: ViewSession): string {
+export function getSessionEventsUrl(
+  pageOrigin: string,
+  session: ViewSession | ChatVoiceSession,
+): string {
   const url = new URL('/events', pageOrigin);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (local && url.protocol === 'http:') url.port = '4100';
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const chat = 'chatToken' in session;
   url.search = new URLSearchParams({
     session: session.id,
-    token: session.viewToken,
+    token: chat ? session.chatToken : session.viewToken,
     replay: '0',
+    ...(chat ? { channel: 'chat' } : {}),
   }).toString();
   return url.href;
 }

@@ -1,4 +1,5 @@
 import { createGiftNormalizer } from './normalize-gift.mjs';
+import { normalizeChatComment } from './normalize-chat.mjs';
 import {
   normalizeEmoteMessage,
   readLiveProfileCreator,
@@ -102,7 +103,7 @@ class TikTokConnector {
     return [
       [events.gift, (event) => this.#handleGift(event)],
       [events.emote, (event) => this.#handleEmote(event, 'emote')],
-      [events.chat, (event) => this.#handleEmote(event, 'chat')],
+      [events.chat, (event) => this.#handleChat(event)],
       [events.disconnected, () => this.#notify('disconnected')],
       [events.error, () => this.#notify('error')],
       [events.ended, () => this.#notify('ended')],
@@ -128,6 +129,21 @@ class TikTokConnector {
         return;
       }
       listener.emotes(message);
+    }
+  }
+
+  #handleChat(event) {
+    this.#handleEmote(event, 'chat');
+    let comment;
+    for (const listener of this.#subscribers) {
+      if (!listener.chat || listener.wantsChat?.() === false) {
+        continue;
+      }
+      comment ??= normalizeChatComment(event);
+      if (!comment) {
+        return;
+      }
+      listener.chat(comment);
     }
   }
 

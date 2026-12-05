@@ -9,6 +9,14 @@ export interface ViewSession {
   viewToken: string;
 }
 
+export interface ChatVoiceSession {
+  id: string;
+  chatToken: string;
+}
+
+const sessionIdPattern = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const sessionTokenPattern = /^[a-f0-9]{64}$/;
+
 export interface BrowserSession extends ViewSession {
   controlToken: string;
 }
@@ -20,22 +28,33 @@ export function parseViewSession(value: unknown): ViewSession | null {
   const data = value as Record<string, unknown>;
   if (
     typeof data.id !== 'string' ||
-    !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.id) ||
+    !sessionIdPattern.test(data.id) ||
     typeof data.viewToken !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(data.viewToken)
+    !sessionTokenPattern.test(data.viewToken)
   )
     return null;
   return { id: data.id, viewToken: data.viewToken };
 }
 
+export function parseChatVoiceSession(value: unknown): ChatVoiceSession | null {
+  if (!value || typeof value !== 'object') return null;
+  const { id, chatToken } = value as Record<string, unknown>;
+  if (
+    typeof id !== 'string' ||
+    !sessionIdPattern.test(id) ||
+    typeof chatToken !== 'string' ||
+    !sessionTokenPattern.test(chatToken)
+  )
+    return null;
+  return { id, chatToken };
+}
+
 export function parseBrowserSession(value: unknown): BrowserSession | null {
   if (!value || typeof value !== 'object') return null;
   const session = value as Record<string, unknown>;
-  const validId =
-    typeof session.id === 'string' &&
-    /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(session.id);
+  const validId = typeof session.id === 'string' && sessionIdPattern.test(session.id);
   const validToken = (token: unknown): token is string =>
-    typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+    typeof token === 'string' && sessionTokenPattern.test(token);
   if (!validId || !validToken(session.controlToken) || !validToken(session.viewToken))
     return null;
   return {

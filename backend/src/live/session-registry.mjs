@@ -37,6 +37,7 @@ class SessionRegistry {
     const session = this.#createSession(credentials.id);
     const entry = {
       ...credentials,
+      chatToken: randomBytes(32).toString('hex'),
       session,
       clients: 0,
       lastActive: this.#now(),
@@ -53,6 +54,10 @@ class SessionRegistry {
 
   authorizeView(id, token) {
     return this.#authorize(id, token, 'viewToken');
+  }
+
+  authorizeChat(id, token) {
+    return this.#authorize(id, token, 'chatToken');
   }
 
   authorizeAudio(id, token, secret) {
@@ -122,8 +127,8 @@ class SessionRegistry {
       this.#closed ||
       this.#isExpired(entry) ||
       typeof token !== 'string' ||
-      token.length !== 64 ||
-      token !== entry[tokenName]
+      !/^[a-f0-9]{64}$/.test(token) ||
+      !timingSafeEqual(Buffer.from(token, 'hex'), Buffer.from(entry[tokenName], 'hex'))
     ) {
       throw new RequestError(
         'Sesion no valida o vencida. Recarga el panel de conexion.',
