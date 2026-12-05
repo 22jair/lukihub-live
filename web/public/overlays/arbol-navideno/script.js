@@ -23,8 +23,6 @@ const container = document.getElementById('mods');
 const activeName = document.getElementById('activeName');
 const spotlight = document.getElementById('spotlight');
 const starPhotoImage = document.getElementById('star-photo');
-const mods = [];
-const cards = [];
 let textTimer;
 let rotation;
 let renderedRows;
@@ -33,10 +31,8 @@ function createCard(mod, index) {
   const card = document.createElement('div');
   card.className = 'mod';
   card.style.cssText = `--x:${mod.x}px;--y:${mod.y}px;--delay:-${index * 0.63}s`;
-  const button = document.createElement('button');
-  button.className = 'mod-button';
-  button.type = 'button';
-  button.setAttribute('aria-label', `Destacar a ${mod.name}`);
+  const ornament = document.createElement('div');
+  ornament.className = 'mod-ornament';
   const image = new Image();
   image.src = mod.image || defaultPhoto;
   image.onerror = () => {
@@ -44,26 +40,24 @@ function createCard(mod, index) {
     image.src = defaultPhoto;
   };
   image.alt = mod.name;
-  button.append(image);
+  ornament.append(image);
   const name = document.createElement('span');
   name.className = 'mod-name';
   name.textContent = mod.label;
   name.classList.toggle('long-name', name.textContent.length > 8);
-  if (mod.label) button.append(name);
+  if (mod.label) ornament.append(name);
   const spark = document.createElement('span');
   spark.className = 'mod-spark';
   spark.textContent = '\u2727';
   spark.setAttribute('aria-hidden', 'true');
-  card.append(button, spark);
-  container.append(card);
+  card.append(ornament, spark);
   return card;
 }
 
 function renderProfiles(profiles) {
   rotation?.destroy();
   clearTimeout(textTimer);
-  mods.splice(0, mods.length, ...profiles);
-  cards.splice(0, cards.length, ...profiles.map(createCard));
+  const cards = profiles.map(createCard);
   container.replaceChildren(...cards);
   spotlight.hidden = profiles.length === 0 || (custom && !profiles[0].label);
   spotlight.classList.remove('changing');
@@ -76,8 +70,9 @@ function renderProfiles(profiles) {
       spotlight.classList.add('changing');
       clearTimeout(textTimer);
       textTimer = setTimeout(() => {
-        spotlight.hidden = custom && !mods[index].label;
-        activeName.textContent = mods[index].label ? mods[index].name : '';
+        const profile = profiles[index];
+        spotlight.hidden = custom && !profile.label;
+        activeName.textContent = profile.label ? profile.name : '';
         spotlight.classList.remove('changing');
       }, 280);
     },
@@ -334,25 +329,5 @@ for (let i = 0; i < 35; i++) {
   document.getElementById('bulbs').append(bulb);
 }
 OverlayCore.ambientSnow(document.getElementById('snow'));
-const viewport = OverlayCore.createViewport(
-  document.querySelector('.tree-scene'),
-  360,
-  590,
-  { center: true },
-);
-window.ModTree = {
-  mods,
-  cards,
-  applySettings,
-  highlight: (index) => rotation.highlight(index),
-  pause: () => rotation.pause(),
-  resume: () => rotation.resume(),
-  destroy: () => {
-    rotation.destroy();
-    viewport.destroy();
-    clearTimeout(textTimer);
-  },
-  viewport,
-};
-// Compatibilidad con controles locales que usan el nombre anterior.
-window.AriTree = window.ModTree;
+OverlayCore.createViewport(scene, 360, 590, { center: true });
+window.ModTree = { applySettings };

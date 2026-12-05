@@ -7,9 +7,7 @@
     return node;
   }
   function createRotation({ cards, activeClass, interval, onChange = () => {} }) {
-    let active = -1,
-      timer,
-      locked = false;
+    let active = -1;
     function highlight(index) {
       if (!Number.isInteger(index) || !cards[index] || active === index) return;
       if (active >= 0) cards[active].classList.remove(activeClass);
@@ -17,34 +15,13 @@
       cards[active].classList.add(activeClass);
       onChange(index);
     }
-    function restart() {
-      clearInterval(timer);
-      if (!locked && cards.length > 1)
-        timer = setInterval(() => {
-          if (!document.hidden && !locked) highlight((active + 1) % cards.length);
-        }, interval);
-    }
-    cards.forEach(
-      (card, index) =>
-        (card.querySelector('button').onclick = () => {
-          if (!locked) {
-            highlight(index);
-            restart();
-          }
-        }),
-    );
     highlight(0);
-    restart();
+    const timer = cards.length > 1
+      ? setInterval(() => {
+          if (!document.hidden) highlight((active + 1) % cards.length);
+        }, interval)
+      : undefined;
     return {
-      highlight,
-      pause() {
-        locked = true;
-        clearInterval(timer);
-      },
-      resume() {
-        locked = false;
-        restart();
-      },
       destroy() {
         clearInterval(timer);
       },

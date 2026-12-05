@@ -3,8 +3,6 @@
   function mount({
     scene,
     viewport,
-    profiles = [],
-    requiresParticipant = false,
     fields = [],
     controller,
     actions,
@@ -20,17 +18,7 @@
     if (params.get('preview') === '1' && !params.has('live') && !params.has('overlay')) {
       // The same-origin React preview uses the scene's local simulation controller.
       window.OverlayPreviewControls = Object.freeze({
-        get actions() {
-          return requiresParticipant && profiles.length === 0
-            ? []
-            : Object.entries(actions).map(([id, action]) => ({
-                id,
-                label: action.title,
-              }));
-        },
-        get participants() {
-          return profiles.map((profile) => profile.label || profile.name);
-        },
+        actions: Object.entries(actions).map(([id, action]) => ({ id, label: action.title })),
         fields,
         run: controller.execute,
         reset: () => {
@@ -54,7 +42,7 @@
     const panel = document.createElement('aside');
     panel.className = 'overlay-panel';
     // Estructura comun; los textos del overlay se asignan con textContent.
-    panel.innerHTML = `<a class="panel-back" href="/">← La colección</a><span class="panel-eyebrow"></span><h1></h1><p class="panel-intro"></p><label for="participant">¿Quién participa?</label><select id="participant"></select><fieldset><legend>Su momento en el live</legend><div class="panel-actions"></div></fieldset><button class="panel-run" type="button"></button><p class="panel-note">Prueba local · Sin audio · Sin conexión a TikTok</p><button class="panel-reset" type="button"></button><a class="panel-clean" href="index.html">Abrir overlay limpio ↗</a><span class="panel-size"></span>`;
+    panel.innerHTML = `<a class="panel-back" href="/">← La colección</a><span class="panel-eyebrow"></span><h1></h1><p class="panel-intro"></p><fieldset><legend>Su momento en el live</legend><div class="panel-actions"></div></fieldset><button class="panel-run" type="button"></button><p class="panel-note">Prueba local · Sin audio · Sin conexión a TikTok</p><button class="panel-reset" type="button"></button><a class="panel-clean" href="index.html">Abrir overlay limpio ↗</a><span class="panel-size"></span>`;
     document.body.append(panel);
     panel.querySelector('.panel-eyebrow').textContent = eyebrow;
     panel.querySelector('h1').textContent = title;
@@ -65,12 +53,6 @@
       `Mayor nitidez (2×): W ${size.width * 2} × H ${size.height * 2} px\n\n` +
       `Usa 2× para mayor nitidez. Después ajusta el tamaño en la escena conservando las proporciones.\n` +
       `Fondo transparente`;
-    const select = panel.querySelector('select');
-    select.hidden = profiles.length === 0;
-    panel.querySelector('label').hidden = profiles.length === 0;
-    profiles.forEach((profile, index) =>
-      select.add(new Option(profile.label || profile.name, index)),
-    );
     const fieldInputs = fields.map((field, index) => {
       const label = document.createElement('label');
       label.className = 'panel-field';
@@ -119,7 +101,7 @@
       resetButton = panel.querySelector('.panel-reset');
     resetButton.textContent = resetLabel;
     controller.subscribe((busy) => {
-      run.disabled = resetButton.disabled = select.disabled = busy;
+      run.disabled = resetButton.disabled = busy;
       run.textContent = busy ? 'Reproduciendo efecto…' : runLabel;
       panel.querySelector('fieldset').disabled = busy;
       fieldInputs.forEach(({ input }) => {
@@ -133,7 +115,7 @@
     run.onclick = async () => {
       error.textContent = '';
       try {
-        await controller.execute(selected, profiles.length ? Number(select.value) : 0);
+        await controller.execute(selected);
       } catch (cause) {
         console.error(cause);
         error.textContent = 'No se pudo terminar el efecto. Vuelve a intentarlo.';

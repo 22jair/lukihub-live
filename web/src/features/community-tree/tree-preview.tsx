@@ -16,13 +16,5 @@ export function TreePreview({ settings, src }: { settings: TreeSettings; src: st
     [settings],
   );
 
-  return (
-    <OverlayPreview
-      name="tu árbol"
-      src={src}
-      interactive
-      collapseControls
-      configureFrame={configureFrame}
-    />
-  );
+  return <OverlayPreview name="tu árbol" src={src} configureFrame={configureFrame} />;
 }

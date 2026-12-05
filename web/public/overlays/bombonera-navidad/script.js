@@ -3,7 +3,7 @@
   const scene = document.querySelector('.jar-scene');
   const container = document.getElementById('gifts');
   const overflowLayer = document.getElementById('overflowGifts');
-  const fx = OverlayEffects.createEffects(document.getElementById('effectLayer'));
+  const fx = OverlayEffects;
   const mouthY = 192,
     bottomY = 520,
     floorY = 571;

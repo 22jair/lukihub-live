@@ -19,14 +19,14 @@
   border: 0;
 }
 
-.preview[data-interactive='true'] {
+.preview[data-large-preview='true'] {
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
   background: #fffefa;
 }
 
-.preview[data-interactive='true'] .stage {
+.preview[data-large-preview='true'] .stage {
   height: clamp(300px, 50vw, 470px);
   border-width: 0;
   border-radius: 0;
@@ -41,17 +41,6 @@
   color: var(--ink);
   font-size: 17px;
   letter-spacing: -0.02em;
-}
-
-.controls summary {
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.controls[open] summary {
-  margin-bottom: 12px;
 }
 
 .controls p {
