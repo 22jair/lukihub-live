@@ -53,10 +53,12 @@ async function readSource(signal, clip) {
   });
   if (response.status === 404 && !clip) return null;
   if (!response.ok) throw new Error('Fuente no disponible.');
+  if (clip?.startsWith('pj:')) return response.blob();
   return response.json();
 }
 
 const clips = createClipCache(async (path, signal) => {
+  if (path.startsWith('pj:')) return readSource(signal, path);
   const { url } = await readSource(signal, path);
   const response = await fetch(url, {
     signal,
@@ -172,6 +174,13 @@ function handleMessage(message) {
     else describe('En espera. Ya hay otra fuente de audio activa.');
   } else if (active && data.type === 'audio-rules-changed') {
     void refreshRules(true);
+  } else if (
+    ready &&
+    data.type === 'audio-pj-preview' &&
+    typeof data.clipId === 'string' &&
+    /^[a-f0-9-]{36}$/.test(data.clipId)
+  ) {
+    playback.enqueuePreview('pj:' + data.clipId);
   } else if (data.type === 'status') {
     if (!debug.hidden) {
       liveStatus.textContent =

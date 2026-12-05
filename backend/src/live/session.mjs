@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { paisanaJacintaPrefix } from '../../../web/public/shared/chat-voices.mjs';
 import { allowsAudience } from '../../../web/public/shared/live-audience.mjs';
 import { RequestError } from '../errors.mjs';
 import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
@@ -112,12 +113,12 @@ class LiveSession {
     this.#publish({ type: 'audio-rules-changed' });
   }
 
-  setChatAudience(rule, revision) {
+  setChatAudience(rule, revision, pjRule = null) {
     if (this.#chatAudience && revision <= this.#chatAudience.revision) {
       return;
     }
     const wasConfigured = this.#chatAudience !== null;
-    this.#chatAudience = { rule, revision };
+    this.#chatAudience = { rule, revision, pjRule };
     if (wasConfigured) {
       this.#publish({ type: 'chat-audience-changed' });
     }
@@ -130,6 +131,10 @@ class LiveSession {
       ids: [emoteId],
       test: true,
     });
+  }
+
+  testChatVoice(clipId) {
+    this.#publish({ type: 'audio-pj-preview', clipId });
   }
 
   simulateEmote() {
@@ -248,17 +253,17 @@ class LiveSession {
   }
 
   #publishChat(attempt, { roomId, audience, event }) {
+    const rule = paisanaJacintaPrefix.test(event.text)
+      ? this.#chatAudience?.pjRule
+      : this.#chatAudience?.rule;
     if (
       this.#isCurrentAttempt(attempt) &&
       !attempt.finished &&
       this.#status.state === 'connected' &&
       (!roomId || !attempt.roomId || roomId === String(attempt.roomId)) &&
       this.#hasChatSource() &&
-      this.#chatAudience &&
-      allowsAudience(
-        this.#chatAudience.rule,
-        scopeViewerAudience(audience, attempt.creatorId),
-      )
+      rule &&
+      allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
     ) {
       this.#publish(event);
     }

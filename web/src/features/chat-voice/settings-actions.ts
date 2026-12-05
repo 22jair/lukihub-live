@@ -10,7 +10,10 @@ type SaveResult =
   | { status: 'error'; message: string }
   | { status: 'saved' | 'pending'; rule: AudienceRule; message: string };
 
-export async function saveChatVoiceAudience(input: AudienceRule): Promise<SaveResult> {
+export async function saveChatVoiceAudience(
+  input: AudienceRule,
+  voice: 'browser' | 'paisana_jacinta' = 'browser',
+): Promise<SaveResult> {
   const auth = await getLiveAccess();
   if (auth.status !== 'active') {
     return {
@@ -20,7 +23,7 @@ export async function saveChatVoiceAudience(input: AudienceRule): Promise<SaveRe
   }
 
   const rule = parseAudienceRule(input?.audience, input?.minimumFanLevel);
-  if (!rule) {
+  if (!rule || (voice !== 'browser' && voice !== 'paisana_jacinta')) {
     return {
       status: 'error',
       message: 'Elige una audiencia y un nivel de Quiéreme válidos.',
@@ -29,7 +32,7 @@ export async function saveChatVoiceAudience(input: AudienceRule): Promise<SaveRe
 
   let saved;
   try {
-    saved = await storeChatVoiceSettings(auth.account.userId, rule);
+    saved = await storeChatVoiceSettings(auth.account.userId, rule, voice);
   } catch {
     return {
       status: 'error',

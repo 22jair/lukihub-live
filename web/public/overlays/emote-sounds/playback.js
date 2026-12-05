@@ -64,6 +64,12 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
     if (clip) void play(clip);
   }
 
+  function enqueuePreview(path) {
+    if (queue.length === MAX_PENDING) queue.shift();
+    queue.push({ rule: { path, volume: 100 }, expires: now() + MAX_WAIT_MS });
+    next();
+  }
+
   async function play(clip, existingUrl) {
     const controller = new AbortController();
     let timer = setTimeout(() => fail(), MAX_WAIT_MS);
@@ -126,5 +132,5 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
     return true;
   }
 
-  return { enqueue, setRules, stop, retryPlayback };
+  return { enqueue, enqueuePreview, setRules, stop, retryPlayback };
 }
