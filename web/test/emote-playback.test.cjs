@@ -272,6 +272,7 @@ test('Sonidos distingue reproducción de !pj LIVE y bloqueo de la prueba manual'
       const clip = headers[pjClipHeader];
       if (clip) {
         assert.equal(url.search, '');
+        assert.match(url.pathname, /\/sounds\/voice$/);
         requests.push(clip);
         return new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } });
       }

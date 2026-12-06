@@ -12,6 +12,7 @@ declare
   other_source_key text;
   path text := owner_id::text || '/' || gen_random_uuid()::text || '.mp3';
   source jsonb;
+  capability jsonb;
 begin
   insert into auth.users(id) values (owner_id), (other_id);
   insert into auth.sessions(id,user_id,created_at) values (owner_session_id,owner_id,now());
@@ -48,6 +49,15 @@ begin
   end if;
   if public.emote_audio_source(source_id,other_source_key) is not null then
     raise exception 'Se autorizó una clave ajena';
+  end if;
+  capability := public.emote_audio_capability(source_id,source_key);
+  if (capability->>'session')::uuid is distinct from runtime_id
+    or capability->>'binding' is distinct from encode(sha256(convert_to(repeat('a',64),'UTF8')),'hex')
+    or capability ? 'rules' then
+    raise exception 'La capacidad mínima incluyó datos incorrectos o el manifiesto';
+  end if;
+  if public.emote_audio_capability(source_id,other_source_key) is not null then
+    raise exception 'La capacidad mínima aceptó una clave ajena';
   end if;
   perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);
   if not live_private.can_read_emote_audio(path) or live_private.can_read_emote_audio(path || 'x') then
@@ -123,8 +133,11 @@ begin
   set local role anon;
   perform set_config('request.headers',json_build_object('x-overlay-id',source_id,'x-overlay-key',source_key)::text,true);
   source := public.emote_audio_source(source_id,source_key);
+  capability := public.emote_audio_capability(source_id,source_key);
   if source is null or source->>'session' is not null
-    or source->'rules' is distinct from '[]'::jsonb or live_private.can_read_emote_audio(path) then
+    or source->'rules' is distinct from '[]'::jsonb
+    or capability is null or capability->>'session' is not null
+    or live_private.can_read_emote_audio(path) then
     raise exception 'El cierre de sesión dejó la fuente activa';
   end if;
   reset role;
