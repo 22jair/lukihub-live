@@ -5,8 +5,8 @@ import {
   defaultChatVoice,
   getChatVoice,
   getVoiceByCommand,
-  pjTraceHeader,
-  tracePj,
+  voiceTraceHeader,
+  traceVoice,
 } from '../../../public/shared/chat-voices.mjs';
 
 export interface VoiceSettings {
@@ -166,14 +166,19 @@ export function createVoicePlayer({
       try {
         await audio.play();
         if (!controller.signal.aborted)
-          tracePj('panel', response.headers.get(pjTraceHeader), 'playback', 'started');
+          traceVoice(
+            'panel',
+            response.headers.get(voiceTraceHeader),
+            'playback',
+            'started',
+          );
       } catch (error) {
         if (!controller.signal.aborted) {
           const blocked =
             error instanceof DOMException && error.name === 'NotAllowedError';
-          tracePj(
+          traceVoice(
             'panel',
-            response.headers.get(pjTraceHeader),
+            response.headers.get(voiceTraceHeader),
             'playback',
             blocked ? 'blocked' : 'error',
           );

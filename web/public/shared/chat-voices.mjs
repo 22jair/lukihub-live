@@ -48,17 +48,20 @@ export function getVoiceByCommand(command) {
     ? (commands.get(command.toLowerCase()) ?? null)
     : null;
 }
-export const pjTraceHeader = 'X-Lukihub-Pj-Trace';
-export const pjClipHeader = 'X-Lukihub-Pj-Clip';
+export const liveVoiceClipPrefix = 'voice-live:';
+export const previewVoiceClipPrefix = 'voice-preview:';
 
-export function isPjTraceId(value) {
+export const voiceTraceHeader = 'X-Lukihub-Voice-Trace';
+export const voiceClipHeader = 'X-Lukihub-Voice-Clip';
+
+export function isVoiceTraceId(value) {
   return (
     typeof value === 'string' &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value)
   );
 }
 
-export function tracePj(flow, traceId, stage, outcome) {
-  if (!isPjTraceId(traceId)) return;
-  console.info(JSON.stringify({ event: 'pj-trace', flow, traceId, stage, outcome }));
+export function traceVoice(flow, traceId, stage, outcome) {
+  if (!isVoiceTraceId(traceId)) return;
+  console.info(JSON.stringify({ event: 'voice-trace', flow, traceId, stage, outcome }));
 }

@@ -6,8 +6,7 @@ import {
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
 import { chatVoices, getChatVoice } from '../../../public/shared/chat-voices.mjs';
 import { createServerAuthClient } from '../auth/server';
-const ruleColumns =
-  'audience,minimum_fan_level,pj_audience,pj_minimum_fan_level,hs_audience,hs_minimum_fan_level,voice_rules,revision';
+const ruleColumns = 'audience,minimum_fan_level,voice_rules,revision';
 const defaultRule: AudienceRule = { audience: DEFAULT_AUDIENCE, minimumFanLevel: null };
 
 function readSettings(row: Record<string, unknown>) {
@@ -21,16 +20,12 @@ function readSettings(row: Record<string, unknown>) {
   )
     throw new Error('Configuración de audiencia no válida.');
   const stored = row.voice_rules as Record<string, AudienceRule> | undefined;
-  const legacy: Record<string, AudienceRule | null> = {
-    paisana_jacinta: parseAudienceRule(row.pj_audience, row.pj_minimum_fan_level),
-    homero_simpson: parseAudienceRule(row.hs_audience, row.hs_minimum_fan_level),
-  };
   const voiceRules: Record<string, AudienceRule> = {};
   for (const voice of chatVoices) {
     const value = stored?.[voice.key];
     const parsed = value
       ? parseAudienceRule(value.audience, value.minimumFanLevel)
-      : (legacy[voice.key] ?? defaultRule);
+      : defaultRule;
     if (!parsed) throw new Error('Configuración de voz no válida.');
     voiceRules[voice.key] = parsed;
   }

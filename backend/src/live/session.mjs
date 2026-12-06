@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   voiceCommandPrefix,
   getVoiceByCommand,
-  tracePj,
+  traceVoice,
 } from '../../../web/public/shared/chat-voices.mjs';
 import { allowsAudience } from '../../../web/public/shared/live-audience.mjs';
 import { RequestError } from '../errors.mjs';
@@ -142,7 +142,7 @@ class LiveSession {
   }
 
   testChatVoice(clipId, traceId) {
-    this.#publish({ type: 'audio-pj-preview', clipId, traceId });
+    this.#publish({ type: 'audio-voice-preview', clipId, traceId });
   }
 
   simulateEmote() {
@@ -271,12 +271,12 @@ class LiveSession {
     }
 
     const command = voiceCommandPrefix.exec(event.text)?.[1];
-    const isPj = Boolean(command);
-    const toAudio = isPj && this.#hasAudioSource();
-    const traceId = isPj ? randomUUID() : undefined;
-    tracePj('live', traceId, 'comment', 'received');
+    const isVoiceCommand = Boolean(command);
+    const toAudio = isVoiceCommand && this.#hasAudioSource();
+    const traceId = isVoiceCommand ? randomUUID() : undefined;
+    traceVoice('live', traceId, 'comment', 'received');
     if (!toAudio && !this.#hasChatSource()) {
-      tracePj('live', traceId, 'delivery', 'no-source');
+      traceVoice('live', traceId, 'delivery', 'no-source');
       return;
     }
 
@@ -288,21 +288,23 @@ class LiveSession {
       !rule ||
       !allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
     ) {
-      tracePj('live', traceId, 'audience', rule ? 'denied' : 'missing-settings');
+      traceVoice('live', traceId, 'audience', rule ? 'denied' : 'missing-settings');
       if (toAudio) {
         this.#publish({
-          type: 'audio-pj-diagnostic',
+          type: 'audio-voice-diagnostic',
           reason: rule ? 'audience' : 'settings',
           traceId,
         });
       }
       return;
     }
-    tracePj('live', traceId, 'audience', 'allowed');
-    if (isPj && !toAudio) {
-      tracePj('live', traceId, 'delivery', 'chat-reader');
+    traceVoice('live', traceId, 'audience', 'allowed');
+    if (isVoiceCommand && !toAudio) {
+      traceVoice('live', traceId, 'delivery', 'chat-reader');
     }
-    this.#publish(toAudio ? { type: 'audio-pj-live', text: event.text, traceId } : event);
+    this.#publish(
+      toAudio ? { type: 'audio-voice-live', text: event.text, traceId } : event,
+    );
   }
 
   #publishEmotes(attempt, message) {

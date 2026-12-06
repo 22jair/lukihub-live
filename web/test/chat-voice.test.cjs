@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createModuleLoader } = require('./load-typescript.cjs');
 const { createHmac, randomUUID } = require('node:crypto');
-const { pjTraceHeader, pjClipHeader } = require('../public/shared/chat-voices.mjs');
+const { voiceTraceHeader, voiceClipHeader } = require('../public/shared/chat-voices.mjs');
 
 function signTicket(
   secret,
@@ -15,7 +15,7 @@ function signTicket(
     'base64url',
   );
   const signature = createHmac('sha256', secret)
-    .update(`pj-live:\n${session}\n${payload}`)
+    .update(`voice-live:\n${session}\n${payload}`)
     .digest('hex');
   return `${payload}.${signature}`;
 }
@@ -30,26 +30,32 @@ const { load } = createModuleLoader({
 const { getSpokenText } = load('../src/features/chat-voice/comments.ts');
 const { createVoicePlayer } = load('../src/features/chat-voice/player.ts');
 
-test('Sonidos solo sintetiza un !vpj firmado, reciente y de su propia sesión', () => {
+test('Sonidos solo sintetiza un comando de voz firmado, reciente y de su propia sesión', () => {
   const secret = 'a'.repeat(64);
   const { load: loadTicket } = createModuleLoader({
     Buffer,
     process: { env: { LIVE_CONTROL_SECRET: secret } },
   });
-  const { redeemLivePjTicket } = loadTicket(
+  const { redeemLiveVoiceTicket } = loadTicket(
     '../src/features/chat-voice/live-source-ticket.ts',
   );
   const traceId = randomUUID();
   const ticket = signTicket(secret, 'session-a', traceId);
-  assert.equal(redeemLivePjTicket('session-b', ticket), null);
-  assert.equal(redeemLivePjTicket('session-a', ticket).text, 'Hola Ari');
-  assert.equal(redeemLivePjTicket('session-a', ticket).reason, 'replayed');
+  assert.equal(redeemLiveVoiceTicket('session-b', ticket), null);
+  assert.equal(redeemLiveVoiceTicket('session-a', ticket).text, 'Hola Ari');
+  assert.equal(redeemLiveVoiceTicket('session-a', ticket).reason, 'replayed');
   const homero = signTicket(secret, 'session-c', traceId, Date.now(), '!VHS Hola Ari');
-  assert.equal(redeemLivePjTicket('session-c', homero).voiceKey, 'homero_simpson');
-  const retired = signTicket(secret, 'session-d', traceId, Date.now(), '!pj Hola Ari');
-  assert.equal(redeemLivePjTicket('session-d', retired).reason, 'invalid-text');
+  assert.equal(redeemLiveVoiceTicket('session-c', homero).voiceKey, 'homero_simpson');
+  const unknownCommand = signTicket(
+    secret,
+    'session-d',
+    traceId,
+    Date.now(),
+    '!unknown Hola Ari',
+  );
+  assert.equal(redeemLiveVoiceTicket('session-d', unknownCommand).reason, 'invalid-text');
   const expired = signTicket(secret, 'session-a', traceId, Date.now() - 30_000);
-  assert.equal(redeemLivePjTicket('session-a', expired).reason, 'expired');
+  assert.equal(redeemLiveVoiceTicket('session-a', expired).reason, 'expired');
 });
 
 test('la prueba en Sonidos se entrega una vez y solo a la sesión de origen', () => {
@@ -67,7 +73,7 @@ test('la prueba en Sonidos se entrega una vez y solo a la sesión de origen', ()
   assert.equal(takeSourcePreview('session-a', id), null);
 });
 
-test('!vpj solicita el modelo gratuito y solo el texto de la frase', async () => {
+test('el adaptador Fish solicita el modelo gratuito y solo el texto de la frase', async () => {
   const origin = 'http://localhost:3000';
   let calls = 0;
   const { load: loadRoute } = createModuleLoader(
@@ -95,19 +101,30 @@ test('!vpj solicita el modelo gratuito y solo el texto de la frase', async () =>
       },
     },
   );
-  const { POST } = loadRoute('../src/app/api/chat-voice/pj/route.ts');
-  const endpoint = origin + '/api/chat-voice/pj';
+  const { POST } = loadRoute('../src/app/api/chat-voice/synthesize/route.ts');
+  const endpoint = origin + '/api/chat-voice/synthesize';
   const oldRequest = new Request(endpoint + '?text=hola+ari', {
     method: 'POST',
     headers: { origin },
   });
   assert.equal((await POST(oldRequest)).status, 400);
   assert.equal(calls, 0);
+  for (const body of [{ text: 'hola ari' }, { text: 'hola ari', voice: 'unknown' }]) {
+    const response = await POST(
+      new Request(endpoint, {
+        method: 'POST',
+        headers: { origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    );
+    assert.equal(response.status, 400);
+  }
+  assert.equal(calls, 0);
   const request = () =>
     new Request(endpoint, {
       method: 'POST',
       headers: { origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'hola ari' }),
+      body: JSON.stringify({ text: 'hola ari', voice: 'paisana_jacinta' }),
     });
   const response = await POST(request());
   assert.equal(response.status, 200);
@@ -116,7 +133,7 @@ test('!vpj solicita el modelo gratuito y solo el texto de la frase', async () =>
   assert.equal(calls, 1);
 });
 
-test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simulado', async (t) => {
+test('las voces correlacionan el canje LIVE y el envío manual a Sonidos con Fish simulado', async (t) => {
   const origin = 'https://live.example.test';
   const secret = 'a'.repeat(64);
   const linkId = randomUUID();
@@ -181,7 +198,7 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
       '../../../../../../features/emote-sounds/source': sourceModule,
     },
   );
-  const { POST } = loadRoutes('../src/app/api/chat-voice/pj/route.ts');
+  const { POST } = loadRoutes('../src/app/api/chat-voice/synthesize/route.ts');
   const { GET: getSource } = loadRoutes(
     '../src/app/api/overlay-source/[id]/sounds/route.ts',
   );
@@ -189,13 +206,13 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
     '../src/app/api/overlay-source/[id]/sounds/voice/route.ts',
   );
   const requestSound = (query = '', headers = {}) =>
-    (headers[pjClipHeader] ? getVoice : getSource)(
+    (headers[voiceClipHeader] ? getVoice : getSource)(
       new Request(`${origin}/api/overlay-source/${linkId}/sounds${query}`, {
         headers: { Authorization: `Bearer ${key}`, ...headers },
       }),
       { params: Promise.resolve({ id: linkId }) },
     );
-  const redeem = (clip) => requestSound('', { [pjClipHeader]: clip });
+  const redeem = (clip) => requestSound('', { [voiceClipHeader]: clip });
   const clipQuery = (clip) => '?' + new URLSearchParams({ clip });
   const stages = (id) =>
     traces
@@ -204,14 +221,14 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
 
   const liveId = randomUUID();
   const ticket = signTicket(secret, runtime, liveId);
-  assert.equal((await requestSound(clipQuery('pj-live:' + ticket))).status, 404);
+  assert.equal((await requestSound(clipQuery('voice-live:' + ticket))).status, 404);
   assert.equal(
     (
       await getSource(
         new Request(`${origin}/api/overlay-source/${linkId}/sounds`, {
           headers: {
             Authorization: `Bearer ${key}`,
-            [pjClipHeader]: 'pj-live:' + ticket,
+            [voiceClipHeader]: 'voice-live:' + ticket,
           },
         }),
         { params: Promise.resolve({ id: linkId }) },
@@ -220,8 +237,8 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
     404,
   );
   assert.equal(manifestCalls, 0);
-  assert.equal(await (await redeem('pj-live:' + ticket)).text(), 'mp3');
-  assert.equal((await redeem('pj-live:' + ticket)).status, 404);
+  assert.equal(await (await redeem('voice-live:' + ticket)).text(), 'mp3');
+  assert.equal((await redeem('voice-live:' + ticket)).status, 404);
   assert.deepEqual(stages(liveId), [
     ['live', 'redemption', 'accepted'],
     ['live', 'synthesis', 'requested'],
@@ -230,22 +247,25 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
   ]);
   const expiredId = randomUUID();
   const expired = signTicket(secret, runtime, expiredId, Date.now() - 30_000);
-  assert.equal((await redeem('pj-live:' + expired)).status, 404);
+  assert.equal((await redeem('voice-live:' + expired)).status, 404);
   assert.deepEqual(stages(expiredId), [['live', 'redemption', 'expired']]);
 
   const manual = await POST(
-    new Request(origin + '/api/chat-voice/pj', {
+    new Request(origin + '/api/chat-voice/synthesize', {
       method: 'POST',
       headers: { origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hola Ari', source: true }),
+      body: JSON.stringify({ text: 'Hola Ari', voice: 'paisana_jacinta', source: true }),
     }),
   );
   assert.equal(manual.status, 204);
-  const manualId = manual.headers.get(pjTraceHeader);
+  const manualId = manual.headers.get(voiceTraceHeader);
   assert.equal(sent.traceId, manualId);
   assert.notEqual(manualId, sent.clipId);
-  assert.equal((await requestSound(clipQuery('pj:' + sent.clipId))).status, 404);
-  assert.equal(await (await redeem('pj:' + sent.clipId)).text(), 'mp3');
+  assert.equal(
+    (await requestSound(clipQuery('voice-preview:' + sent.clipId))).status,
+    404,
+  );
+  assert.equal(await (await redeem('voice-preview:' + sent.clipId)).text(), 'mp3');
   assert.equal(capabilityCalls, 4);
   assert.equal(manifestCalls, 0);
   const emote = await requestSound(clipQuery(emotePath));
@@ -261,14 +281,14 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
   owner = 'other-owner';
   fishStatus = 429;
   const failed = await POST(
-    new Request(origin + '/api/chat-voice/pj', {
+    new Request(origin + '/api/chat-voice/synthesize', {
       method: 'POST',
       headers: { origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hola Ari' }),
+      body: JSON.stringify({ text: 'Hola Ari', voice: 'paisana_jacinta' }),
     }),
   );
   assert.equal(failed.status, 502);
-  assert.deepEqual(stages(failed.headers.get(pjTraceHeader)), [
+  assert.deepEqual(stages(failed.headers.get(voiceTraceHeader)), [
     ['panel', 'request', 'accepted'],
     ['panel', 'synthesis', 'requested'],
     ['panel', 'synthesis', 'provider-http-429'],

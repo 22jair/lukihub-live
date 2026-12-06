@@ -10,10 +10,12 @@ export const defaultChatVoice: ChatVoice;
 export const voiceCommandPrefix: RegExp;
 export function getChatVoice(key: unknown): ChatVoice | null;
 export function getVoiceByCommand(command: unknown): ChatVoice | null;
-export const pjTraceHeader: string;
-export const pjClipHeader: string;
-export function isPjTraceId(value: unknown): value is string;
-export function tracePj(
+export const liveVoiceClipPrefix: string;
+export const previewVoiceClipPrefix: string;
+export const voiceTraceHeader: string;
+export const voiceClipHeader: string;
+export function isVoiceTraceId(value: unknown): value is string;
+export function traceVoice(
   flow: 'live' | 'manual-source' | 'panel',
   traceId: unknown,
   stage: string,

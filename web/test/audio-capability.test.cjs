@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { createModuleLoader } = require('./load-typescript.cjs');
 
-test('!vpj resuelve una capacidad mínima con una sola RPC y sin reglas', async () => {
+test('la fuente de voz resuelve una capacidad mínima con una sola RPC y sin reglas', async () => {
   const session = randomUUID();
   const sourceId = randomUUID();
   const sourceKey = 'b'.repeat(64);

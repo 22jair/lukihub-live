@@ -1,5 +1,5 @@
--- A voice key is catalog data, never a column name. Existing character columns
--- remain available during rollout and as the fallback for previously saved rules.
+-- A voice key is catalog data, never a column name. The next migration copies
+-- existing character-specific settings into this map and retires their columns.
 alter table public.live_chat_voice_settings
   add column voice_rules jsonb not null default '{}'::jsonb
   check (jsonb_typeof(voice_rules) = 'object');

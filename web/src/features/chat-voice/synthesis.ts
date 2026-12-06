@@ -1,6 +1,6 @@
 import 'server-only';
 import type { ChatVoice } from '../../../public/shared/chat-voices.mjs';
-import { tracePj } from '../../../public/shared/chat-voices.mjs';
+import { traceVoice } from '../../../public/shared/chat-voices.mjs';
 import { getVoiceProvider } from './providers/registry';
 export class VoiceSynthesisError extends Error {
   constructor(public readonly code: 'not-configured' | 'failed') {
@@ -19,12 +19,12 @@ export async function synthesizeVoice(
   const provider = getVoiceProvider(voice.provider);
   const key = provider && process.env[provider.apiKeyEnv]?.trim();
   if (!provider || !key) {
-    tracePj(flow, traceId, 'synthesis', 'not-configured');
+    traceVoice(flow, traceId, 'synthesis', 'not-configured');
     throw new VoiceSynthesisError('not-configured');
   }
   const timeout = AbortSignal.timeout(15_000);
   const combined = AbortSignal.any([signal, timeout]);
-  tracePj(flow, traceId, 'synthesis', 'requested');
+  traceVoice(flow, traceId, 'synthesis', 'requested');
   try {
     const { url, init } = provider.buildRequest(text, voice, key);
     const audio = await fetch(url, {
@@ -39,7 +39,7 @@ export async function synthesizeVoice(
       audio.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
         provider.contentType
     ) {
-      tracePj(
+      traceVoice(
         flow,
         traceId,
         'synthesis',
@@ -73,11 +73,11 @@ export async function synthesizeVoice(
     }
     combined.throwIfAborted();
     if (!size) throw new VoiceSynthesisError('failed');
-    tracePj(flow, traceId, 'synthesis', 'audio-response');
+    traceVoice(flow, traceId, 'synthesis', 'audio-response');
     return new Response(new Blob(chunks, { type: provider.contentType }));
   } catch (error) {
     if (!(error instanceof VoiceSynthesisError))
-      tracePj(
+      traceVoice(
         flow,
         traceId,
         'synthesis',

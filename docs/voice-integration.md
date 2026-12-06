@@ -157,7 +157,11 @@ La clave permanece en el servidor. El modelo se puede cambiar por entorno; si no
 
 `POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y limita solicitudes por cuenta. Devuelve audio con el `Content-Type` validado por el adaptador, o 204 cuando lo envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 límite local, 503 configuración ausente, 502 fallo de síntesis o entrega.
 
-`/api/chat-voice/pj` sigue funcionando como alias para clientes anteriores, incluidos los cuerpos con `command` o sin voz (voz predeterminada). Los nombres `pj` de cabeceras, eventos y firmas se conservan como identificadores del protocolo existente; ya no seleccionan un personaje ni un proveedor.
+La API exige una clave explícita en `voice`: una clave ausente o desconocida devuelve 400. El único endpoint de síntesis es `/api/chat-voice/synthesize`.
+
+El protocolo usa `X-Lukihub-Voice-Trace` para correlación, `X-Lukihub-Voice-Clip` para solicitar clips, y los eventos `audio-voice-live`, `audio-voice-preview` y `audio-voice-diagnostic`. El control firmado `voice-preview` comprueba o envía una prueba a la fuente. Los prefijos `voice-live:` y `voice-preview:` se declaran en el módulo compartido para que la fuente y el servidor usen la misma definición. La firma de tickets usa el prefijo LIVE como dominio y liga el comentario a la sesión.
+
+No hay alias para el protocolo anterior. Desplegar web y backend juntos y recargar todas las fuentes abiertas; tickets y clientes de la versión anterior no son compatibles. Los enlaces privados de las fuentes conservan su URL.
 
 Los tickets LIVE incluyen el comentario firmado y están ligados a una sesión, con caducidad y protección frente a repetición. La voz se resuelve contra el catálogo en el servidor. Las trazas contienen etapas y resultados, sin claves, texto ni cuerpos de errores del proveedor.
 
@@ -185,14 +189,16 @@ sequenceDiagram
   end
 ```
 
-Aplicar `supabase/migrations/20261206030000_generalize_chat_voice_rules.sql` antes de desplegar el nuevo código. Añade `voice_rules` y la RPC `set_live_chat_voice_rule`. La RPC deriva el propietario de `auth.uid()`, respeta RLS, actualiza una clave de forma atómica y usa la revisión existente para sincronizar el backend. Dos formularios guardando distintas voces no sobrescriben sus reglas.
+Aplicar en orden `supabase/migrations/20261206030000_generalize_chat_voice_rules.sql` y `supabase/migrations/20261206040000_retire_character_voice_settings.sql` antes de desplegar el nuevo código. Añade `voice_rules` y la RPC `set_live_chat_voice_rule`. La RPC deriva el propietario de `auth.uid()`, respeta RLS, actualiza una clave de forma atómica y usa la revisión existente para sincronizar el backend. Dos formularios guardando distintas voces no sobrescriben sus reglas.
 
-Las reglas existentes de Jacinta y Homero se leen de sus columnas anteriores hasta que se guarda una regla nueva para esa voz. Las columnas antiguas se conservan; clientes antiguos no ven los cambios guardados en `voice_rules`. Al volver a una versión anterior del código, habría que sincronizar esas columnas primero.
+La segunda migración copia las reglas de las antiguas columnas de personajes a `voice_rules`, conserva las reglas JSON que ya se hubieran guardado y después elimina esas columnas. Ese mapeo histórico existe solo en SQL de migración: el código de ejecución consulta y escribe exclusivamente reglas por clave del catálogo. Una voz sin regla guardada recibe la audiencia restringida predeterminada. Volver al código anterior requiere restaurar el esquema y sincronizar los permisos; no basta con revertir los binarios.
 
 Los clips de prueba y los límites de solicitudes/tickets siguen en memoria del proceso. El despliegue actual requiere una instancia de web o afinidad para recuperar clips; varias réplicas requerirán almacenamiento y límites compartidos. Esta refactorización no añade almacenamiento distribuido.
 
 ## Verificación
 
+Para verificar la conversión de permisos, ejecutar `supabase/tests/live_voice_settings_migration.sql` con `psql -v ON_ERROR_STOP=1 -f` en una base desechable migrada hasta `20261206030000`. La prueba aplica la migración siguiente dentro de una transacción, verifica que las reglas previas se copian sin sobrescribir el JSON existente y que las columnas de personajes se eliminan, y revierte todo al finalizar.
+
 `web/test/voice-delivery-types.test.cjs` comprueba con proveedores simulados MP3 y WAV que el panel, la fuente LIVE y la prueba manual en Sonidos conservan tanto el MIME declarado por el adaptador como los bytes del clip. La validación del servicio sigue rechazando formatos distintos del declarado.
 
-Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Las pruebas cubren catálogo, adaptador alternativo, credenciales ausentes, errores HTTP, formato, tamaño, cancelación, generación del panel y reglas nuevas con datos anteriores. Ejecutar además `supabase/tests/live_voice_rules.sql` y `supabase/tests/live_chat_voice_settings.sql` en una base de pruebas con las migraciones aplicadas. Para comprobar voces reales, probar cada voz en el panel y después en la fuente de Sonidos con las credenciales del entorno.
+Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Las pruebas cubren catálogo, adaptador alternativo, credenciales ausentes, selección explícita de voz, errores HTTP, formato, tamaño, cancelación, generación del panel y reglas nuevas con datos anteriores. Ejecutar además `supabase/tests/live_voice_rules.sql` y `supabase/tests/live_chat_voice_settings.sql` en una base de pruebas con las migraciones aplicadas. Para comprobar voces reales, probar cada voz en el panel y después en la fuente de Sonidos con las credenciales del entorno.

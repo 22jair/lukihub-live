@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHmac, randomUUID } = require('node:crypto');
 const { createModuleLoader } = require('./load-typescript.cjs');
-const { defaultChatVoice, pjClipHeader } = require('../public/shared/chat-voices.mjs');
+const { defaultChatVoice, voiceClipHeader } = require('../public/shared/chat-voices.mjs');
 
 for (const contentType of ['audio/mpeg', 'audio/wav']) {
   test(`conserva ${contentType} y sus bytes en panel, LIVE y prueba en Sonidos`, async () => {
@@ -62,7 +62,7 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
     const getClip = (clip) =>
       GET(
         new Request(`${origin}/api/overlay-source/${linkId}/sounds/voice`, {
-          headers: { Authorization: `Bearer ${sourceKey}`, [pjClipHeader]: clip },
+          headers: { Authorization: `Bearer ${sourceKey}`, [voiceClipHeader]: clip },
         }),
         { params: Promise.resolve({ id: linkId }) },
       );
@@ -79,13 +79,13 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
       JSON.stringify([Date.now(), randomUUID(), `!${defaultChatVoice.command} Hola`]),
     ).toString('base64url');
     const signature = createHmac('sha256', secret)
-      .update(`pj-live:\n${session}\n${payload}`)
+      .update(`voice-live:\n${session}\n${payload}`)
       .digest('hex');
-    await assertAudio(await getClip(`pj-live:${payload}.${signature}`));
+    await assertAudio(await getClip(`voice-live:${payload}.${signature}`));
 
     owner = 'manual-source';
     assert.equal((await post(true)).status, 204);
-    await assertAudio(await getClip('pj:' + sent.clipId));
+    await assertAudio(await getClip('voice-preview:' + sent.clipId));
     assert.equal(providerCalls, 3);
   });
 }

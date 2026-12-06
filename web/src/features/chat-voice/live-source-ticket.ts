@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
-  isPjTraceId,
+  isVoiceTraceId,
+  liveVoiceClipPrefix,
   voiceCommandPrefix,
   getVoiceByCommand,
 } from '../../../public/shared/chat-voices.mjs';
@@ -16,7 +17,10 @@ type TicketResult =
       reason: 'expired' | 'invalid-text' | 'replayed' | 'cooldown' | 'busy';
     };
 
-export function redeemLivePjTicket(session: string, ticket: string): TicketResult | null {
+export function redeemLiveVoiceTicket(
+  session: string,
+  ticket: string,
+): TicketResult | null {
   const secret = process.env.LIVE_CONTROL_SECRET ?? '';
   if (!/^[a-f0-9]{64}$/.test(secret) || ticket.length > 2400) return null;
   const [payload, signature, extra] = ticket.split('.');
@@ -28,7 +32,7 @@ export function redeemLivePjTicket(session: string, ticket: string): TicketResul
     return null;
   }
   const expected = createHmac('sha256', secret)
-    .update(`pj-live:\n${session}\n${payload}`)
+    .update(`${liveVoiceClipPrefix}\n${session}\n${payload}`)
     .digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return null;
   const now = Date.now();
@@ -36,7 +40,7 @@ export function redeemLivePjTicket(session: string, ticket: string): TicketResul
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!Array.isArray(data)) return null;
     const [issued, traceId, comment] = data;
-    if (!isPjTraceId(traceId) || !Number.isSafeInteger(issued) || issued > now)
+    if (!isVoiceTraceId(traceId) || !Number.isSafeInteger(issued) || issued > now)
       return null;
     if (now - issued >= 30_000) return { traceId, reason: 'expired' };
     const match = typeof comment === 'string' && voiceCommandPrefix.exec(comment);

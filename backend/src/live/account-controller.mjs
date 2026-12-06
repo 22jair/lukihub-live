@@ -1,5 +1,5 @@
 import { parseAudienceRule } from '../../../web/public/shared/live-audience.mjs';
-import { isPjTraceId } from '../../../web/public/shared/chat-voices.mjs';
+import { isVoiceTraceId } from '../../../web/public/shared/chat-voices.mjs';
 import { RequestError } from '../errors.mjs';
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -19,7 +19,7 @@ const actions = new Set([
   'emote-rules-changed',
   'emote-simulate',
   'emote-test',
-  'emote-pj-preview',
+  'voice-preview',
 ]);
 
 function expired() {
@@ -84,13 +84,11 @@ class AccountController {
     );
     if (action === 'chat-session') {
       const rule = parseAudienceRule(payload?.audience, payload?.minimumFanLevel);
-      const pjRule = parseAudienceRule(payload?.pjAudience, payload?.pjMinimumFanLevel);
       const revision = payload?.revision;
       if (!rule || !Number.isSafeInteger(revision) || revision < 0) {
         throw new RequestError('Audiencia de chat no valida.', 400);
       }
-      const hsRule = parseAudienceRule(payload?.hsAudience, payload?.hsMinimumFanLevel);
-      const voiceRules = { paisana_jacinta: pjRule, homero_simpson: hsRule };
+      const voiceRules = {};
       if (payload?.voiceRules !== undefined) {
         if (
           !payload.voiceRules ||
@@ -119,11 +117,30 @@ class AccountController {
       return session.simulate();
     } else if (action === 'clear') {
       return session.clearJar();
+    } else if (action === 'voice-preview') {
+      return this.#executeVoicePreview(credentials.id, session, payload);
     } else if (action.startsWith('emote-')) {
       return this.#executeEmoteAction(action, credentials.id, session, payload);
     }
     this.#assertCurrent(account.userId, current);
     return session.status;
+  }
+
+  #executeVoicePreview(id, session, payload) {
+    const audioReady = this.#hasAudioSource(id);
+    if (!audioReady) {
+      throw new RequestError('Abre primero tu fuente de audio.', 409);
+    }
+    if (payload === undefined) return { id, audioReady };
+    if (
+      typeof payload?.clipId !== 'string' ||
+      !uuid.test(payload.clipId) ||
+      !isVoiceTraceId(payload.traceId)
+    ) {
+      throw new RequestError('Prueba de audio invalida.', 400);
+    }
+    session.testChatVoice(payload.clipId, payload.traceId);
+    return { audioReady };
   }
 
   #executeEmoteAction(action, id, session, payload) {
@@ -154,18 +171,6 @@ class AccountController {
     }
     if (!audioReady) {
       throw new RequestError('Abre primero tu fuente de audio.', 409);
-    }
-    if (action === 'emote-pj-preview') {
-      if (payload === undefined) return { id, audioReady };
-      if (
-        typeof payload?.clipId !== 'string' ||
-        !uuid.test(payload.clipId) ||
-        !isPjTraceId(payload.traceId)
-      ) {
-        throw new RequestError('Prueba de audio invalida.', 400);
-      }
-      session.testChatVoice(payload.clipId, payload.traceId);
-      return { audioReady };
     }
     if (action === 'emote-simulate') {
       session.simulateEmote();

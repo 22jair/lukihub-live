@@ -1,5 +1,9 @@
 import { createHmac } from 'node:crypto';
-import { isPjTraceId, tracePj } from '../../../web/public/shared/chat-voices.mjs';
+import {
+  isVoiceTraceId,
+  traceVoice,
+  liveVoiceClipPrefix,
+} from '../../../web/public/shared/chat-voices.mjs';
 import { RequestError } from '../errors.mjs';
 
 const OPEN = 1;
@@ -57,23 +61,23 @@ class EventsGateway {
     }
 
     let message;
-    if (event.type === 'audio-pj-live') {
+    if (event.type === 'audio-voice-live') {
       const { traceId } = event;
-      if (!isPjTraceId(traceId)) {
+      if (!isVoiceTraceId(traceId)) {
         return;
       }
       const payload = Buffer.from(
         JSON.stringify([Date.now(), traceId, event.text]),
       ).toString('base64url');
       const signature = createHmac('sha256', this.#controlSecret)
-        .update(`pj-live:\n${sessionId}\n${payload}`)
+        .update(`${liveVoiceClipPrefix}\n${sessionId}\n${payload}`)
         .digest('hex');
       message = JSON.stringify({
         type: event.type,
         traceId,
         ticket: `${payload}.${signature}`,
       });
-      tracePj('live', traceId, 'ticket', 'issued');
+      traceVoice('live', traceId, 'ticket', 'issued');
     } else {
       message = JSON.stringify(event);
     }

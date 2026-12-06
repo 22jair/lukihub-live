@@ -1,10 +1,12 @@
 import {
-  pjClipHeader,
+  voiceClipHeader,
+  liveVoiceClipPrefix,
+  previewVoiceClipPrefix,
   getChatVoice,
-  tracePj,
+  traceVoice,
 } from '../../../../../../../public/shared/chat-voices.mjs';
 import { synthesizeVoice } from '../../../../../../features/chat-voice/synthesis';
-import { redeemLivePjTicket } from '../../../../../../features/chat-voice/live-source-ticket';
+import { redeemLiveVoiceTicket } from '../../../../../../features/chat-voice/live-source-ticket';
 import { takeSourcePreview } from '../../../../../../features/chat-voice/source-preview';
 import { resolveAudioCapability } from '../../../../../../features/emote-sounds/source';
 import { isLinkId, isLinkKey } from '../../../../../../features/live/links';
@@ -25,20 +27,23 @@ export async function GET(
 ) {
   const { id } = await params;
   const key = request.headers.get('authorization')?.replace(/^Bearer /, '');
-  const voiceClip = request.headers.get(pjClipHeader);
+  const voiceClip = request.headers.get(voiceClipHeader);
   if (!isLinkId(id) || !isLinkKey(key) || !voiceClip) return unavailable(404);
 
   try {
-    if (voiceClip.startsWith('pj-live:')) {
+    if (voiceClip.startsWith(liveVoiceClipPrefix)) {
       const capability = await resolveAudioCapability(id, key);
       if (!capability?.session) return unavailable(404);
-      const ticket = redeemLivePjTicket(capability.session, voiceClip.slice(8));
+      const ticket = redeemLiveVoiceTicket(
+        capability.session,
+        voiceClip.slice(liveVoiceClipPrefix.length),
+      );
       if (!ticket) return unavailable(404);
       if ('reason' in ticket) {
-        tracePj('live', ticket.traceId, 'redemption', ticket.reason);
+        traceVoice('live', ticket.traceId, 'redemption', ticket.reason);
         return unavailable(404);
       }
-      tracePj('live', ticket.traceId, 'redemption', 'accepted');
+      traceVoice('live', ticket.traceId, 'redemption', 'accepted');
       const voice = getChatVoice(ticket.voiceKey);
       if (!voice) return unavailable(404);
       const audio = await synthesizeVoice(ticket.text, voice, request.signal, {
@@ -53,14 +58,14 @@ export async function GET(
         : unavailable(502);
     }
 
-    if (voiceClip.startsWith('pj:')) {
-      const clipId = voiceClip.slice(3);
+    if (voiceClip.startsWith(previewVoiceClipPrefix)) {
+      const clipId = voiceClip.slice(previewVoiceClipPrefix.length);
       if (!isLinkId(clipId)) return unavailable(404);
       const capability = await resolveAudioCapability(id, key);
       const preview =
         capability?.session && takeSourcePreview(capability.session, clipId);
       if (!preview) return unavailable(404);
-      tracePj(
+      traceVoice(
         'manual-source',
         preview.traceId,
         'clip',

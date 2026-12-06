@@ -5,15 +5,17 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const {
-  isPjTraceId,
-  pjClipHeader,
-  tracePj,
+  liveVoiceClipPrefix,
+  previewVoiceClipPrefix,
+  isVoiceTraceId,
+  voiceClipHeader,
+  traceVoice,
 } = require('../public/shared/chat-voices.mjs');
 
 const sourceScript = readFileSync(
   join(__dirname, '../public/overlays/emote-sounds/source.js'),
   'utf8',
-).replace(/^import .*;\r?\n/gm, '');
+).replace(/^import[\s\S]*?;\r?\n/gm, '');
 const settle = () => new Promise(setImmediate);
 
 function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
@@ -28,9 +30,11 @@ function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
   t.after(() => window.dispatchEvent(new Event('pagehide')));
   const sockets = [];
   runInNewContext(sourceScript, {
-    isPjTraceId,
-    pjClipHeader,
-    tracePj,
+    liveVoiceClipPrefix,
+    previewVoiceClipPrefix,
+    isVoiceTraceId,
+    voiceClipHeader,
+    traceVoice,
     createClipCache: () => ({ resolve: async (path) => 'blob:' + path, clear() {} }),
     createPlayback,
     location: {
@@ -251,7 +255,7 @@ test('Sonidos cancela la lectura al salir e ignora eventos del socket anterior a
   assert.equal(source.sockets.length, 1);
 });
 
-test('Sonidos distingue reproducción de !vpj LIVE y bloqueo de la prueba manual', async (t) => {
+test('Sonidos distingue reproducción de voz LIVE y bloqueo de la prueba manual', async (t) => {
   const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
   const { createClipCache } =
     await import('../public/overlays/emote-sounds/clip-cache.js');
@@ -269,7 +273,7 @@ test('Sonidos distingue reproducción de !vpj LIVE y bloqueo de la prueba manual
     createClipCache,
     audio,
     fetch: async (url, { headers }) => {
-      const clip = headers[pjClipHeader];
+      const clip = headers[voiceClipHeader];
       if (clip) {
         assert.equal(url.search, '');
         assert.match(url.pathname, /\/sounds\/voice$/);
@@ -287,18 +291,18 @@ test('Sonidos distingue reproducción de !vpj LIVE y bloqueo de la prueba manual
   const manualTrace = randomUUID();
   const clipId = randomUUID();
   const ticket = 'fixture-ticket-not-for-logs';
-  emit({ type: 'audio-pj-live', ticket });
-  emit({ type: 'audio-pj-preview', clipId });
+  emit({ type: 'audio-voice-live', ticket });
+  emit({ type: 'audio-voice-preview', clipId });
   await settle();
   assert.deepEqual(requests, []);
-  emit({ type: 'audio-pj-live', traceId: liveTrace, ticket });
+  emit({ type: 'audio-voice-live', traceId: liveTrace, ticket });
   await settle();
   audio.dispatchEvent(new Event('ended'));
   blocked = true;
-  emit({ type: 'audio-pj-preview', traceId: manualTrace, clipId });
+  emit({ type: 'audio-voice-preview', traceId: manualTrace, clipId });
   await settle();
 
-  assert.deepEqual(requests, ['pj-live:' + ticket, 'pj:' + clipId]);
+  assert.deepEqual(requests, ['voice-live:' + ticket, 'voice-preview:' + clipId]);
   assert.deepEqual(
     traces.map(({ flow, traceId, stage, outcome }) => [flow, traceId, stage, outcome]),
     [

@@ -30,11 +30,8 @@ test('una voz nueva obtiene audiencia predeterminada; conserva las reglas anteri
                     audience: 'public',
                     minimum_fan_level: null,
                     revision: 4,
-                    pj_audience: 'moderators',
-                    pj_minimum_fan_level: null,
-                    hs_audience: 'subscribers',
-                    hs_minimum_fan_level: null,
                     voice_rules: {
+                      paisana_jacinta: { audience: 'moderators', minimumFanLevel: null },
                       homero_simpson: { audience: 'fan_club', minimumFanLevel: 10 },
                     },
                   },

@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  defaultChatVoice,
   getChatVoice,
-  getVoiceByCommand,
-  pjTraceHeader,
-  tracePj,
+  voiceTraceHeader,
+  traceVoice,
 } from '../../../../../public/shared/chat-voices.mjs';
 import {
   synthesizeVoice,
@@ -39,12 +37,7 @@ export async function POST(request: Request) {
   ) {
     return new Response(null, { status: 400, headers });
   }
-  const voice =
-    body?.voice !== undefined
-      ? getChatVoice(body.voice)
-      : body?.command !== undefined
-        ? getVoiceByCommand(body.command)
-        : defaultChatVoice;
+  const voice = getChatVoice(body?.voice);
   if (!voice) return new Response(null, { status: 400, headers });
   const toSource = body?.source === true;
 
@@ -55,12 +48,12 @@ export async function POST(request: Request) {
 
   const flow = toSource ? 'manual-source' : 'panel';
   const traceId = randomUUID();
-  const traceHeaders = { ...headers, [pjTraceHeader]: traceId };
+  const traceHeaders = { ...headers, [voiceTraceHeader]: traceId };
   function reply(status: number, stage: string, outcome: string) {
-    tracePj(flow, traceId, stage, outcome);
+    traceVoice(flow, traceId, stage, outcome);
     return new Response(null, { status, headers: traceHeaders });
   }
-  tracePj(flow, traceId, 'request', 'accepted');
+  traceVoice(flow, traceId, 'request', 'accepted');
 
   const now = Date.now();
   for (const [id, until] of cooldownUntil) {
@@ -77,7 +70,7 @@ export async function POST(request: Request) {
     if (toSource) {
       try {
         runtime = await controlBackend(
-          'emote-pj-preview',
+          'voice-preview',
           access.account,
           undefined,
           request.signal,
@@ -100,16 +93,10 @@ export async function POST(request: Request) {
       const id = storeSourcePreview(runtime.id, await audio.blob(), traceId);
       if (!id) return reply(502, 'delivery', 'preview-unavailable');
       try {
-        await controlBackend(
-          'emote-pj-preview',
-          access.account,
-          undefined,
-          request.signal,
-          {
-            clipId: id,
-            traceId,
-          },
-        );
+        await controlBackend('voice-preview', access.account, undefined, request.signal, {
+          clipId: id,
+          traceId,
+        });
       } catch {
         discardSourcePreview(id);
         return reply(409, 'delivery', 'source-unavailable');
