@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { paisanaJacintaPrefix } from '../../../web/public/shared/chat-voices.mjs';
+import {
+  paisanaJacintaPrefix,
+  tracePj,
+} from '../../../web/public/shared/chat-voices.mjs';
 import { allowsAudience } from '../../../web/public/shared/live-audience.mjs';
 import { RequestError } from '../errors.mjs';
 import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
@@ -133,8 +136,8 @@ class LiveSession {
     });
   }
 
-  testChatVoice(clipId) {
-    this.#publish({ type: 'audio-pj-preview', clipId });
+  testChatVoice(clipId, traceId) {
+    this.#publish({ type: 'audio-pj-preview', clipId, traceId });
   }
 
   simulateEmote() {
@@ -253,30 +256,44 @@ class LiveSession {
   }
 
   #publishChat(attempt, { roomId, audience, event }) {
+    if (
+      !this.#isCurrentAttempt(attempt) ||
+      attempt.finished ||
+      this.#status.state !== 'connected' ||
+      (roomId && attempt.roomId && roomId !== String(attempt.roomId))
+    ) {
+      return;
+    }
+
     const isPj = paisanaJacintaPrefix.test(event.text);
     const toAudio = isPj && this.#hasAudioSource();
+    const traceId = isPj ? randomUUID() : undefined;
+    tracePj('live', traceId, 'comment', 'received');
+    if (!toAudio && !this.#hasChatSource()) {
+      tracePj('live', traceId, 'delivery', 'no-source');
+      return;
+    }
+
     const rule = isPj ? this.#chatAudience?.pjRule : this.#chatAudience?.rule;
     if (
-      this.#isCurrentAttempt(attempt) &&
-      !attempt.finished &&
-      this.#status.state === 'connected' &&
-      (!roomId || !attempt.roomId || roomId === String(attempt.roomId)) &&
-      (toAudio || this.#hasChatSource())
+      !rule ||
+      !allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
     ) {
-      if (
-        !rule ||
-        !allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))
-      ) {
-        if (toAudio) {
-          this.#publish({
-            type: 'audio-pj-diagnostic',
-            reason: rule ? 'audience' : 'settings',
-          });
-        }
-        return;
+      tracePj('live', traceId, 'audience', rule ? 'denied' : 'missing-settings');
+      if (toAudio) {
+        this.#publish({
+          type: 'audio-pj-diagnostic',
+          reason: rule ? 'audience' : 'settings',
+          traceId,
+        });
       }
-      this.#publish(toAudio ? { type: 'audio-pj-live', text: event.text } : event);
+      return;
     }
+    tracePj('live', traceId, 'audience', 'allowed');
+    if (isPj && !toAudio) {
+      tracePj('live', traceId, 'delivery', 'chat-reader');
+    }
+    this.#publish(toAudio ? { type: 'audio-pj-live', text: event.text, traceId } : event);
   }
 
   #publishEmotes(attempt, message) {

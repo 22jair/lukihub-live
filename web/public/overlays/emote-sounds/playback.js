@@ -5,7 +5,7 @@ const MAX_WAIT_MS = 8000;
 const MAX_CLIP_MS = 8000;
 const MAX_RECENT_DELIVERIES = 512;
 
-export function createPlayback({ audio, resolveClip, onState, now = Date.now }) {
+export function createPlayback({ audio, resolveClip, onState, onTrace, now = Date.now }) {
   let rules = new Map();
   const lastPlayed = new Map();
   const recentDeliveries = new Set();
@@ -13,9 +13,20 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
   let playing;
   let retry;
 
-  function stop() {
+  function track(clip, stage, outcome) {
+    if (clip?.trace) onTrace?.(clip.trace, stage, outcome);
+  }
+
+  function discardPending(outcome) {
+    for (const clip of queue) track(clip, 'queue', outcome);
     queue.length = 0;
+  }
+
+  function stop() {
+    discardPending('cancelled');
+    track(retry?.clip, 'playback', 'cancelled');
     retry = undefined;
+    track(playing?.clip, 'playback', 'cancelled');
     playing?.finish(false);
   }
 
@@ -50,31 +61,37 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
       if (recentDeliveries.size > MAX_RECENT_DELIVERIES)
         recentDeliveries.delete(recentDeliveries.values().next().value);
     }
-    if (queue.length === MAX_PENDING) queue.shift();
-    queue.push({ rule, expires: started + MAX_WAIT_MS });
-    next();
+    add({ rule, expires: started + MAX_WAIT_MS });
     return 'queued';
   }
 
   function next() {
-    if (retry?.clip.expires <= now()) retry = undefined;
+    if (retry?.clip.expires <= now()) {
+      track(retry.clip, 'playback', 'expired');
+      retry = undefined;
+    }
     if (playing || retry) return;
-    while (queue[0]?.expires <= now()) queue.shift();
+    while (queue[0]?.expires <= now()) track(queue.shift(), 'queue', 'expired');
     const clip = queue.shift();
     if (clip) void play(clip);
   }
 
-  function enqueuePreview(path) {
-    if (queue.length === MAX_PENDING) queue.shift();
-    queue.push({ rule: { path, volume: 100 }, expires: now() + MAX_WAIT_MS });
+  function add(clip) {
+    if (queue.length === MAX_PENDING) track(queue.shift(), 'queue', 'replaced');
+    queue.push(clip);
+    track(clip, 'queue', 'queued');
     next();
+  }
+
+  function enqueuePreview(path, trace) {
+    add({ rule: { path, volume: 100 }, expires: now() + MAX_WAIT_MS, trace });
   }
 
   async function play(clip, existingUrl) {
     const controller = new AbortController();
     let timer = setTimeout(() => fail(), MAX_WAIT_MS);
     let url = existingUrl;
-    const state = { finish };
+    const state = { finish, clip };
     playing = state;
 
     function finish(advance = true) {
@@ -94,11 +111,14 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
       if (playing !== state) return;
       if (error?.name === 'NotAllowedError' && clip.expires > now()) {
         retry = { clip, url };
-        queue.length = 0;
+        discardPending('blocked');
+        track(clip, 'playback', 'blocked');
         onState('blocked');
         finish(false);
       } else {
-        onState(url ? 'error' : 'load-error');
+        const outcome = url ? 'error' : 'load-error';
+        track(clip, 'playback', outcome);
+        onState(outcome);
         finish();
       }
     }
@@ -109,6 +129,7 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
       url ??= await resolveClip(clip.rule.path, controller.signal);
       if (playing !== state) return;
       if (clip.expires <= now()) {
+        track(clip, 'playback', 'expired');
         finish();
         return;
       }
@@ -118,6 +139,7 @@ export function createPlayback({ audio, resolveClip, onState, now = Date.now }) 
       if (playing !== state) return;
       clearTimeout(timer);
       timer = setTimeout(finish, MAX_CLIP_MS);
+      track(clip, 'playback', 'started');
       onState('playing');
     } catch (error) {
       fail(error);

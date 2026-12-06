@@ -1,3 +1,4 @@
+import { pjClipHeader, tracePj } from '../../../../../../public/shared/chat-voices.mjs';
 import { isLinkId, isLinkKey } from '../../../../../features/live/links';
 import { takeSourcePreview } from '../../../../../features/chat-voice/source-preview';
 import { redeemLivePjTicket } from '../../../../../features/chat-voice/live-source-ticket';
@@ -23,36 +24,55 @@ export async function GET(
 ) {
   const { id } = await params;
   const key = request.headers.get('authorization')?.replace(/^Bearer /, '');
-  const clip = new URL(request.url).searchParams.get('clip');
   if (!isLinkId(id) || !isLinkKey(key)) return unavailable(404);
 
+  const voiceClip = request.headers.get(pjClipHeader);
   try {
-    if (clip?.startsWith('pj-live:')) {
+    if (voiceClip?.startsWith('pj-live:')) {
       const fishKey = process.env.FISH_AUDIO_API_KEY?.trim();
       if (!fishKey) return unavailable(503);
       const source = await resolveAudioSource(id, key);
       if (!source?.session) return unavailable(404);
-      const text = redeemLivePjTicket(source.session, clip.slice(8));
-      if (!text) return unavailable(404);
-      const audio = await synthesizePaisanaJacinta(text, fishKey, request.signal);
+      const ticket = redeemLivePjTicket(source.session, voiceClip.slice(8));
+      if (!ticket) return unavailable(404);
+      if ('reason' in ticket) {
+        tracePj('live', ticket.traceId, 'redemption', ticket.reason);
+        return unavailable(404);
+      }
+      tracePj('live', ticket.traceId, 'redemption', 'accepted');
+      const audio = await synthesizePaisanaJacinta(ticket.text, fishKey, request.signal, {
+        flow: 'live',
+        traceId: ticket.traceId,
+      });
       return audio?.body
         ? new Response(audio.body, {
             headers: { ...headers, 'Content-Type': 'audio/mpeg' },
           })
         : unavailable(502);
     }
-    if (clip?.startsWith('pj:')) {
-      const clipId = clip.slice(3);
+    if (voiceClip?.startsWith('pj:')) {
+      const clipId = voiceClip.slice(3);
       if (!isLinkId(clipId)) return unavailable(404);
       const source = await resolveAudioSource(id, key);
-      const audio = source?.session && takeSourcePreview(source.session, clipId);
-      return audio
-        ? new Response(audio, { headers: { ...headers, 'Content-Type': 'audio/mpeg' } })
-        : unavailable(404);
+      const preview = source?.session && takeSourcePreview(source.session, clipId);
+      if (!preview) return unavailable(404);
+      tracePj(
+        'manual-source',
+        preview.traceId,
+        'clip',
+        preview.audio ? 'retrieved' : 'expired',
+      );
+      if (!preview.audio) return unavailable(404);
+      return new Response(preview.audio, {
+        headers: { ...headers, 'Content-Type': 'audio/mpeg' },
+      });
     }
-    if (clip !== null) {
-      if (!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.mp3$/.test(clip)) return unavailable(404);
-      const url = await signSourceClip(id, key, clip);
+    if (voiceClip !== null) return unavailable(404);
+
+    const emoteClip = new URL(request.url).searchParams.get('clip');
+    if (emoteClip !== null) {
+      if (!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.mp3$/.test(emoteClip)) return unavailable(404);
+      const url = await signSourceClip(id, key, emoteClip);
       return url ? Response.json({ url }, { headers }) : unavailable(404);
     }
     const source = await resolveAudioSource(id, key);

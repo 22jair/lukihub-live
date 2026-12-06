@@ -1,5 +1,6 @@
 import { createClipCache } from './clip-cache.js';
 import { createPlayback } from './playback.js';
+import { isPjTraceId, pjClipHeader, tracePj } from '../../shared/chat-voices.mjs';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const search = new URLSearchParams(location.search);
@@ -47,16 +48,19 @@ async function readSource(signal, clip) {
     `/api/overlay-source/${encodeURIComponent(id)}/sounds`,
     location.origin,
   );
-  if (clip) endpoint.searchParams.set('clip', clip);
+  const headers = { Authorization: `Bearer ${key}` };
+  const voice = clip?.startsWith('pj:') || clip?.startsWith('pj-live:');
+  if (voice) headers[pjClipHeader] = clip;
+  else if (clip) endpoint.searchParams.set('clip', clip);
   const response = await fetch(endpoint, {
-    headers: { Authorization: `Bearer ${key}` },
+    headers,
     cache: 'no-store',
     credentials: 'omit',
     signal,
   });
   if (response.status === 404 && !clip) return null;
   if (!response.ok) throw new Error('Fuente no disponible.');
-  if (clip?.startsWith('pj:') || clip?.startsWith('pj-live:')) return response.blob();
+  if (voice) return response.blob();
   return response.json();
 }
 
@@ -76,6 +80,9 @@ const clips = createClipCache(async (path, signal) => {
 const playback = createPlayback({
   audio: document.querySelector('audio'),
   resolveClip: clips.resolve,
+  onTrace({ flow, traceId }, stage, outcome) {
+    tracePj(flow, traceId, stage, outcome);
+  },
   onState(state) {
     if (state === 'blocked')
       describe('El navegador bloqueó el audio. Pulsa Reintentar audio.', true);
@@ -165,6 +172,15 @@ async function refreshRules(initial = false) {
 
 let runtimeRules = '';
 
+function enqueueVoice(path, flow, traceId) {
+  if (!isPjTraceId(traceId)) return;
+  if (!ready) {
+    tracePj(flow, traceId, 'queue', 'not-ready');
+    return;
+  }
+  playback.enqueuePreview(path, { flow, traceId });
+}
+
 function handleMessage(message) {
   let data;
   try {
@@ -184,19 +200,17 @@ function handleMessage(message) {
   } else if (active && data.type === 'audio-rules-changed') {
     void refreshRules(true);
   } else if (
-    ready &&
     data.type === 'audio-pj-preview' &&
     typeof data.clipId === 'string' &&
     /^[a-f0-9-]{36}$/.test(data.clipId)
   ) {
-    playback.enqueuePreview('pj:' + data.clipId);
+    enqueueVoice('pj:' + data.clipId, 'manual-source', data.traceId);
   } else if (
-    ready &&
     data.type === 'audio-pj-live' &&
     typeof data.ticket === 'string' &&
     data.ticket.length <= 2400
   ) {
-    playback.enqueuePreview('pj-live:' + data.ticket);
+    enqueueVoice('pj-live:' + data.ticket, 'live', data.traceId);
   } else if (active && data.type === 'audio-pj-diagnostic') {
     describe(
       data.reason === 'settings'

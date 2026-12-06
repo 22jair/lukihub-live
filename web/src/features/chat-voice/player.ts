@@ -1,5 +1,10 @@
 import { getSpokenText } from './comments';
 import type { ChatComment, ReadingMode } from './comments';
+import {
+  paisanaJacintaPrefix,
+  pjTraceHeader,
+  tracePj,
+} from '../../../public/shared/chat-voices.mjs';
 
 export interface VoiceSettings {
   voice?: SpeechSynthesisVoice;
@@ -137,9 +142,10 @@ export function createVoicePlayer({
     stopFishAudio = stop;
     watchdog = setTimeout(() => finish('fish-audio-failed'), 20_000);
     try {
-      const query = new URLSearchParams({ text: speech.text });
-      const response = await fetch(`/api/chat-voice/pj?${query}`, {
+      const response = await fetch('/api/chat-voice/pj', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: speech.text }),
         signal: controller.signal,
       });
       if (!response.ok) {
@@ -156,7 +162,23 @@ export function createVoicePlayer({
       audio.playbackRate = speech.settings.rate;
       audio.onended = () => finish();
       audio.onerror = () => finish('fish-audio-failed');
-      await audio.play();
+      try {
+        await audio.play();
+        if (!controller.signal.aborted)
+          tracePj('panel', response.headers.get(pjTraceHeader), 'playback', 'started');
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const blocked =
+            error instanceof DOMException && error.name === 'NotAllowedError';
+          tracePj(
+            'panel',
+            response.headers.get(pjTraceHeader),
+            'playback',
+            blocked ? 'blocked' : 'error',
+          );
+        }
+        throw error;
+      }
       if (!controller.signal.aborted && speech.username) {
         onRead({ text: speech.text, username: speech.username });
       }
@@ -214,4 +236,3 @@ export function createVoicePlayer({
 
   return { clear, enqueue, preview, previewFish };
 }
-import { paisanaJacintaPrefix } from '../../../public/shared/chat-voices.mjs';

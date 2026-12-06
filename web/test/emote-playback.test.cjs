@@ -3,6 +3,12 @@ const test = require('node:test');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
+const { randomUUID } = require('node:crypto');
+const {
+  isPjTraceId,
+  pjClipHeader,
+  tracePj,
+} = require('../public/shared/chat-voices.mjs');
 
 const sourceScript = readFileSync(
   join(__dirname, '../public/overlays/emote-sounds/source.js'),
@@ -22,6 +28,9 @@ function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
   t.after(() => window.dispatchEvent(new Event('pagehide')));
   const sockets = [];
   runInNewContext(sourceScript, {
+    isPjTraceId,
+    pjClipHeader,
+    tracePj,
     createClipCache: () => ({ resolve: async (path) => 'blob:' + path, clear() {} }),
     createPlayback,
     location: {
@@ -240,6 +249,66 @@ test('Sonidos cancela la lectura al salir e ignora eventos del socket anterior a
   finish(response);
   await settle();
   assert.equal(source.sockets.length, 1);
+});
+
+test('Sonidos distingue reproducción de !pj LIVE y bloqueo de la prueba manual', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const { createClipCache } =
+    await import('../public/overlays/emote-sounds/clip-cache.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  let blocked = false;
+  audio.play = async () => {
+    if (blocked) throw new DOMException('autoplay', 'NotAllowedError');
+  };
+  const requests = [];
+  const traces = [];
+  t.mock.method(console, 'info', (line) => traces.push(JSON.parse(line)));
+  const { emit } = mountSoundSource(t, {
+    createPlayback,
+    createClipCache,
+    audio,
+    fetch: async (url, { headers }) => {
+      const clip = headers[pjClipHeader];
+      if (clip) {
+        assert.equal(url.search, '');
+        requests.push(clip);
+        return new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } });
+      }
+      return Response.json({ session: 'session', token: 'token', rules: [] });
+    },
+  });
+  await settle();
+  emit({ type: 'audio-source', active: true });
+  await settle();
+
+  const liveTrace = randomUUID();
+  const manualTrace = randomUUID();
+  const clipId = randomUUID();
+  const ticket = 'fixture-ticket-not-for-logs';
+  emit({ type: 'audio-pj-live', ticket });
+  emit({ type: 'audio-pj-preview', clipId });
+  await settle();
+  assert.deepEqual(requests, []);
+  emit({ type: 'audio-pj-live', traceId: liveTrace, ticket });
+  await settle();
+  audio.dispatchEvent(new Event('ended'));
+  blocked = true;
+  emit({ type: 'audio-pj-preview', traceId: manualTrace, clipId });
+  await settle();
+
+  assert.deepEqual(requests, ['pj-live:' + ticket, 'pj:' + clipId]);
+  assert.deepEqual(
+    traces.map(({ flow, traceId, stage, outcome }) => [flow, traceId, stage, outcome]),
+    [
+      ['live', liveTrace, 'queue', 'queued'],
+      ['live', liveTrace, 'playback', 'started'],
+      ['manual-source', manualTrace, 'queue', 'queued'],
+      ['manual-source', manualTrace, 'playback', 'blocked'],
+    ],
+  );
+  assert.equal(JSON.stringify(traces).includes(ticket), false);
+  assert.equal(JSON.stringify(traces).includes(clipId), false);
 });
 
 test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', async () => {
