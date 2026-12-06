@@ -4,7 +4,13 @@ const { createModuleLoader } = require('./load-typescript.cjs');
 const { createHmac, randomUUID } = require('node:crypto');
 const { pjTraceHeader, pjClipHeader } = require('../public/shared/chat-voices.mjs');
 
-function signTicket(secret, session, traceId, issued = Date.now(), comment = '!vpj Hola Ari') {
+function signTicket(
+  secret,
+  session,
+  traceId,
+  issued = Date.now(),
+  comment = '!vpj Hola Ari',
+) {
   const payload = Buffer.from(JSON.stringify([issued, traceId, comment])).toString(
     'base64url',
   );
@@ -39,7 +45,7 @@ test('Sonidos solo sintetiza un !vpj firmado, reciente y de su propia sesión', 
   assert.equal(redeemLivePjTicket('session-a', ticket).text, 'Hola Ari');
   assert.equal(redeemLivePjTicket('session-a', ticket).reason, 'replayed');
   const homero = signTicket(secret, 'session-c', traceId, Date.now(), '!VHS Hola Ari');
-  assert.equal(redeemLivePjTicket('session-c', homero).referenceId, '134d19eda4c64cb0b2a84d93e327be3b');
+  assert.equal(redeemLivePjTicket('session-c', homero).voiceKey, 'homero_simpson');
   const retired = signTicket(secret, 'session-d', traceId, Date.now(), '!pj Hola Ari');
   assert.equal(redeemLivePjTicket('session-d', retired).reason, 'invalid-text');
   const expired = signTicket(secret, 'session-a', traceId, Date.now() - 30_000);
@@ -265,7 +271,8 @@ test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simu
   assert.deepEqual(stages(failed.headers.get(pjTraceHeader)), [
     ['panel', 'request', 'accepted'],
     ['panel', 'synthesis', 'requested'],
-    ['panel', 'synthesis', 'fish-http-429'],
+    ['panel', 'synthesis', 'provider-http-429'],
+    ['panel', 'response', 'failed'],
   ]);
   for (const sensitive of [
     'Hola Ari',

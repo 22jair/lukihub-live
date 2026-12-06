@@ -90,7 +90,25 @@ class AccountController {
         throw new RequestError('Audiencia de chat no valida.', 400);
       }
       const hsRule = parseAudienceRule(payload?.hsAudience, payload?.hsMinimumFanLevel);
-      session.setChatAudience(rule, revision, pjRule, hsRule);
+      const voiceRules = { paisana_jacinta: pjRule, homero_simpson: hsRule };
+      if (payload?.voiceRules !== undefined) {
+        if (
+          !payload.voiceRules ||
+          typeof payload.voiceRules !== 'object' ||
+          Array.isArray(payload.voiceRules) ||
+          Object.keys(payload.voiceRules).length > 128
+        ) {
+          throw new RequestError('Audiencias de voces no validas.', 400);
+        }
+        for (const [key, value] of Object.entries(payload.voiceRules)) {
+          const parsed = parseAudienceRule(value?.audience, value?.minimumFanLevel);
+          if (!/^[a-z][a-z0-9_]{0,63}$/.test(key) || !parsed) {
+            throw new RequestError('Audiencias de voces no validas.', 400);
+          }
+          voiceRules[key] = parsed;
+        }
+      }
+      session.setChatAudience(rule, revision, voiceRules);
       return { id: credentials.id, chatToken };
     }
     if (action === 'connect') {

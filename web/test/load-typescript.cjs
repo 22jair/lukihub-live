@@ -11,6 +11,7 @@ function createModuleLoader(browser = {}, modules = {}) {
     URL,
     URLSearchParams,
     TextDecoder,
+    Blob,
     TextEncoder,
     AbortController,
     AbortSignal,

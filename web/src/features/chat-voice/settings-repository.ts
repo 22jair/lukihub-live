@@ -4,45 +4,38 @@ import {
   parseAudienceRule,
 } from '../../../public/shared/live-audience.mjs';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
+import { chatVoices, getChatVoice } from '../../../public/shared/chat-voices.mjs';
 import { createServerAuthClient } from '../auth/server';
-
 const ruleColumns =
-  'audience,minimum_fan_level,pj_audience,pj_minimum_fan_level,hs_audience,hs_minimum_fan_level,revision';
-const defaultSettings = {
-  audience: DEFAULT_AUDIENCE,
-  minimumFanLevel: null,
-  pjAudience: DEFAULT_AUDIENCE,
-  pjMinimumFanLevel: null,
-  hsAudience: DEFAULT_AUDIENCE,
-  hsMinimumFanLevel: null,
-  revision: 0,
-};
+  'audience,minimum_fan_level,pj_audience,pj_minimum_fan_level,hs_audience,hs_minimum_fan_level,voice_rules,revision';
+const defaultRule: AudienceRule = { audience: DEFAULT_AUDIENCE, minimumFanLevel: null };
 
 function readSettings(row: Record<string, unknown>) {
   const rule = parseAudienceRule(row.audience, row.minimum_fan_level);
-  const pj = parseAudienceRule(row.pj_audience, row.pj_minimum_fan_level);
-  const hs = parseAudienceRule(row.hs_audience, row.hs_minimum_fan_level);
   const revision = row.revision;
   if (
     !rule ||
-    !pj ||
-    !hs ||
     typeof revision !== 'number' ||
     !Number.isSafeInteger(revision) ||
-    revision < 1
-  ) {
+    revision < 0
+  )
     throw new Error('Configuración de audiencia no válida.');
-  }
-  return {
-    ...rule,
-    pjAudience: pj.audience,
-    pjMinimumFanLevel: pj.minimumFanLevel,
-    hsAudience: hs.audience,
-    hsMinimumFanLevel: hs.minimumFanLevel,
-    revision,
+  const stored = row.voice_rules as Record<string, AudienceRule> | undefined;
+  const legacy: Record<string, AudienceRule | null> = {
+    paisana_jacinta: parseAudienceRule(row.pj_audience, row.pj_minimum_fan_level),
+    homero_simpson: parseAudienceRule(row.hs_audience, row.hs_minimum_fan_level),
   };
+  const voiceRules: Record<string, AudienceRule> = {};
+  for (const voice of chatVoices) {
+    const value = stored?.[voice.key];
+    const parsed = value
+      ? parseAudienceRule(value.audience, value.minimumFanLevel)
+      : (legacy[voice.key] ?? defaultRule);
+    if (!parsed) throw new Error('Configuración de voz no válida.');
+    voiceRules[voice.key] = parsed;
+  }
+  return { ...rule, voiceRules, revision };
 }
-
 export async function getChatVoiceSettings(userId: string) {
   const client = await createServerAuthClient();
   const { data, error } = await client
@@ -51,30 +44,25 @@ export async function getChatVoiceSettings(userId: string) {
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;
-  return data ? readSettings(data) : defaultSettings;
+  return readSettings(
+    data ?? { audience: DEFAULT_AUDIENCE, minimum_fan_level: null, revision: 0 },
+  );
 }
-
 export async function storeChatVoiceSettings(
   userId: string,
   rule: AudienceRule,
-  voice: 'browser' | 'paisana_jacinta' | 'homero_simpson',
+  voice: string,
 ) {
+  if (voice !== 'browser' && !getChatVoice(voice)) throw new Error('Voz no válida.');
   const client = await createServerAuthClient(true);
+  // The RPC derives the owner from auth.uid() and patches one key atomically.
   const { data, error } = await client
-    .from('live_chat_voice_settings')
-    .upsert(
-      {
-        user_id: userId,
-        ...(voice === 'paisana_jacinta'
-          ? { pj_audience: rule.audience, pj_minimum_fan_level: rule.minimumFanLevel }
-          : voice === 'homero_simpson'
-            ? { hs_audience: rule.audience, hs_minimum_fan_level: rule.minimumFanLevel }
-            : { audience: rule.audience, minimum_fan_level: rule.minimumFanLevel }),
-      },
-      { onConflict: 'user_id', defaultToNull: false },
-    )
-    .select(ruleColumns)
+    .rpc('set_live_chat_voice_rule', {
+      p_voice: voice,
+      p_audience: rule.audience,
+      p_minimum_fan_level: rule.minimumFanLevel,
+    })
     .single();
   if (error) throw error;
-  return readSettings(data);
+  return readSettings(data as Record<string, unknown>);
 }

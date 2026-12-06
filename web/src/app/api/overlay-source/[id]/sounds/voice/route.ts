@@ -1,8 +1,9 @@
 import {
   pjClipHeader,
+  getChatVoice,
   tracePj,
 } from '../../../../../../../public/shared/chat-voices.mjs';
-import { synthesizePaisanaJacinta } from '../../../../../../features/chat-voice/fish-audio';
+import { synthesizeVoice } from '../../../../../../features/chat-voice/synthesis';
 import { redeemLivePjTicket } from '../../../../../../features/chat-voice/live-source-ticket';
 import { takeSourcePreview } from '../../../../../../features/chat-voice/source-preview';
 import { resolveAudioCapability } from '../../../../../../features/emote-sounds/source';
@@ -29,8 +30,6 @@ export async function GET(
 
   try {
     if (voiceClip.startsWith('pj-live:')) {
-      const fishKey = process.env.FISH_AUDIO_API_KEY?.trim();
-      if (!fishKey) return unavailable(503);
       const capability = await resolveAudioCapability(id, key);
       if (!capability?.session) return unavailable(404);
       const ticket = redeemLivePjTicket(capability.session, voiceClip.slice(8));
@@ -40,10 +39,12 @@ export async function GET(
         return unavailable(404);
       }
       tracePj('live', ticket.traceId, 'redemption', 'accepted');
-      const audio = await synthesizePaisanaJacinta(ticket.text, fishKey, request.signal, {
+      const voice = getChatVoice(ticket.voiceKey);
+      if (!voice) return unavailable(404);
+      const audio = await synthesizeVoice(ticket.text, voice, request.signal, {
         flow: 'live',
         traceId: ticket.traceId,
-      }, ticket.referenceId);
+      });
       return audio?.body
         ? new Response(audio.body, {
             headers: { ...headers, 'Content-Type': 'audio/mpeg' },

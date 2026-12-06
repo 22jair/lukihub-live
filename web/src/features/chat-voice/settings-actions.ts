@@ -1,5 +1,6 @@
 'use server';
 
+import { getChatVoice } from '../../../public/shared/chat-voices.mjs';
 import { parseAudienceRule } from '../../../public/shared/live-audience.mjs';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
 import { controlBackend } from '../live/backend-control';
@@ -12,7 +13,7 @@ type SaveResult =
 
 export async function saveChatVoiceAudience(
   input: AudienceRule,
-  voice: 'browser' | 'paisana_jacinta' | 'homero_simpson' = 'browser',
+  voice: string = 'browser',
 ): Promise<SaveResult> {
   const auth = await getLiveAccess();
   if (auth.status !== 'active') {
@@ -23,7 +24,7 @@ export async function saveChatVoiceAudience(
   }
 
   const rule = parseAudienceRule(input?.audience, input?.minimumFanLevel);
-  if (!rule || (voice !== 'browser' && voice !== 'paisana_jacinta' && voice !== 'homero_simpson')) {
+  if (!rule || (voice !== 'browser' && !getChatVoice(voice))) {
     return {
       status: 'error',
       message: 'Elige una audiencia y un nivel de Quiéreme válidos.',

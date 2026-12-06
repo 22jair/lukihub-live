@@ -1,12 +1,15 @@
-export const paisanaJacinta: {
-  key: 'paisana_jacinta';
-  command: 'vpj';
-  label: string;
-  referenceId: string;
-};
-export const homeroSimpson: { key: 'homero_simpson'; command: 'vhs'; label: string; referenceId: string };
-export const fishVoicePrefix: RegExp;
-export function getFishVoice(command: string): typeof paisanaJacinta | typeof homeroSimpson;
+export interface ChatVoice {
+  readonly key: string;
+  readonly command: string;
+  readonly label: string;
+  readonly provider: string;
+  readonly voiceId: string;
+}
+export const chatVoices: readonly ChatVoice[];
+export const defaultChatVoice: ChatVoice;
+export const voiceCommandPrefix: RegExp;
+export function getChatVoice(key: unknown): ChatVoice | null;
+export function getVoiceByCommand(command: unknown): ChatVoice | null;
 export const pjTraceHeader: string;
 export const pjClipHeader: string;
 export function isPjTraceId(value: unknown): value is string;
