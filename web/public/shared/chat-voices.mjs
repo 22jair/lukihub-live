@@ -43,6 +43,34 @@ export const chatVoices = Object.freeze(
       provider: 'fish',
       voiceId: '3c7dc89e37cc4907a7262df3cda01686',
     },
+    {
+      key: 'keiko_fujimori',
+      command: 'vkf',
+      label: 'Keiko Fujimori',
+      provider: 'fish',
+      voiceId: '6def7fecbc9b49da95364466ae696879',
+    },
+    {
+      key: 'alberto_fujimori',
+      command: 'vaf',
+      label: 'Alberto Fujimori',
+      provider: 'fish',
+      voiceId: '1c16c9b955c64fd2821d83b35614abd3',
+    },
+    {
+      key: 'el_chavo',
+      command: 'vchavo',
+      label: 'El Chavo',
+      provider: 'fish',
+      voiceId: '2b16da21d37b4398add33a2a6d8e420e',
+    },
+    {
+      key: 'kiko',
+      command: 'vkiko',
+      label: 'Kiko',
+      provider: 'fish',
+      voiceId: 'b6c810ebace844ada275e90cf1aab35c',
+    },
   ].map((voice) => Object.freeze(voice)),
 );
 const keys = new Map();
