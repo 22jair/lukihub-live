@@ -1,4 +1,4 @@
-import { pjClipHeader } from '../../../../../../public/shared/chat-voices.mjs';
+import { voiceClipHeader } from '../../../../../../public/shared/chat-voices.mjs';
 import { isLinkId, isLinkKey } from '../../../../../features/live/links';
 import {
   resolveAudioSource,
@@ -22,7 +22,7 @@ export async function GET(
   const { id } = await params;
   const key = request.headers.get('authorization')?.replace(/^Bearer /, '');
   if (!isLinkId(id) || !isLinkKey(key)) return unavailable(404);
-  if (request.headers.has(pjClipHeader)) return unavailable(404);
+  if (request.headers.has(voiceClipHeader)) return unavailable(404);
 
   try {
     const emoteClip = new URL(request.url).searchParams.get('clip');

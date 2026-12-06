@@ -248,28 +248,31 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
   await chatSession(browser, {
     audience: 'fan_club',
     minimumFanLevel: 1,
-    pjAudience: 'moderators',
-    pjMinimumFanLevel: null,
+    voiceRules: { paisana_jacinta: { audience: 'moderators', minimumFanLevel: null } },
     revision: 2,
   });
   emit('mod', { moderator: true });
   emit('fan1', { fanLevel: 1 });
   assert.deepEqual(received(second).at(-1), { ...comment, username: 'fan1' });
-  const pjComment = { ...comment, text: '!vpj Hola Ari' };
-  connector.emit('chat', { roomId: '', audience: { fanLevel: 2 }, event: pjComment });
+  const voiceComment = { ...comment, text: '!vpj Hola Ari' };
+  connector.emit('chat', { roomId: '', audience: { fanLevel: 2 }, event: voiceComment });
   assert.equal(received(second).length, 5);
   assert.equal(
-    audio.messages.some((message) => message.type === 'audio-pj-live'),
+    audio.messages.some((message) => message.type === 'audio-voice-live'),
     false,
   );
   second.close();
-  connector.emit('chat', { roomId: '', audience: { moderator: true }, event: pjComment });
+  connector.emit('chat', {
+    roomId: '',
+    audience: { moderator: true },
+    event: voiceComment,
+  });
   const delivery = audio.messages.at(-1);
-  assert.equal(delivery.type, 'audio-pj-live');
+  assert.equal(delivery.type, 'audio-voice-live');
   const [, traceId, text] = JSON.parse(
     Buffer.from(delivery.ticket.split('.')[0], 'base64url'),
   );
-  assert.equal(text, pjComment.text);
+  assert.equal(text, voiceComment.text);
   assert.equal(delivery.traceId, traceId);
   assert.deepEqual(
     traces
@@ -281,7 +284,9 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
       ['ticket', 'issued'],
     ],
   );
-  const denied = audio.messages.find((message) => message.type === 'audio-pj-diagnostic');
+  const denied = audio.messages.find(
+    (message) => message.type === 'audio-voice-diagnostic',
+  );
   assert.deepEqual(
     traces
       .filter((trace) => trace.traceId === denied.traceId)
@@ -291,18 +296,18 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
       ['audience', 'denied'],
     ],
   );
-  assert.equal(JSON.stringify(traces).includes(pjComment.text), false);
+  assert.equal(JSON.stringify(traces).includes(voiceComment.text), false);
   assert.equal(JSON.stringify(traces).includes(delivery.ticket), false);
 
   const preview = { clipId: randomUUID(), traceId: randomUUID() };
-  const withoutTrace = await browser.command('/emote-pj-preview', {
+  const withoutTrace = await browser.command('/voice-preview', {
     payload: { clipId: preview.clipId },
   });
   assert.equal(withoutTrace.code, 400);
   assert.equal(audio.messages.at(-1), delivery);
-  const manual = await browser.command('/emote-pj-preview', { payload: preview });
+  const manual = await browser.command('/voice-preview', { payload: preview });
   assert.equal(manual.code, 200);
-  assert.deepEqual(audio.messages.at(-1), { type: 'audio-pj-preview', ...preview });
+  assert.deepEqual(audio.messages.at(-1), { type: 'audio-voice-preview', ...preview });
 
   await browser.command('/disconnect');
   emit('fan_late', { fanLevel: 20 });

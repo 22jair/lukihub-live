@@ -2,6 +2,10 @@
 
 Next.js App Router renderiza catálogo, login y panel. React controla formularios y estado de la aplicación. Las escenas de LIVE Studio siguen como documentos HTML/CSS/JS independientes para cargar solo su motor y el transporte de eventos.
 
+## Integración de voces
+
+La [guía de integración de voces](../docs/voice-integration.md) explica el catálogo, los adaptadores de proveedores, el uso desde el panel y el LIVE, las audiencias y la migración necesaria. Incluye diagramas de arquitectura y secuencia, además de los pasos para agregar voces y proveedores.
+
 ## Login y control
 
 Google usa Supabase con PKCE, cookies HttpOnly y validación getUser en el servidor. El callback activa un login de Live; un login posterior de la misma cuenta reemplaza el anterior. Cerrar sesión detiene primero Node y después termina esta sesión de Supabase con scope local. No cierra Google ni las sesiones del producto principal.

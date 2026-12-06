@@ -134,7 +134,9 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
       '../../../../../features/chat-voice/settings-repository': {
         getChatVoiceSettings: async () => ({
           audience: 'public',
-          pjAudience: 'moderators',
+          voiceRules: {
+            paisana_jacinta: { audience: 'moderators', minimumFanLevel: null },
+          },
         }),
       },
       '../../../../../features/live/runtime': {

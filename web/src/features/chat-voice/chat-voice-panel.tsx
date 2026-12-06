@@ -4,25 +4,26 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
-import { homeroSimpson, paisanaJacinta } from '../../../public/shared/chat-voices.mjs';
+import { chatVoices, defaultChatVoice } from '../../../public/shared/chat-voices.mjs';
 import { AudienceFields, useAudienceEditor } from '../audience/audience-fields';
 import { studioConnections } from '../studio/routes';
 import studio from '../studio/studio.module.css';
 import type { ReadingMode } from './comments';
 import { createVoicePlayer } from './player';
+import { VoiceAudienceForm } from './voice-audience-form';
 import { saveChatVoiceAudience } from './settings-actions';
 import { useChatReader } from './use-chat-reader';
 import styles from './chat-voice.module.css';
 
 const autoVoice = '';
-const fishPreviewStatus = 'Preparando y reproduciendo la prueba de Fish Audio…';
+const remotePreviewStatus = 'Preparando y reproduciendo la voz…';
 
 function getVoiceError(error: string) {
-  if (error === 'fish-audio-not-configured') {
-    return 'Falta configurar FISH_AUDIO_API_KEY en el servidor de LukiHub.';
+  if (error === 'voice-not-configured') {
+    return 'Esta voz no está disponible. Revisa la configuración del proveedor.';
   }
-  if (error === 'fish-audio-failed') {
-    return 'No pudimos reproducir !vpj. Revisa la clave de Fish Audio o vuelve a intentar en unos segundos.';
+  if (error === 'voice-failed') {
+    return 'No pudimos reproducir la voz. Vuelve a intentar en unos segundos.';
   }
   if (error === 'not-allowed') {
     return 'El navegador bloqueó el audio. Pulsa Probar voz y vuelve a activar la lectura.';
@@ -32,12 +33,10 @@ function getVoiceError(error: string) {
 
 export function ChatVoicePanel({
   initialAudience,
-  initialPjAudience,
-  initialHsAudience,
+  initialVoiceAudiences,
 }: {
   initialAudience: AudienceRule | null;
-  initialPjAudience: AudienceRule | null;
-  initialHsAudience: AudienceRule | null;
+  initialVoiceAudiences: Record<string, AudienceRule> | null;
 }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[] | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -47,27 +46,18 @@ export function ChatVoicePanel({
   const [mode, setMode] = useState<ReadingMode>('command');
   const [error, setError] = useState('');
   const [previewStatus, setPreviewStatus] = useState('');
-  const [fishPhrase, setFishPhrase] = useState('hola ari');
+  const [previewPhrase, setPreviewPhrase] = useState('hola ari');
   const [sendingToSource, setSendingToSource] = useState(false);
   const [savedAudience, setSavedAudience] = useState(initialAudience);
   const [savingAudience, setSavingAudience] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState({ message: '', error: false });
   const [last, setLast] = useState<{ text: string; username: string } | null>(null);
   const player = useRef<ReturnType<typeof createVoicePlayer> | null>(null);
+  const sourceRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => sourceRequest.current?.abort(), []);
   const stopReader = useRef<(() => void) | null>(null);
   const audienceEditor = useAudienceEditor(initialAudience ?? undefined);
-  const pjEditor = useAudienceEditor(initialPjAudience ?? undefined);
-  const [savedPjAudience, setSavedPjAudience] = useState(initialPjAudience);
-  const [pjFeedback, setPjFeedback] = useState('');
-  const hsEditor = useAudienceEditor(initialHsAudience ?? undefined);
-  const [savedHsAudience, setSavedHsAudience] = useState(initialHsAudience);
-  const [hsFeedback, setHsFeedback] = useState('');
-  const pjChanged =
-    pjEditor.rule?.audience !== savedPjAudience?.audience ||
-    pjEditor.rule?.minimumFanLevel !== savedPjAudience?.minimumFanLevel;
-  const hsChanged =
-    hsEditor.rule?.audience !== savedHsAudience?.audience ||
-    hsEditor.rule?.minimumFanLevel !== savedHsAudience?.minimumFanLevel;
+  const [previewVoiceKey, setPreviewVoiceKey] = useState(defaultChatVoice.key);
   const draftAudience = audienceEditor.rule;
   const audienceChanged =
     draftAudience?.audience !== savedAudience?.audience ||
@@ -129,35 +119,42 @@ export function ChatVoicePanel({
     reader.start();
   }
 
-  async function sendFishToSource() {
+  async function sendVoiceToSource() {
+    if (sourceRequest.current) return;
+    const controller = new AbortController();
+    sourceRequest.current = controller;
     setSendingToSource(true);
     setError('');
     setPreviewStatus('');
     try {
-      const response = await fetch('/api/chat-voice/pj', {
+      const response = await fetch('/api/chat-voice/synthesize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: fishPhrase.trim().replace(/\s+/g, ' '),
+          text: previewPhrase.trim().replace(/\s+/g, ' '),
           source: true,
+          voice: previewVoiceKey,
         }),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
       });
+      if (controller.signal.aborted) return;
       if (response.status === 409) {
         setError('Abre el enlace privado de Sonidos en LIVE Studio y vuelve a probar.');
       } else if (response.status === 503) {
-        setError(getVoiceError('fish-audio-not-configured'));
+        setError(getVoiceError('voice-not-configured'));
       } else if (!response.ok) {
         setError(
           'No se pudo enviar la prueba. Revisa la frase o vuelve a intentar en unos segundos.',
         );
       } else {
-        setPreviewStatus('Prueba de !vpj enviada a la fuente de Sonidos.');
+        setPreviewStatus('Prueba de voz enviada a la fuente de Sonidos.');
       }
     } catch {
-      setError('No se pudo conectar con la fuente de Sonidos.');
+      if (!controller.signal.aborted)
+        setError('No se pudo conectar con la fuente de Sonidos.');
     } finally {
-      setSendingToSource(false);
+      sourceRequest.current = null;
+      if (!controller.signal.aborted) setSendingToSource(false);
     }
   }
 
@@ -183,43 +180,6 @@ export function ChatVoicePanel({
     }
   }
 
-  async function savePjAudience(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!pjEditor.rule || !pjChanged || savingAudience) return;
-    setSavingAudience(true);
-    setPjFeedback('');
-    try {
-      const result = await saveChatVoiceAudience(pjEditor.rule, paisanaJacinta.key);
-      if (result.status !== 'error') {
-        setSavedPjAudience(result.rule);
-        if (result.status === 'pending') reader.stop();
-      }
-      setPjFeedback(result.message);
-    } catch {
-      setPjFeedback('No se pudo guardar la audiencia de !vpj.');
-    } finally {
-      setSavingAudience(false);
-    }
-  }
-  async function saveHsAudience(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!hsEditor.rule || !hsChanged || savingAudience) return;
-    setSavingAudience(true);
-    setHsFeedback('');
-    try {
-      const result = await saveChatVoiceAudience(hsEditor.rule, homeroSimpson.key);
-      if (result.status !== 'error') {
-        setSavedHsAudience(result.rule);
-        if (result.status === 'pending') reader.stop();
-      }
-      setHsFeedback(result.message);
-    } catch {
-      setHsFeedback('No se pudo guardar la audiencia de !vhs.');
-    } finally {
-      setSavingAudience(false);
-    }
-  }
-
   return (
     <div className={styles.grid}>
       <section className={studio.card} aria-labelledby="lectura-chat">
@@ -237,12 +197,16 @@ export function ChatVoicePanel({
               setMode(event.target.value === 'all' ? 'all' : 'command');
             }}
           >
-            <option value="command">Solo comandos !voz, !vpj o !vhs</option>
+            <option value="command">Solo comandos de voz</option>
             <option value="all">Todo el chat</option>
           </select>
           <p>
             {mode === 'command'
-              ? 'En TikTok, escribe !voz para la voz del navegador, !vpj para la Paisana Jacinta o !vhs para Homero Simpson.'
+              ? 'En TikTok, escribe !voz para la voz del navegador. Otras voces: ' +
+                chatVoices
+                  .map((item) => '!' + item.command + ' (' + item.label + ')')
+                  .join(', ') +
+                '.'
               : 'Se omiten enlaces comunes, otros comandos y mensajes repetidos.'}
           </p>
         </div>
@@ -360,68 +324,52 @@ export function ChatVoicePanel({
             Probar voz
           </button>
         </div>
-        {initialPjAudience && (
-          <form className={styles.audience} onSubmit={savePjAudience}>
-            <h3>
-              {paisanaJacinta.label} · !{paisanaJacinta.command}
-            </h3>
-            <AudienceFields
-              editor={pjEditor}
-              legend="Quién puede usar !vpj"
-              publicHint="Cualquier espectador puede usar !vpj."
-              disabled={savingAudience}
-            />
-            <button
-              type="submit"
-              className="secondary-link"
-              disabled={!pjEditor.valid || !pjChanged || savingAudience}
-            >
-              Guardar audiencia de !vpj
-            </button>
-            {pjFeedback && <p role="status">{pjFeedback}</p>}
-          </form>
-        )}
-        {initialHsAudience && (
-          <form className={styles.audience} onSubmit={saveHsAudience}>
-            <h3>
-              {homeroSimpson.label} · !{homeroSimpson.command}
-            </h3>
-            <AudienceFields
-              editor={hsEditor}
-              legend="Quién puede usar !vhs"
-              publicHint="Cualquier espectador puede usar !vhs."
-              disabled={savingAudience}
-            />
-            <button
-              type="submit"
-              className="secondary-link"
-              disabled={!hsEditor.valid || !hsChanged || savingAudience}
-            >
-              Guardar audiencia de !vhs
-            </button>
-            {hsFeedback && <p role="status">{hsFeedback}</p>}
-          </form>
-        )}
+      </section>
+      <section className={studio.card} aria-labelledby="catalog-voices">
+        <h2 id="catalog-voices">Voces del catálogo</h2>
+        {chatVoices.map((item) => (
+          <VoiceAudienceForm
+            key={item.key}
+            voiceKey={item.key}
+            command={item.command}
+            label={item.label}
+            initialRule={initialVoiceAudiences?.[item.key] ?? null}
+            onPending={reader.stop}
+          />
+        ))}
         <form
           className={styles.audience}
           onSubmit={(event) => {
             event.preventDefault();
             setError('');
-            if (player.current?.previewFish(fishPhrase, settings)) {
-              setPreviewStatus(fishPreviewStatus);
+            if (player.current?.previewVoice(previewPhrase, settings, previewVoiceKey)) {
+              setPreviewStatus(remotePreviewStatus);
             } else {
               setPreviewStatus('');
-              setError('Escribe una frase sin enlaces para probar !vpj.');
+              setError('Escribe una frase sin enlaces para probar la voz.');
             }
           }}
         >
-          <h3>Probar !vpj con Fish Audio</h3>
-          <label htmlFor="fish-phrase">Frase de prueba</label>
+          <h3>Probar una voz</h3>
+          <label htmlFor="preview-voice">Voz</label>
+          <select
+            id="preview-voice"
+            value={previewVoiceKey}
+            disabled={sendingToSource || previewStatus === remotePreviewStatus}
+            onChange={(event) => setPreviewVoiceKey(event.target.value)}
+          >
+            {chatVoices.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label} · !{item.command}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="voice-phrase">Frase de prueba</label>
           <input
-            id="fish-phrase"
+            id="voice-phrase"
             type="text"
-            value={fishPhrase}
-            onChange={(event) => setFishPhrase(event.target.value)}
+            value={previewPhrase}
+            onChange={(event) => setPreviewPhrase(event.target.value)}
             maxLength={140}
             required
           />
@@ -431,19 +379,22 @@ export function ChatVoicePanel({
             disabled={
               !supported ||
               reader.enabled ||
-              !fishPhrase.trim() ||
-              previewStatus === fishPreviewStatus
+              sendingToSource ||
+              !previewPhrase.trim() ||
+              previewStatus === remotePreviewStatus
             }
           >
-            Escuchar !vpj
+            Escuchar voz
           </button>
           <button
             type="button"
             className="secondary-link"
             disabled={
-              sendingToSource || !fishPhrase.trim() || previewStatus === fishPreviewStatus
+              sendingToSource ||
+              !previewPhrase.trim() ||
+              previewStatus === remotePreviewStatus
             }
-            onClick={() => void sendFishToSource()}
+            onClick={() => void sendVoiceToSource()}
           >
             {sendingToSource ? 'Enviando…' : 'Probar en la fuente de Sonidos'}
           </button>

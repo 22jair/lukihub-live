@@ -1,9 +1,12 @@
 import { getSpokenText } from './comments';
 import type { ChatComment, ReadingMode } from './comments';
 import {
-  fishVoicePrefix,
-  pjTraceHeader,
-  tracePj,
+  voiceCommandPrefix,
+  defaultChatVoice,
+  getChatVoice,
+  getVoiceByCommand,
+  voiceTraceHeader,
+  traceVoice,
 } from '../../../public/shared/chat-voices.mjs';
 
 export interface VoiceSettings {
@@ -17,7 +20,7 @@ interface PendingSpeech {
   settings: VoiceSettings;
   queuedAt: number;
   username?: string;
-  fishAudio?: string;
+  voiceKey?: string;
 }
 
 const maxPending = 4;
@@ -42,7 +45,7 @@ export function createVoicePlayer({
   let pending: PendingSpeech[] = [];
   let current: SpeechSynthesisUtterance | null = null;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
-  let stopFishAudio: (() => void) | undefined;
+  let stopRemoteAudio: (() => void) | undefined;
   const speakers = new Map<string, number>();
   const messages = new Map<string, number>();
 
@@ -64,7 +67,7 @@ export function createVoicePlayer({
     speakers.clear();
     messages.clear();
     clearTimeout(watchdog);
-    stopFishAudio?.();
+    stopRemoteAudio?.();
     if (current) {
       current = null;
       synthesis.cancel();
@@ -72,8 +75,8 @@ export function createVoicePlayer({
   }
 
   function play(speech: PendingSpeech) {
-    if (speech.fishAudio) {
-      void playFishAudio(speech);
+    if (speech.voiceKey) {
+      void playRemoteAudio(speech);
       return;
     }
     const utterance = new SpeechSynthesisUtterance(speech.text);
@@ -116,12 +119,12 @@ export function createVoicePlayer({
     }
   }
 
-  async function playFishAudio(speech: PendingSpeech) {
+  async function playRemoteAudio(speech: PendingSpeech) {
     const controller = new AbortController();
     const audio = new Audio();
     let url: string | undefined;
     function stop() {
-      stopFishAudio = undefined;
+      stopRemoteAudio = undefined;
       controller.abort();
       clearTimeout(watchdog);
       audio.onended = audio.onerror = null;
@@ -129,7 +132,7 @@ export function createVoicePlayer({
       if (url) URL.revokeObjectURL(url);
     }
     function finish(error?: string) {
-      if (stopFishAudio !== stop) return;
+      if (stopRemoteAudio !== stop) return;
       stop();
       if (!speech.username) {
         if (error) onError(error);
@@ -139,19 +142,17 @@ export function createVoicePlayer({
       const next = pending.shift();
       if (next) play(next);
     }
-    stopFishAudio = stop;
-    watchdog = setTimeout(() => finish('fish-audio-failed'), 20_000);
+    stopRemoteAudio = stop;
+    watchdog = setTimeout(() => finish('voice-failed'), 20_000);
     try {
-      const response = await fetch('/api/chat-voice/pj', {
+      const response = await fetch('/api/chat-voice/synthesize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: speech.text, command: speech.fishAudio }),
+        body: JSON.stringify({ text: speech.text, voice: speech.voiceKey }),
         signal: controller.signal,
       });
       if (!response.ok) {
-        finish(
-          response.status === 503 ? 'fish-audio-not-configured' : 'fish-audio-failed',
-        );
+        finish(response.status === 503 ? 'voice-not-configured' : 'voice-failed');
         return;
       }
       const clip = await response.blob();
@@ -161,18 +162,23 @@ export function createVoicePlayer({
       audio.volume = speech.settings.volume;
       audio.playbackRate = speech.settings.rate;
       audio.onended = () => finish();
-      audio.onerror = () => finish('fish-audio-failed');
+      audio.onerror = () => finish('voice-failed');
       try {
         await audio.play();
         if (!controller.signal.aborted)
-          tracePj('panel', response.headers.get(pjTraceHeader), 'playback', 'started');
+          traceVoice(
+            'panel',
+            response.headers.get(voiceTraceHeader),
+            'playback',
+            'started',
+          );
       } catch (error) {
         if (!controller.signal.aborted) {
           const blocked =
             error instanceof DOMException && error.name === 'NotAllowedError';
-          tracePj(
+          traceVoice(
             'panel',
-            response.headers.get(pjTraceHeader),
+            response.headers.get(voiceTraceHeader),
             'playback',
             blocked ? 'blocked' : 'error',
           );
@@ -183,15 +189,15 @@ export function createVoicePlayer({
         onRead({ text: speech.text, username: speech.username });
       }
     } catch {
-      finish('fish-audio-failed');
+      finish('voice-failed');
     }
   }
 
   function enqueue(comment: ChatComment, mode: ReadingMode, settings: VoiceSettings) {
-    const fishCommand = fishVoicePrefix;
-    const fishAudio = fishCommand.exec(comment.text)?.[1].toLowerCase();
-    const text = fishAudio
-      ? getSpokenText(comment.text.replace(fishCommand, '!voz '), 'command')
+    const remoteCommand = voiceCommandPrefix;
+    const voiceKey = getVoiceByCommand(remoteCommand.exec(comment.text)?.[1])?.key;
+    const text = voiceKey
+      ? getSpokenText(comment.text.replace(remoteCommand, '!voz '), 'command')
       : getSpokenText(comment.text, mode);
     if (!text) return;
     const time = now();
@@ -211,9 +217,9 @@ export function createVoicePlayer({
       settings,
       queuedAt: time,
       username: comment.username,
-      fishAudio,
+      voiceKey,
     };
-    if (current || stopFishAudio) pending.push(speech);
+    if (current || stopRemoteAudio) pending.push(speech);
     else play(speech);
   }
 
@@ -226,13 +232,17 @@ export function createVoicePlayer({
     });
   }
 
-  function previewFish(text: string, settings: VoiceSettings) {
+  function previewVoice(
+    text: string,
+    settings: VoiceSettings,
+    voiceKey = defaultChatVoice.key,
+  ) {
     const spoken = getSpokenText(`!voz ${text}`, 'command');
-    if (!spoken) return false;
+    if (!spoken || !getChatVoice(voiceKey)) return false;
     clear();
-    play({ text: spoken, settings, queuedAt: now(), fishAudio: 'vpj' });
+    play({ text: spoken, settings, queuedAt: now(), voiceKey });
     return true;
   }
 
-  return { clear, enqueue, preview, previewFish };
+  return { clear, enqueue, preview, previewVoice };
 }

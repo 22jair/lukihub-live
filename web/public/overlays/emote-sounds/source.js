@@ -1,6 +1,12 @@
 import { createClipCache } from './clip-cache.js';
 import { createPlayback } from './playback.js';
-import { isPjTraceId, pjClipHeader, tracePj } from '../../shared/chat-voices.mjs';
+import {
+  isVoiceTraceId,
+  voiceClipHeader,
+  traceVoice,
+  liveVoiceClipPrefix,
+  previewVoiceClipPrefix,
+} from '../../shared/chat-voices.mjs';
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const search = new URLSearchParams(location.search);
@@ -49,10 +55,11 @@ async function readSource(signal, clip) {
     location.origin,
   );
   const headers = { Authorization: `Bearer ${key}` };
-  const voice = clip?.startsWith('pj:') || clip?.startsWith('pj-live:');
+  const voice =
+    clip?.startsWith(previewVoiceClipPrefix) || clip?.startsWith(liveVoiceClipPrefix);
   if (voice) {
     endpoint.pathname += '/voice';
-    headers[pjClipHeader] = clip;
+    headers[voiceClipHeader] = clip;
   } else if (clip) endpoint.searchParams.set('clip', clip);
   const response = await fetch(endpoint, {
     headers,
@@ -67,7 +74,7 @@ async function readSource(signal, clip) {
 }
 
 const clips = createClipCache(async (path, signal) => {
-  if (path.startsWith('pj:') || path.startsWith('pj-live:'))
+  if (path.startsWith(previewVoiceClipPrefix) || path.startsWith(liveVoiceClipPrefix))
     return readSource(signal, path);
   const { url } = await readSource(signal, path);
   const response = await fetch(url, {
@@ -83,7 +90,7 @@ const playback = createPlayback({
   audio: document.querySelector('audio'),
   resolveClip: clips.resolve,
   onTrace({ flow, traceId }, stage, outcome) {
-    tracePj(flow, traceId, stage, outcome);
+    traceVoice(flow, traceId, stage, outcome);
   },
   onState(state) {
     if (state === 'blocked')
@@ -175,9 +182,9 @@ async function refreshRules(initial = false) {
 let runtimeRules = '';
 
 function enqueueVoice(path, flow, traceId) {
-  if (!isPjTraceId(traceId)) return;
+  if (!isVoiceTraceId(traceId)) return;
   if (!ready) {
-    tracePj(flow, traceId, 'queue', 'not-ready');
+    traceVoice(flow, traceId, 'queue', 'not-ready');
     return;
   }
   playback.enqueuePreview(path, { flow, traceId });
@@ -202,22 +209,22 @@ function handleMessage(message) {
   } else if (active && data.type === 'audio-rules-changed') {
     void refreshRules(true);
   } else if (
-    data.type === 'audio-pj-preview' &&
+    data.type === 'audio-voice-preview' &&
     typeof data.clipId === 'string' &&
     /^[a-f0-9-]{36}$/.test(data.clipId)
   ) {
-    enqueueVoice('pj:' + data.clipId, 'manual-source', data.traceId);
+    enqueueVoice(previewVoiceClipPrefix + data.clipId, 'manual-source', data.traceId);
   } else if (
-    data.type === 'audio-pj-live' &&
+    data.type === 'audio-voice-live' &&
     typeof data.ticket === 'string' &&
     data.ticket.length <= 2400
   ) {
-    enqueueVoice('pj-live:' + data.ticket, 'live', data.traceId);
-  } else if (active && data.type === 'audio-pj-diagnostic') {
+    enqueueVoice(liveVoiceClipPrefix + data.ticket, 'live', data.traceId);
+  } else if (active && data.type === 'audio-voice-diagnostic') {
     describe(
       data.reason === 'settings'
-        ? 'Llegó !vpj desde TikTok, pero falta cargar su regla de audiencia. Reconecta TikTok.'
-        : 'Llegó !vpj desde TikTok, pero los permisos detectados no cumplen la regla.',
+        ? 'Llegó un comando de voz desde TikTok, pero falta cargar su regla de audiencia. Reconecta TikTok.'
+        : 'Llegó un comando de voz desde TikTok, pero los permisos detectados no cumplen la regla.',
     );
   } else if (data.type === 'status') {
     if (!debug.hidden) {

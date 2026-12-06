@@ -1,0 +1,142 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { createModuleLoader } = require('./load-typescript.cjs');
+const {
+  chatVoices,
+  voiceCommandPrefix,
+  getChatVoice,
+  getVoiceByCommand,
+} = require('../public/shared/chat-voices.mjs');
+
+const voice = {
+  key: 'fixture',
+  provider: 'another',
+  voiceId: 'opaque-id',
+  command: 'fixture',
+  label: 'Fixture',
+};
+const trace = () => ({ flow: 'panel', traceId: randomUUID() });
+
+function service(
+  fetch,
+  provider = {
+    apiKeyEnv: 'ANOTHER_KEY',
+    contentType: 'audio/mpeg',
+    buildRequest: (text, selected, key) => ({
+      url: 'https://another.example/tts',
+      init: {
+        method: 'POST',
+        headers: { 'x-api-key': key },
+        body: JSON.stringify({ text, speaker: selected.voiceId }),
+      },
+    }),
+  },
+  env = { ANOTHER_KEY: 'private-key' },
+) {
+  return createModuleLoader(
+    { Response, process: { env }, fetch },
+    {
+      'server-only': {},
+      './providers/registry': {
+        getVoiceProvider: (id) => (id === 'another' ? provider : null),
+      },
+    },
+  ).load('../src/features/chat-voice/synthesis.ts');
+}
+
+test('cada voz del catálogo resuelve su comando; los desconocidos nunca eligen otra voz', () => {
+  for (const item of chatVoices) {
+    assert.equal(getChatVoice(item.key), item);
+    assert.equal(
+      getVoiceByCommand(
+        voiceCommandPrefix.exec(' !' + item.command.toUpperCase() + ' hola')[1],
+      ),
+      item,
+    );
+    assert.equal(voiceCommandPrefix.test('!' + item.command + 'otro hola'), false);
+  }
+  assert.equal(getVoiceByCommand('desconocido'), null);
+  assert.equal(getChatVoice('__proto__'), null);
+});
+
+test('el servicio usa otro adaptador y otro ID sin conocer su API', async () => {
+  const { synthesizeVoice } = service(async (url, init) => {
+    assert.equal(url, 'https://another.example/tts');
+    assert.equal(init.headers['x-api-key'], 'private-key');
+    assert.deepEqual(JSON.parse(init.body), { text: 'Hola', speaker: 'opaque-id' });
+    assert.equal(init.redirect, 'error');
+    return new Response('clip', { headers: { 'content-type': 'audio/mpeg' } });
+  });
+  const clip = await synthesizeVoice(
+    'Hola',
+    voice,
+    new AbortController().signal,
+    trace(),
+  );
+  assert.equal(clip.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(await clip.text(), 'clip');
+});
+
+test('sin proveedor o credencial no se hacen peticiones externas', async () => {
+  for (const selected of [voice, { ...voice, provider: 'missing' }]) {
+    const { synthesizeVoice } = service(assert.fail, undefined, {});
+    await assert.rejects(
+      synthesizeVoice('Hola', selected, new AbortController().signal, trace()),
+      (e) => e.code === 'not-configured',
+    );
+  }
+});
+
+test('rechaza fallos HTTP, formatos distintos, clips vacíos, excesivos y cuerpos interrumpidos', async () => {
+  const replies = [
+    () => new Response('private detail', { status: 429 }),
+    () => new Response('wav', { headers: { 'content-type': 'audio/wav' } }),
+    () => new Response('', { headers: { 'content-type': 'audio/mpeg' } }),
+    () =>
+      new Response(new Uint8Array(1024 * 1024 + 1), {
+        headers: { 'content-type': 'audio/mpeg' },
+      }),
+    () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new Error('broken body'));
+          },
+        }),
+        { headers: { 'content-type': 'audio/mpeg' } },
+      ),
+  ];
+  for (const reply of replies) {
+    const { synthesizeVoice } = service(async () => reply());
+    await assert.rejects(
+      synthesizeVoice('Hola', voice, new AbortController().signal, trace()),
+      (e) => e.code === 'failed',
+    );
+  }
+});
+
+test('cancelar durante la lectura del cuerpo libera el stream y no devuelve audio parcial', async () => {
+  const controller = new AbortController();
+  let cancelled = false;
+  const { synthesizeVoice } = service(
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(stream) {
+            stream.enqueue(new Uint8Array([1]));
+            setImmediate(() => controller.abort());
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        { headers: { 'content-type': 'audio/mpeg' } },
+      ),
+  );
+  await assert.rejects(
+    synthesizeVoice('Hola', voice, controller.signal, trace()),
+    (e) => e.code === 'failed',
+  );
+  assert.equal(cancelled, true);
+});
