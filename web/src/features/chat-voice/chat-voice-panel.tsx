@@ -126,12 +126,13 @@ export function ChatVoicePanel({
     setError('');
     setPreviewStatus('');
     try {
-      const query = new URLSearchParams({
-        text: fishPhrase.trim().replace(/\s+/g, ' '),
-        source: '1',
-      });
-      const response = await fetch(`/api/chat-voice/pj?${query}`, {
+      const response = await fetch('/api/chat-voice/pj', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: fishPhrase.trim().replace(/\s+/g, ' '),
+          source: true,
+        }),
         signal: AbortSignal.timeout(20_000),
       });
       if (response.status === 409) {

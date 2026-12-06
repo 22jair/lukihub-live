@@ -1,4 +1,5 @@
 import { parseAudienceRule } from '../../../web/public/shared/live-audience.mjs';
+import { isPjTraceId } from '../../../web/public/shared/chat-voices.mjs';
 import { RequestError } from '../errors.mjs';
 
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -137,10 +138,14 @@ class AccountController {
     }
     if (action === 'emote-pj-preview') {
       if (payload === undefined) return { id, audioReady };
-      if (typeof payload?.clipId !== 'string' || !uuid.test(payload.clipId)) {
+      if (
+        typeof payload?.clipId !== 'string' ||
+        !uuid.test(payload.clipId) ||
+        !isPjTraceId(payload.traceId)
+      ) {
         throw new RequestError('Prueba de audio invalida.', 400);
       }
-      session.testChatVoice(payload.clipId);
+      session.testChatVoice(payload.clipId, payload.traceId);
       return { audioReady };
     }
     if (action === 'emote-simulate') {

@@ -157,6 +157,8 @@ test('Aplicación: al sincronizar distingue un LIVE conectado sin ID de creador'
 });
 
 test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nuevos', async (t) => {
+  const traces = [];
+  t.mock.method(console, 'info', (line) => traces.push(JSON.parse(line)));
   const connector = new FakeConnector();
   const system = setup(async () => connector);
   t.after(() => system.app.close());
@@ -264,10 +266,44 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
   connector.emit('chat', { roomId: '', audience: { moderator: true }, event: pjComment });
   const delivery = audio.messages.at(-1);
   assert.equal(delivery.type, 'audio-pj-live');
-  assert.equal(
-    JSON.parse(Buffer.from(delivery.ticket.split('.')[0], 'base64url'))[2],
-    pjComment.text,
+  const [, traceId, text] = JSON.parse(
+    Buffer.from(delivery.ticket.split('.')[0], 'base64url'),
   );
+  assert.equal(text, pjComment.text);
+  assert.equal(delivery.traceId, traceId);
+  assert.deepEqual(
+    traces
+      .filter((trace) => trace.traceId === traceId)
+      .map(({ stage, outcome }) => [stage, outcome]),
+    [
+      ['comment', 'received'],
+      ['audience', 'allowed'],
+      ['ticket', 'issued'],
+    ],
+  );
+  const denied = audio.messages.find((message) => message.type === 'audio-pj-diagnostic');
+  assert.deepEqual(
+    traces
+      .filter((trace) => trace.traceId === denied.traceId)
+      .map(({ stage, outcome }) => [stage, outcome]),
+    [
+      ['comment', 'received'],
+      ['audience', 'denied'],
+    ],
+  );
+  assert.equal(JSON.stringify(traces).includes(pjComment.text), false);
+  assert.equal(JSON.stringify(traces).includes(delivery.ticket), false);
+
+  const preview = { clipId: randomUUID(), traceId: randomUUID() };
+  const withoutTrace = await browser.command('/emote-pj-preview', {
+    payload: { clipId: preview.clipId },
+  });
+  assert.equal(withoutTrace.code, 400);
+  assert.equal(audio.messages.at(-1), delivery);
+  const manual = await browser.command('/emote-pj-preview', { payload: preview });
+  assert.equal(manual.code, 200);
+  assert.deepEqual(audio.messages.at(-1), { type: 'audio-pj-preview', ...preview });
+
   await browser.command('/disconnect');
   emit('fan_late', { fanLevel: 20 });
   assert.equal(received(second).length, 5);
