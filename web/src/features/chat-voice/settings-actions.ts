@@ -12,7 +12,7 @@ type SaveResult =
 
 export async function saveChatVoiceAudience(
   input: AudienceRule,
-  voice: 'browser' | 'paisana_jacinta' = 'browser',
+  voice: 'browser' | 'paisana_jacinta' | 'homero_simpson' = 'browser',
 ): Promise<SaveResult> {
   const auth = await getLiveAccess();
   if (auth.status !== 'active') {
@@ -23,7 +23,7 @@ export async function saveChatVoiceAudience(
   }
 
   const rule = parseAudienceRule(input?.audience, input?.minimumFanLevel);
-  if (!rule || (voice !== 'browser' && voice !== 'paisana_jacinta')) {
+  if (!rule || (voice !== 'browser' && voice !== 'paisana_jacinta' && voice !== 'homero_simpson')) {
     return {
       status: 'error',
       message: 'Elige una audiencia y un nivel de Quiéreme válidos.',

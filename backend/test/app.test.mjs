@@ -255,7 +255,7 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
   emit('mod', { moderator: true });
   emit('fan1', { fanLevel: 1 });
   assert.deepEqual(received(second).at(-1), { ...comment, username: 'fan1' });
-  const pjComment = { ...comment, text: '!pj Hola Ari' };
+  const pjComment = { ...comment, text: '!vpj Hola Ari' };
   connector.emit('chat', { roomId: '', audience: { fanLevel: 2 }, event: pjComment });
   assert.equal(received(second).length, 5);
   assert.equal(

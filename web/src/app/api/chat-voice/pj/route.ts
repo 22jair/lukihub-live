@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { pjTraceHeader, tracePj } from '../../../../../public/shared/chat-voices.mjs';
+import { getFishVoice, pjTraceHeader, tracePj } from '../../../../../public/shared/chat-voices.mjs';
 import { synthesizePaisanaJacinta } from '../../../../features/chat-voice/fish-audio';
 import { getAppOrigin } from '../../../../features/auth/config';
 import { getSpokenText } from '../../../../features/chat-voice/comments';

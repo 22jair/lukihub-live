@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   isPjTraceId,
-  paisanaJacintaPrefix,
+  fishVoicePrefix,
+  getFishVoice,
 } from '../../../public/shared/chat-voices.mjs';
 import { getSpokenText } from './comments';
 
@@ -9,7 +10,7 @@ const used = new Map<string, number>();
 const lastPlayed = new Map<string, number>();
 
 type TicketResult =
-  | { traceId: string; text: string }
+  | { traceId: string; text: string; referenceId: string }
   | {
       traceId: string;
       reason: 'expired' | 'invalid-text' | 'replayed' | 'cooldown' | 'busy';
@@ -38,10 +39,11 @@ export function redeemLivePjTicket(session: string, ticket: string): TicketResul
     if (!isPjTraceId(traceId) || !Number.isSafeInteger(issued) || issued > now)
       return null;
     if (now - issued >= 30_000) return { traceId, reason: 'expired' };
-    if (typeof comment !== 'string' || !paisanaJacintaPrefix.test(comment))
+    const match = typeof comment === 'string' && fishVoicePrefix.exec(comment);
+    if (!match)
       return { traceId, reason: 'invalid-text' };
     const spoken = getSpokenText(
-      comment.replace(paisanaJacintaPrefix, '!voz '),
+      comment.replace(fishVoicePrefix, '!voz '),
       'command',
     );
     if (!spoken) return { traceId, reason: 'invalid-text' };
@@ -52,7 +54,8 @@ export function redeemLivePjTicket(session: string, ticket: string): TicketResul
     if (used.size >= 1024) return { traceId, reason: 'busy' };
     used.set(signature, issued + 30_000);
     lastPlayed.set(session, now + 8_000);
-    return { traceId, text: spoken };
+    const voice = getFishVoice(match[1]);
+    return { traceId, text: spoken, referenceId: voice.referenceId };
   } catch {
     return null;
   }

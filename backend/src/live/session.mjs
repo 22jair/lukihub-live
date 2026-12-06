@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  paisanaJacintaPrefix,
+  fishVoicePrefix,
+  getFishVoice,
+  homeroSimpson,
   tracePj,
 } from '../../../web/public/shared/chat-voices.mjs';
 import { allowsAudience } from '../../../web/public/shared/live-audience.mjs';
@@ -116,12 +118,12 @@ class LiveSession {
     this.#publish({ type: 'audio-rules-changed' });
   }
 
-  setChatAudience(rule, revision, pjRule = null) {
+  setChatAudience(rule, revision, pjRule = null, hsRule = null) {
     if (this.#chatAudience && revision <= this.#chatAudience.revision) {
       return;
     }
     const wasConfigured = this.#chatAudience !== null;
-    this.#chatAudience = { rule, revision, pjRule };
+    this.#chatAudience = { rule, revision, pjRule, hsRule };
     if (wasConfigured) {
       this.#publish({ type: 'chat-audience-changed' });
     }
@@ -265,7 +267,8 @@ class LiveSession {
       return;
     }
 
-    const isPj = paisanaJacintaPrefix.test(event.text);
+    const command = fishVoicePrefix.exec(event.text)?.[1];
+    const isPj = Boolean(command);
     const toAudio = isPj && this.#hasAudioSource();
     const traceId = isPj ? randomUUID() : undefined;
     tracePj('live', traceId, 'comment', 'received');
@@ -274,7 +277,11 @@ class LiveSession {
       return;
     }
 
-    const rule = isPj ? this.#chatAudience?.pjRule : this.#chatAudience?.rule;
+    const rule = command
+      ? getFishVoice(command).key === homeroSimpson.key
+        ? this.#chatAudience?.hsRule
+        : this.#chatAudience?.pjRule
+      : this.#chatAudience?.rule;
     if (
       !rule ||
       !allowsAudience(rule, scopeViewerAudience(audience, attempt.creatorId))

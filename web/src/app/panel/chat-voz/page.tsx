@@ -26,6 +26,11 @@ export default async function ChatVoicePage() {
               }
             : null
         }
+        initialHsAudience={
+          settings
+            ? { audience: settings.hsAudience, minimumFanLevel: settings.hsMinimumFanLevel }
+            : null
+        }
         initialAudience={
           settings
             ? { audience: settings.audience, minimumFanLevel: settings.minimumFanLevel }
