@@ -6,7 +6,7 @@ import { getAppOrigin } from '../../../features/auth/config';
 import { createServerAuthClient } from '../../../features/auth/server';
 import { controlBackend, LiveControlError } from '../../../features/live/backend-control';
 import type { LiveAccount } from '../../../features/live/backend-control';
-import { ensureJarRuntime } from '../../../features/live/jar-runtime';
+import { ensureLiveRuntime } from '../../../features/live/runtime';
 import { isLinkId } from '../../../features/live/links';
 import { getLiveAccess } from '../../../features/live/lifecycle';
 import {
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
     const form = await readForm(request);
     const action = form.get('action');
     if (action === 'initialize') {
-      await ensureJarRuntime(access.account, request.signal);
+      await ensureLiveRuntime(access.account, request.signal);
       return json({ ok: true });
     }
     if (action === 'simulate') {

@@ -18,7 +18,7 @@ La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credencia
 | src/features/live/backend-control.ts         | Órdenes firmadas de servidor a servidor.                            |
 | src/features/live/settings-repository.ts     | Configuración guardada por cuenta mediante RLS.                     |
 | src/features/live/links-repository.ts        | Enlace permanente y publicación condicionada a login/versión.       |
-| src/features/live/jar-runtime.ts             | Obtiene y publica el runtime de la cuenta sin conectar TikTok.      |
+| src/features/live/runtime.ts                 | Prepara el runtime común del panel, Jarra y Sonidos.                 |
 | src/features/live/use-live-session.ts        | Estado del panel, comandos, errores y limpieza de recursos.         |
 | src/features/live/api.ts                     | Transporte autenticado a Next y URL del WebSocket de lectura.       |
 | src/features/live/browser-session.ts         | Obtiene solo id y viewToken desde Next.                             |

@@ -4,7 +4,7 @@ import {
   LiveControlError,
 } from '../../../../../features/live/backend-control';
 import { getLiveAccess } from '../../../../../features/live/lifecycle';
-import { ensureJarRuntime } from '../../../../../features/live/jar-runtime';
+import { ensureLiveRuntime } from '../../../../../features/live/runtime';
 import { readControlBody } from '../../../../../features/live/control-request';
 import { normalizeTikTokUsername } from '../../../../../features/live/settings';
 import { getChatVoiceSettings } from '../../../../../features/chat-voice/settings-repository';
@@ -49,7 +49,7 @@ export async function POST(
     );
   }
   try {
-    await ensureJarRuntime(access.account, request.signal);
+    await ensureLiveRuntime(access.account, request.signal);
     if (command === 'connect') {
       const settings = await getChatVoiceSettings(access.account.userId).catch(
         () => null,

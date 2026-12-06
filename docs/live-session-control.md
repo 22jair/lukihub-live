@@ -25,7 +25,7 @@ La fuente no necesita cookies de Google: se puede enviar su URL privada a LIVE S
 | web/src/features/live/lifecycle.ts                                    | Consulta, activa y termina el login vigente usando RPC de Supabase.                                                     |
 | web/src/features/live/backend-control.ts                              | Firma las órdenes internas de Next a Node con HMAC y tiempo de emisión.                                                 |
 | web/src/app/api/live/commands/[command]/route.ts                      | Verifica origen y login antes de conectar, desconectar, simular o vaciar. No confía en una cuenta enviada en el cuerpo. |
-| web/src/features/live/jar-runtime.ts                                  | Obtiene la sesión temporal de esa cuenta y la publica solo si sigue vigente su versión.                                 |
+| web/src/features/live/runtime.ts                                      | Obtiene la sesión temporal de esa cuenta y actualiza el vínculo si cambian sus credenciales.                            |
 | backend/src/live/account-controller.mjs                               | Mantiene una sesión de eventos por cuenta, rechaza versiones anteriores y retira proveedores anteriores.                |
 | backend/src/security/control-proof.mjs                                | Verifica firma y ventana de 30 segundos. El secreto nunca llega al navegador.                                           |
 | backend/src/realtime/events-gateway.mjs                               | Autoriza lectura, revoca sockets y omite el historial con replay=0.                                                     |
