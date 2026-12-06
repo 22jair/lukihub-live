@@ -111,7 +111,9 @@ sequenceDiagram
 
 ## Agregar una voz de un proveedor existente
 
-Agregar una entrada a `chatVoices`, por ejemplo:
+Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su página de Fish Audio):
+
+La integración ya incluye Stitch con `!vst Hola`, usando `b7bf6ab569ee48b4ba9d1e98c3767ab9` como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
 ```js
 { key: 'nueva_voz', command: 'vnueva', label: 'Nueva voz', provider: 'fish', voiceId: 'ID_O_HASH_DEL_PROVEEDOR' },
