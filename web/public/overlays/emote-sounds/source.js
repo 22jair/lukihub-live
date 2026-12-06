@@ -28,13 +28,16 @@ const stickerResults = {
   queued: 'Audio enviado al reproductor.',
 };
 
+const INITIAL_RETRY_MS = 1000;
+const MAX_RETRY_BASE_MS = 8000;
+
 let socket;
 let active = false;
 let ready = false;
 let disposed = false;
 let timer;
 let reading;
-let delay = 1000;
+let delay = INITIAL_RETRY_MS;
 let runtime;
 let refreshTimer;
 let testRule;
@@ -115,8 +118,9 @@ function reconnect() {
   reset();
   if (!debug.hidden) liveStatus.textContent = 'Comprobando la conexión con TikTok LIVE.';
   clearTimeout(timer);
-  timer = setTimeout(connect, delay);
-  delay = Math.min(delay * 2, 10_000);
+  // El margen de hasta 25 % evita que varias fuentes reintenten juntas.
+  timer = setTimeout(connect, delay * (1 + Math.random() * 0.25));
+  delay = Math.min(delay * 2, MAX_RETRY_BASE_MS);
 }
 
 async function refreshRules(initial = false) {
@@ -168,7 +172,11 @@ function handleMessage(message) {
   } catch {
     return;
   }
+  if (!data) return;
   if (data.type === 'audio-source') {
+    if (typeof data.active !== 'boolean') return;
+    // Un upgrade puede terminar en 4401. Solo el canal autorizado confirma la sesión.
+    delay = INITIAL_RETRY_MS;
     reset();
     active = data.active;
     if (active) void refreshRules(true);
@@ -246,14 +254,26 @@ async function connect() {
     runtime = data.session;
     const nextSocket = new WebSocket(endpoint);
     socket = nextSocket;
-    nextSocket.onopen = () => {
-      delay = 1000;
+    nextSocket.onmessage = (message) => {
+      if (!disposed && nextSocket === socket) handleMessage(message);
     };
-    nextSocket.onmessage = handleMessage;
     nextSocket.onerror = () => nextSocket.close();
-    nextSocket.onclose = () => {
+    nextSocket.onclose = (event) => {
       if (disposed || nextSocket !== socket) return;
-      describe('Fuente desconectada. Reintentando…');
+      socket = undefined;
+      if (event.code === 4403) {
+        reset();
+        if (!debug.hidden) liveStatus.textContent = 'Conexión de la fuente rechazada.';
+        describe(
+          'El servidor rechazó el origen de esta fuente. Revisa la configuración.',
+        );
+        return;
+      }
+      describe(
+        event.code === 4401
+          ? 'La sesión de audio venció. Buscando una nueva con el mismo enlace.'
+          : 'Fuente desconectada. Reintentando…',
+      );
       reconnect();
     };
   } catch {
@@ -265,10 +285,12 @@ window.addEventListener('pagehide', () => {
   disposed = true;
   clearTimeout(timer);
   reset();
-  socket?.close();
+  const previousSocket = socket;
+  socket = undefined;
+  previousSocket?.close();
 });
 window.addEventListener('pageshow', (event) => {
-  if (!event.persisted) return;
+  if (!event.persisted || !id || !key) return;
   disposed = false;
   void connect();
 });
