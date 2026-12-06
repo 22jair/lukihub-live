@@ -1,19 +1,123 @@
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
   align-items: start;
-  gap: 18px;
+  gap: 20px;
+}
+
+.liveCard {
+  grid-column: 1;
+}
+.browserCard {
+  grid-column: 2;
+}
+.catalogCard {
+  grid-column: 1 / -1;
+}
+
+.sectionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+}
+.eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: #526b55;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.sectionIntro {
+  margin: 8px 0 22px;
+  font-size: 14px;
+}
+.liveBadge {
+  flex: none;
+  border: 1px solid #d8dcd1;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #f5f5ee;
+  color: #556054;
+  font-size: 12px;
+  font-weight: 700;
+}
+.liveBadge[data-active='true'] {
+  border-color: #b4d4b8;
+  background: #e8f5e9;
+  color: #245f37;
+}
+.liveActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin: 18px 0 8px;
+}
+.liveActions button {
+  min-height: 44px;
+}
+.voiceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 22px;
+}
+.voiceGrid .audience {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fafbf7;
+}
+.voiceGrid .audience h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.voiceGrid .audience button {
+  align-self: end;
+}
+.previewSection {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.previewSection .audience {
+  max-width: 650px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.previewSection .audience h3 {
+  margin: 0 0 4px;
+}
+.previewSection .audience label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.previewSection .audience select {
+  min-height: 42px;
+  max-width: 100%;
+  border: 1px solid #bbc5b7;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  font: inherit;
 }
 
 .status {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 20px;
   border-radius: 8px;
   background: #f1f1ea;
   color: #505a4d;
-  padding: 9px 12px;
+  padding: 12px 14px;
   font-size: 14px;
 }
 
@@ -85,6 +189,13 @@
   border-block: 1px solid var(--line);
 }
 
+.liveCard > .audience {
+  margin-top: 24px;
+}
+.liveCard > .audience button {
+  margin-top: 2px;
+}
+
 .audience > p {
   margin: 0;
   font-size: 14px;
@@ -101,5 +212,13 @@
 @media (max-width: 880px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .liveCard,
+  .browserCard,
+  .catalogCard {
+    grid-column: 1;
+  }
+  .voiceGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   }
 }

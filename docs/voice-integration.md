@@ -109,11 +109,13 @@ sequenceDiagram
 
 `!voz` usa la síntesis del navegador y no llama a un proveedor externo. Los comandos del catálogo usan el flujo anterior. Los fallos del proveedor no provocan un cambio silencioso de voz.
 
+En **Chat por voz**, el control principal y el estado de lectura aparecen al inicio. Los ajustes de la voz del navegador están a su lado. Debajo, cada voz del catálogo tiene su propia tarjeta de audiencia y una prueba compartida permite escucharla en el panel o en la fuente de Sonidos. La audiencia de cada voz se guarda de forma independiente.
+
 ## Agregar una voz de un proveedor existente
 
 Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su página de Fish Audio):
 
-La integración ya incluye Stitch con `!vst Hola`, usando `b7bf6ab569ee48b4ba9d1e98c3767ab9` como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
+La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`) y Barney (`!vbn`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
 
 ```js
 { key: 'nueva_voz', command: 'vnueva', label: 'Nueva voz', provider: 'fish', voiceId: 'ID_O_HASH_DEL_PROVEEDOR' },

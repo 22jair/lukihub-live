@@ -22,6 +22,27 @@ export const chatVoices = Object.freeze(
       provider: 'fish',
       voiceId: 'b7bf6ab569ee48b4ba9d1e98c3767ab9',
     },
+    {
+      key: 'goku',
+      command: 'vgk',
+      label: 'Goku',
+      provider: 'fish',
+      voiceId: '9f850ee9ada24b20a6866825eaefd3f8',
+    },
+    {
+      key: 'mickey_mouse',
+      command: 'vmm',
+      label: 'Mickey Mouse',
+      provider: 'fish',
+      voiceId: 'a73c21076a8b47b7a17883ccb8a3e3a4',
+    },
+    {
+      key: 'barney',
+      command: 'vbn',
+      label: 'Barney',
+      provider: 'fish',
+      voiceId: '3c7dc89e37cc4907a7262df3cda01686',
+    },
   ].map((voice) => Object.freeze(voice)),
 );
 const keys = new Map();
