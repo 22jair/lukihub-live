@@ -17,7 +17,7 @@ export const chatVoices = Object.freeze(
     },
     {
       key: 'stitch',
-      command: 'vstitch',
+      command: 'vst',
       label: 'Stitch',
       provider: 'fish',
       voiceId: 'b7bf6ab569ee48b4ba9d1e98c3767ab9',
