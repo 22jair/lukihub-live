@@ -115,7 +115,7 @@ En **Chat por voz**, el control principal y el estado de lectura aparecen al ini
 
 Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su página de Fish Audio):
 
-La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`) y Barney (`!vbn`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
+La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`), Barney (`!vbn`), Keiko Fujimori (`!vkf`), Alberto Fujimori (`!vaf`), El Chavo (`!vchavo`) y Kiko (`!vkiko`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
 
 ```js
 { key: 'nueva_voz', command: 'vnueva', label: 'Nueva voz', provider: 'fish', voiceId: 'ID_O_HASH_DEL_PROVEEDOR' },
