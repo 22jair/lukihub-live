@@ -71,6 +71,8 @@ test('las voces nuevas conservan los IDs y comandos solicitados', () => {
     ['kiko', 'vkiko', 'b6c810ebace844ada275e90cf1aab35c'],
     ['bart_simpson', 'vbs', '8c367f956a4c426c8382cf1517d9dea4'],
     ['bob_esponja', 'vbe', 'd7a0824746854b5f894014f1fee7c83f'],
+    ['porky', 'vporky', '322311dc351c41a098731cd3466dc994'],
+    ['pablo_backyardigans', 'vpb', 'd4d6eb46bce24ae58d247739d01f609a'],
   ]) {
     const selected = getVoiceByCommand(command);
     assert.equal(selected, getChatVoice(key));
