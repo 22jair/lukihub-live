@@ -4,12 +4,13 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
-test('La fuente de prueba distingue un sticker recibido sin regla y permite oír un MP3 guardado', async (t) => {
-  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
-  const audio = new EventTarget();
-  audio.pause = audio.load = audio.removeAttribute = () => {};
-  const played = [];
-  audio.play = async () => played.push(audio.src);
+const sourceScript = readFileSync(
+  join(__dirname, '../public/overlays/emote-sounds/source.js'),
+  'utf8',
+).replace(/^import .*;\r?\n/gm, '');
+const settle = () => new Promise(setImmediate);
+
+function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
   const elements = new Map();
   const debug = {
     querySelector(selector) {
@@ -19,22 +20,8 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
   };
   const window = new EventTarget();
   t.after(() => window.dispatchEvent(new Event('pagehide')));
-  const view = readFileSync(
-    join(__dirname, '../public/overlays/emote-sounds/source.js'),
-    'utf8',
-  );
-  const rules = [
-    {
-      creatorId: 'demo',
-      emoteId: 'demo',
-      path: 'demo.mp3',
-      enabled: true,
-      volume: 65,
-      cooldown: 0,
-    },
-  ];
-  let socket;
-  runInNewContext(view.replace(/^import .*;\r?\n/gm, ''), {
+  const sockets = [];
+  runInNewContext(sourceScript, {
     createClipCache: () => ({ resolve: async (path) => 'blob:' + path, clear() {} }),
     createPlayback,
     location: {
@@ -48,13 +35,47 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
     window,
     document: { querySelector: (selector) => (selector === '#debug' ? debug : audio) },
     WebSocket: class {
-      constructor() {
-        socket = this;
+      constructor(url) {
+        this.url = url;
+        sockets.push(this);
       }
-      close() {}
+      close() {
+        this.closed = true;
+      }
     },
     setTimeout,
     clearTimeout,
+    ...overrides,
+  });
+  return {
+    elements,
+    sockets,
+    window,
+    emit(event) {
+      sockets.at(-1).onmessage({ data: JSON.stringify(event) });
+    },
+  };
+}
+
+test('La fuente de prueba distingue un sticker recibido sin regla y permite oír un MP3 guardado', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  const rules = [
+    {
+      creatorId: 'demo',
+      emoteId: 'demo',
+      path: 'demo.mp3',
+      enabled: true,
+      volume: 65,
+      cooldown: 0,
+    },
+  ];
+  const { elements, emit } = mountSoundSource(t, {
+    createPlayback,
+    audio,
     fetch: async () => ({
       ok: true,
       json: async () => ({
@@ -64,11 +85,7 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
       }),
     }),
   });
-  const settle = () => new Promise(setImmediate);
   await settle();
-  function emit(data) {
-    socket.onmessage({ data: JSON.stringify(data) });
-  }
   emit({ type: 'status', state: 'connected', username: 'ari' });
   emit({ type: 'audio-source', active: true });
   await settle();
@@ -99,6 +116,130 @@ test('La fuente de prueba distingue un sticker recibido sin regla y permite oír
   await settle();
   assert.match(elements.get('#last-sticker').textContent, /20.*Audio enviado/);
   assert.deepEqual(played, ['blob:demo.mp3', 'blob:ari.mp3']);
+});
+
+function mountSoundConnection(t, fetch) {
+  const timers = new Map();
+  const source = mountSoundSource(t, {
+    createPlayback: () => ({
+      setRules() {},
+      stop() {},
+    }),
+    fetch,
+    Math: { min: Math.min, random: () => 0.5 },
+    setTimeout(callback, delay) {
+      const id = Symbol();
+      timers.set(id, { callback, delay });
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+  });
+  return {
+    ...source,
+    timers,
+    async runRetry(expectedDelay) {
+      assert.equal(timers.size, 1);
+      const [id, { callback, delay }] = timers.entries().next().value;
+      assert.equal(delay, expectedDelay);
+      timers.delete(id);
+      callback();
+      await settle();
+    },
+  };
+}
+
+test('Sonidos espacia cierres 4401 tras el upgrade y recupera el mismo enlace privado', async (t) => {
+  let session = 'expired';
+  const requests = [];
+  const source = mountSoundConnection(t, async (url, options) => {
+    requests.push([url.pathname, options.headers.Authorization, options.credentials]);
+    return {
+      ok: true,
+      json: async () => ({ session, token: session + '-token', rules: [] }),
+    };
+  });
+  await settle();
+
+  const delays = [1125, 2250, 4500, 9000, 9000, 9000];
+  for (const [index, delay] of delays.entries()) {
+    const socket = source.sockets.at(-1);
+    socket.onopen?.();
+    source.emit({ type: 'audio-source', active: 'true' });
+    socket.onclose({ code: 4401 });
+    assert.match(source.elements.get('[role="status"]').textContent, /mismo enlace/);
+    if (index === delays.length - 1) session = 'current';
+    await source.runRetry(delay);
+  }
+
+  assert.equal(source.sockets.length, 7);
+  assert.equal(requests.length, 7);
+  for (const request of requests) {
+    assert.deepEqual(request, ['/api/overlay-source/id/sounds', 'Bearer key', 'omit']);
+  }
+  const recovered = source.sockets.at(-1);
+  assert.equal(recovered.url.searchParams.get('session'), 'current');
+  assert.equal(recovered.url.searchParams.get('token'), 'current-token');
+  recovered.onopen?.();
+  source.emit({ type: 'audio-source', active: false });
+  assert.match(source.elements.get('[role="status"]').textContent, /En espera/);
+  assert.equal(source.timers.size, 0);
+  source.emit({ type: 'audio-source', active: true });
+  await settle();
+  assert.match(source.elements.get('[role="status"]').textContent, /Fuente activa/);
+  recovered.onclose({ code: 1006 });
+  await source.runRetry(1125);
+});
+
+test('El canal de Sonidos en espera confirma la sesión y 4403 informa el rechazo de origen', async (t) => {
+  const source = mountSoundConnection(t, async () => ({
+    ok: true,
+    json: async () => ({ session: 'session', token: 'token' }),
+  }));
+  await settle();
+  source.sockets.at(-1).onclose({ code: 4401 });
+  await source.runRetry(1125);
+  source.emit({ type: 'audio-source', active: false });
+  source.sockets.at(-1).onclose({ code: 1006 });
+  await source.runRetry(1125);
+
+  source.sockets.at(-1).onclose({ code: 4403, reason: 'dato no confiable' });
+  assert.match(source.elements.get('[role="status"]').textContent, /rechazó el origen/);
+  assert.doesNotMatch(source.elements.get('[role="status"]').textContent, /no confiable/);
+  assert.equal(source.timers.size, 0);
+});
+
+test('Sonidos cancela la lectura al salir e ignora eventos del socket anterior al restaurar', async (t) => {
+  const response = {
+    ok: true,
+    json: async () => ({ session: 'session', token: 'token' }),
+  };
+  const requests = [];
+  let finish;
+  const source = mountSoundConnection(t, async (_, { signal }) => {
+    requests.push(signal);
+    if (requests.length === 1) return response;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  await settle();
+  const [previous] = source.sockets;
+
+  source.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(previous.closed, true);
+  const restored = Object.assign(new Event('pageshow'), { persisted: true });
+  source.window.dispatchEvent(restored);
+  previous.onmessage({ data: '{"type":"audio-source","active":true}' });
+  previous.onclose({ code: 4401 });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].aborted, false);
+  assert.equal(source.timers.size, 0);
+
+  source.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(requests[1].aborted, true);
+  finish(response);
+  await settle();
+  assert.equal(source.sockets.length, 1);
 });
 
 test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', async () => {
