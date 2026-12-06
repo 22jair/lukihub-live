@@ -93,7 +93,9 @@ export async function POST(request: Request) {
       flow,
       traceId,
     });
-    if (!audio?.body) return new Response(null, { status: 502, headers: traceHeaders });
+    const contentType = audio?.headers.get('Content-Type');
+    if (!audio?.body || !contentType)
+      return new Response(null, { status: 502, headers: traceHeaders });
     if (toSource) {
       const id = storeSourcePreview(runtime.id, await audio.blob(), traceId);
       if (!id) return reply(502, 'delivery', 'preview-unavailable');
@@ -115,7 +117,7 @@ export async function POST(request: Request) {
       return reply(204, 'delivery', 'forwarded');
     }
     return new Response(audio.body, {
-      headers: { ...traceHeaders, 'Content-Type': 'audio/mpeg' },
+      headers: { ...traceHeaders, 'Content-Type': contentType },
     });
   } catch (error) {
     return reply(

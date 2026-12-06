@@ -45,9 +45,10 @@ export async function GET(
         flow: 'live',
         traceId: ticket.traceId,
       });
-      return audio?.body
+      const contentType = audio?.headers.get('Content-Type');
+      return audio?.body && contentType
         ? new Response(audio.body, {
-            headers: { ...headers, 'Content-Type': 'audio/mpeg' },
+            headers: { ...headers, 'Content-Type': contentType },
           })
         : unavailable(502);
     }
@@ -67,7 +68,7 @@ export async function GET(
       );
       if (!preview.audio) return unavailable(404);
       return new Response(preview.audio, {
-        headers: { ...headers, 'Content-Type': 'audio/mpeg' },
+        headers: { ...headers, 'Content-Type': preview.audio.type },
       });
     }
 

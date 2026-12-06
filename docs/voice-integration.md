@@ -1,6 +1,6 @@
 # Integración de voces
 
-El catálogo compartido `web/public/shared/chat-voices.mjs` define las voces. Next.js sintetiza; el backend de LIVE autoriza comentarios y entrega tickets firmados; el navegador y Sonidos reproducen clips MP3. Las credenciales nunca se incluyen en el catálogo.
+El catálogo compartido `web/public/shared/chat-voices.mjs` define las voces. Next.js sintetiza; el backend de LIVE autoriza comentarios y entrega tickets firmados; el navegador y Sonidos reproducen clips de audio validados. Las credenciales nunca se incluyen en el catálogo.
 
 ## Arquitectura y responsabilidades
 
@@ -18,7 +18,7 @@ flowchart LR
   Registry --> Fish["Adaptador Fish"]
   Registry -. "Punto de extensión" .-> Other["Otro adaptador"]
   Secrets["Credenciales del servidor"] --> Service
-  Fish --> External["API externa: MP3 binario"]
+  Fish --> External["API externa: audio binario"]
   Other --> External
   External --> Service
   Service --> Clip["Clip validado: formato, tamaño y plazo"]
@@ -51,11 +51,11 @@ sequenceDiagram
   end
   API->>TTS: Texto, voz registrada y señal de cancelación
   TTS->>Provider: Petición autenticada del adaptador
-  Provider-->>TTS: Audio MP3
+  Provider-->>TTS: Audio en el formato del adaptador
   TTS->>TTS: Validar y leer clip completo
   TTS-->>API: Clip validado
   alt Escuchar en el panel
-    API-->>Panel: 200 y audio/mpeg
+    API-->>Panel: 200 y Content-Type validado
     Panel->>Panel: Reproducir con volumen y velocidad elegidos
   else Probar en Sonidos
     API->>API: Guardar clip temporal ligado al runtime
@@ -91,7 +91,7 @@ sequenceDiagram
     Source->>API: Canjear ticket con credencial de la fuente
     API->>API: Validar sesión, firma, caducidad, repetición y pausa entre voces
     API->>TTS: Resolver voz y sintetizar texto filtrado
-    TTS-->>API: MP3 validado
+    TTS-->>API: Audio validado
     API-->>Source: Audio
     Source->>Source: Reproducir
   else Audiencia permitida y lector del panel activo
@@ -99,7 +99,7 @@ sequenceDiagram
     Panel->>API: Solicitar síntesis por clave de voz
     API->>API: Validar sesión del propietario y límite
     API->>TTS: Sintetizar con adaptador registrado
-    TTS-->>API: MP3 validado
+    TTS-->>API: Audio validado
     API-->>Panel: Audio
     Panel->>Panel: Reproducir
   else No hay fuente ni lector activo
@@ -140,7 +140,7 @@ flowchart TD
 3. Configurar en el servidor la variable indicada por `apiKeyEnv`.
 4. Agregar las voces al catálogo con `provider: 'otro'` y sus respectivos IDs.
 
-El adaptador construye la URL fija, autenticación, cuerpo y parámetros propios de la API. El contrato actual usa una solicitud HTTP que devuelve MP3 binario (`audio/mpeg`); debe solicitar ese formato al proveedor. Una API que devuelva JSON, jobs asíncronos o formatos distintos requiere ampliar el adaptador y su contrato de respuesta; no basta con cambiar una URL.
+El adaptador construye la URL fija, autenticación, cuerpo y parámetros propios de la API. El contrato usa una solicitud HTTP que devuelve audio binario. Cada adaptador declara el MIME esperado en `contentType` (por ejemplo, `audio/mpeg` o `audio/wav`) y solicita ese formato al proveedor. El servicio verifica que la respuesta coincida y conserva ese tipo en el clip; las rutas del panel, LIVE y pruebas en Sonidos lo propagan sin convertirlo a MP3. Fish solicita MP3. El formato elegido debe ser reproducible por el navegador de destino. Una API que devuelva JSON o jobs asíncronos requiere ampliar el adaptador y su contrato de respuesta; no basta con cambiar una URL.
 
 El servicio común controla credenciales, cancelación, 15 segundos para la solicitud y lectura completa, tamaño máximo de 1 MiB, tipo MIME y errores. No reintenta automáticamente: un reintento podría duplicar consumo y un ticket LIVE se canjea una sola vez. Se prueba un segundo adaptador simulado para verificar la independencia del servicio.
 
@@ -155,7 +155,7 @@ La clave permanece en el servidor. El modelo se puede cambiar por entorno; si no
 
 ## API y entrega
 
-`POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y limita solicitudes por cuenta. Devuelve MP3, o 204 cuando lo envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 límite local, 503 configuración ausente, 502 fallo de síntesis o entrega.
+`POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y limita solicitudes por cuenta. Devuelve audio con el `Content-Type` validado por el adaptador, o 204 cuando lo envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 límite local, 503 configuración ausente, 502 fallo de síntesis o entrega.
 
 `/api/chat-voice/pj` sigue funcionando como alias para clientes anteriores, incluidos los cuerpos con `command` o sin voz (voz predeterminada). Los nombres `pj` de cabeceras, eventos y firmas se conservan como identificadores del protocolo existente; ya no seleccionan un personaje ni un proveedor.
 
@@ -192,5 +192,7 @@ Las reglas existentes de Jacinta y Homero se leen de sus columnas anteriores has
 Los clips de prueba y los límites de solicitudes/tickets siguen en memoria del proceso. El despliegue actual requiere una instancia de web o afinidad para recuperar clips; varias réplicas requerirán almacenamiento y límites compartidos. Esta refactorización no añade almacenamiento distribuido.
 
 ## Verificación
+
+`web/test/voice-delivery-types.test.cjs` comprueba con proveedores simulados MP3 y WAV que el panel, la fuente LIVE y la prueba manual en Sonidos conservan tanto el MIME declarado por el adaptador como los bytes del clip. La validación del servicio sigue rechazando formatos distintos del declarado.
 
 Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Las pruebas cubren catálogo, adaptador alternativo, credenciales ausentes, errores HTTP, formato, tamaño, cancelación, generación del panel y reglas nuevas con datos anteriores. Ejecutar además `supabase/tests/live_voice_rules.sql` y `supabase/tests/live_chat_voice_settings.sql` en una base de pruebas con las migraciones aplicadas. Para comprobar voces reales, probar cada voz en el panel y después en la fuente de Sonidos con las credenciales del entorno.
