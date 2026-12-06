@@ -3,19 +3,18 @@ import { controlBackend } from './backend-control';
 import type { LiveAccount } from './backend-control';
 import { parseBrowserSession } from './protocol';
 import type { BrowserSession } from './protocol';
-import { bindJarSession, getOrCreateJarLink } from './links-repository';
+import { publishLiveRuntime } from './links-repository';
 
-export async function ensureJarRuntime(
+export async function ensureLiveRuntime(
   account: LiveAccount,
   signal: AbortSignal,
 ): Promise<BrowserSession> {
-  const link = await getOrCreateJarLink(account.userId);
+  signal.throwIfAborted();
   const session = parseBrowserSession(
     await controlBackend('session', account, undefined, signal),
   );
   if (!session) throw new Error('El backend devolvió una sesión inválida.');
   signal.throwIfAborted();
-  if (!(await bindJarSession(link, session, account.version)))
-    throw new Error('No se pudo publicar la sesión de la jarra.');
+  await publishLiveRuntime(account, session, signal);
   return session;
 }

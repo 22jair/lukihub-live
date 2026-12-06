@@ -137,8 +137,8 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
           pjAudience: 'moderators',
         }),
       },
-      '../../../../../features/live/jar-runtime': {
-        ensureJarRuntime: async (account) => {
+      '../../../../../features/live/runtime': {
+        ensureLiveRuntime: async (account) => {
           calls.push({ account });
         },
       },

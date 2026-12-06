@@ -1,6 +1,6 @@
 import { getAppOrigin } from '../../../../features/auth/config';
 import { getLiveAccess } from '../../../../features/live/lifecycle';
-import { ensureJarRuntime } from '../../../../features/live/jar-runtime';
+import { ensureLiveRuntime } from '../../../../features/live/runtime';
 import { LiveControlError } from '../../../../features/live/backend-control';
 
 const headers = {
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (auth.status !== 'active') {
     return Response.json(
       {
-        error: 'Inicia sesión para preparar tu jarra.',
+        error: 'Inicia sesión para preparar tu sesión de Live.',
         code:
           auth.status === 'unavailable' ? 'LIVE_UNAVAILABLE' : 'LIVE_SESSION_REPLACED',
       },
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const session = await ensureJarRuntime(auth.account, request.signal);
+    const session = await ensureLiveRuntime(auth.account, request.signal);
     return Response.json({ id: session.id, viewToken: session.viewToken }, { headers });
   } catch (error) {
     if (error instanceof LiveControlError && error.code === 'LIVE_SESSION_REPLACED')
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          'No se pudo preparar la jarra. Comprueba que el backend esté iniciado y vuelve a intentar.',
+          'No se pudo preparar Live. Comprueba que el backend esté iniciado y vuelve a intentar.',
       },
       { status: 503, headers },
     );

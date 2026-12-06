@@ -19,7 +19,7 @@ export async function getAccountSession(signal: AbortSignal): Promise<ViewSessio
       );
     const message = (result as { error?: unknown } | null)?.error;
     throw new Error(
-      typeof message === 'string' ? message : 'No se pudo preparar la jarra.',
+      typeof message === 'string' ? message : 'No se pudo preparar la sesión de Live.',
     );
   }
   const session = parseViewSession(result);
