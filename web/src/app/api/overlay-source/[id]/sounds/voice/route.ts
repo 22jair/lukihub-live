@@ -43,7 +43,7 @@ export async function GET(
       const audio = await synthesizePaisanaJacinta(ticket.text, fishKey, request.signal, {
         flow: 'live',
         traceId: ticket.traceId,
-      });
+      }, ticket.referenceId);
       return audio?.body
         ? new Response(audio.body, {
             headers: { ...headers, 'Content-Type': 'audio/mpeg' },

@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const audio = await synthesizePaisanaJacinta(text, key, request.signal, {
       flow,
       traceId,
-    });
+    }, getFishVoice(body?.command === 'vhs' ? 'vhs' : 'vpj').referenceId);
     if (!audio?.body) return new Response(null, { status: 502, headers: traceHeaders });
     if (toSource) {
       const id = storeSourcePreview(runtime.id, await audio.blob(), traceId);
