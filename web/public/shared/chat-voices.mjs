@@ -15,6 +15,13 @@ export const chatVoices = Object.freeze(
       provider: 'fish',
       voiceId: '134d19eda4c64cb0b2a84d93e327be3b',
     },
+    {
+      key: 'stitch',
+      command: 'vstitch',
+      label: 'Stitch',
+      provider: 'fish',
+      voiceId: 'b7bf6ab569ee48b4ba9d1e98c3767ab9',
+    },
   ].map((voice) => Object.freeze(voice)),
 );
 const keys = new Map();
