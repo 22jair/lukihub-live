@@ -1,4 +1,4 @@
--- Run with psql against a disposable database migrated through 20261206030000.
+-- Run with psql against a disposable database migrated through 20261206145635.
 -- The migration and fixture data are rolled back together.
 begin;
 insert into auth.users (id) values
@@ -11,7 +11,7 @@ values
   ('7a8ab205-2b9c-4e8e-82be-4bdb8c78ae02', 'public', 'moderators', null, 'subscribers', null,
    '{"paisana_jacinta":{"audience":"fan_club","minimumFanLevel":50},"new_voice":{"audience":"subscribers","minimumFanLevel":null}}');
 
-\ir ../migrations/20261206040000_retire_character_voice_settings.sql
+\ir ../migrations/20261206145706_retire_character_voice_settings.sql
 
 do $$
 declare rules jsonb;

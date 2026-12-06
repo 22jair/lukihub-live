@@ -189,15 +189,30 @@ sequenceDiagram
   end
 ```
 
-Aplicar en orden `supabase/migrations/20261206030000_generalize_chat_voice_rules.sql` y `supabase/migrations/20261206040000_retire_character_voice_settings.sql` antes de desplegar el nuevo código. Añade `voice_rules` y la RPC `set_live_chat_voice_rule`. La RPC deriva el propietario de `auth.uid()`, respeta RLS, actualiza una clave de forma atómica y usa la revisión existente para sincronizar el backend. Dos formularios guardando distintas voces no sobrescriben sus reglas.
+Aplicar en orden `supabase/migrations/20261206145635_generalize_chat_voice_rules.sql` y `supabase/migrations/20261206145706_retire_character_voice_settings.sql` antes de desplegar el nuevo código. Añade `voice_rules` y la RPC `set_live_chat_voice_rule`. La RPC deriva el propietario de `auth.uid()`, respeta RLS, actualiza una clave de forma atómica y usa la revisión existente para sincronizar el backend. Dos formularios guardando distintas voces no sobrescriben sus reglas.
 
 La segunda migración copia las reglas de las antiguas columnas de personajes a `voice_rules`, conserva las reglas JSON que ya se hubieran guardado y después elimina esas columnas. Ese mapeo histórico existe solo en SQL de migración: el código de ejecución consulta y escribe exclusivamente reglas por clave del catálogo. Una voz sin regla guardada recibe la audiencia restringida predeterminada. Volver al código anterior requiere restaurar el esquema y sincronizar los permisos; no basta con revertir los binarios.
 
 Los clips de prueba y los límites de solicitudes/tickets siguen en memoria del proceso. El despliegue actual requiere una instancia de web o afinidad para recuperar clips; varias réplicas requerirán almacenamiento y límites compartidos. Esta refactorización no añade almacenamiento distribuido.
 
+### Aplicación verificada el 6 de diciembre de 2026
+
+Las dos migraciones se aplicaron al proyecto de pruebas conectado `22jair's Project` (`axjegukjwfiiyfgbnhza`). Los archivos usan las versiones registradas por Supabase:
+
+| Versión | Migración | Resultado |
+| --- | --- | --- |
+| `20261206145635` | `generalize_chat_voice_rules` | Aplicada: mapa de reglas, validación y RPC |
+| `20261206145706` | `retire_character_voice_settings` | Aplicada: conversión de permisos y retiro de columnas |
+
+Se verificó que las dos configuraciones existentes conservan exactamente sus audiencias y niveles: la huella agregada de permisos anterior y posterior coincide. Las cuatro columnas antiguas ya no existen y RLS continúa activo. No quedaron fixtures de las pruebas en la base.
+
+La prueba de conversión `live_voice_settings_migration.sql` pasó en PostgreSQL 17 temporal con datos de prueba, incluido el caso de reglas JSON previamente guardadas. `live_chat_voice_settings.sql` y `live_voice_rules.sql` pasaron tanto allí como en el proyecto Supabase, con rollback de sus fixtures. El servidor temporal se detuvo al finalizar.
+
+La aplicación del esquema no despliega web ni backend. Sigue siendo necesario publicar ambas partes del protocolo genérico y recargar las fuentes abiertas. Para otro entorno, comprobar su historial y aplicar las migraciones que falten antes de desplegar.
+
 ## Verificación
 
-Para verificar la conversión de permisos, ejecutar `supabase/tests/live_voice_settings_migration.sql` con `psql -v ON_ERROR_STOP=1 -f` en una base desechable migrada hasta `20261206030000`. La prueba aplica la migración siguiente dentro de una transacción, verifica que las reglas previas se copian sin sobrescribir el JSON existente y que las columnas de personajes se eliminan, y revierte todo al finalizar.
+Para verificar la conversión de permisos, ejecutar `supabase/tests/live_voice_settings_migration.sql` con `psql -v ON_ERROR_STOP=1 -f` en una base desechable migrada hasta `20261206145635`. La prueba aplica la migración siguiente dentro de una transacción, verifica que las reglas previas se copian sin sobrescribir el JSON existente y que las columnas de personajes se eliminan, y revierte todo al finalizar.
 
 `web/test/voice-delivery-types.test.cjs` comprueba con proveedores simulados MP3 y WAV que el panel, la fuente LIVE y la prueba manual en Sonidos conservan tanto el MIME declarado por el adaptador como los bytes del clip. La validación del servicio sigue rechazando formatos distintos del declarado.
 

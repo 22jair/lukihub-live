@@ -23,3 +23,9 @@ Ejecutarlos como administrador en SQL Editor o con la conexión administrativa. 
 La migración de control de sesiones revoca UPDATE directo de las credenciales del enlace. Desplegar web y backend nuevos juntos; el cliente anterior no es compatible con ese cambio de permisos.
 
 Flujo y limitaciones: [../docs/live-session-control.md](../docs/live-session-control.md).
+
+## Voces del catálogo
+
+Las versiones `20261206145635` y `20261206145706` se aplicaron al proyecto de pruebas conectado el 6 de diciembre de 2026. Las audiencias se guardan en `live_chat_voice_settings.voice_rules` y se actualizan mediante `set_live_chat_voice_rule`, con RLS por propietario. Las reglas específicas anteriores se migraron y sus columnas se retiraron.
+
+La [guía de voces](../docs/voice-integration.md#aplicación-verificada-el-6-de-diciembre-de-2026) registra el resultado y las comprobaciones de conservación de permisos. `tests/live_chat_voice_settings.sql` y `tests/live_voice_rules.sql` se ejecutaron en Supabase con rollback; la prueba de conversión `tests/live_voice_settings_migration.sql` se ejecutó en un PostgreSQL 17 temporal antes de aplicar los cambios remotos. Este último test requiere una base desechable migrada hasta la versión `20261206145635` y usa `\ir`, por lo que debe ejecutarse con psql.
