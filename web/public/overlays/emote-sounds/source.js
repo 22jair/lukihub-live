@@ -50,8 +50,10 @@ async function readSource(signal, clip) {
   );
   const headers = { Authorization: `Bearer ${key}` };
   const voice = clip?.startsWith('pj:') || clip?.startsWith('pj-live:');
-  if (voice) headers[pjClipHeader] = clip;
-  else if (clip) endpoint.searchParams.set('clip', clip);
+  if (voice) {
+    endpoint.pathname += '/voice';
+    headers[pjClipHeader] = clip;
+  } else if (clip) endpoint.searchParams.set('clip', clip);
   const response = await fetch(endpoint, {
     headers,
     cache: 'no-store',

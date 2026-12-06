@@ -118,7 +118,29 @@ test('!pj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simul
   let owner = 'owner';
   let fishStatus = 200;
   let sent;
+  let capabilityCalls = 0;
+  let manifestCalls = 0;
   t.mock.method(console, 'info', (line) => traces.push(JSON.parse(line)));
+  const sourceModule = {
+    signSourceClip: async (id, suppliedKey, path) => {
+      assert.equal(id, linkId);
+      assert.equal(suppliedKey, key);
+      assert.equal(path, emotePath);
+      return emoteUrl;
+    },
+    resolveAudioSource: async (id, suppliedKey) => {
+      manifestCalls++;
+      assert.equal(id, linkId);
+      assert.equal(suppliedKey, key);
+      return { session: runtime, rules: [] };
+    },
+    resolveAudioCapability: async (id, suppliedKey) => {
+      capabilityCalls++;
+      assert.equal(id, linkId);
+      assert.equal(suppliedKey, key);
+      return { session: runtime };
+    },
+  };
   const { load: loadRoutes } = createModuleLoader(
     {
       Buffer,
@@ -145,25 +167,19 @@ test('!pj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simul
       '../../../../features/live/lifecycle': {
         getLiveAccess: async () => ({ status: 'active', account: { userId: owner } }),
       },
-      '../../../../../features/emote-sounds/source': {
-        signSourceClip: async (id, suppliedKey, path) => {
-          assert.equal(id, linkId);
-          assert.equal(suppliedKey, key);
-          assert.equal(path, emotePath);
-          return emoteUrl;
-        },
-        resolveAudioSource: async (id, suppliedKey) => {
-          assert.equal(id, linkId);
-          assert.equal(suppliedKey, key);
-          return { session: runtime };
-        },
-      },
+      '../../../../../features/emote-sounds/source': sourceModule,
+      '../../../../../../features/emote-sounds/source': sourceModule,
     },
   );
   const { POST } = loadRoutes('../src/app/api/chat-voice/pj/route.ts');
-  const { GET } = loadRoutes('../src/app/api/overlay-source/[id]/sounds/route.ts');
+  const { GET: getSource } = loadRoutes(
+    '../src/app/api/overlay-source/[id]/sounds/route.ts',
+  );
+  const { GET: getVoice } = loadRoutes(
+    '../src/app/api/overlay-source/[id]/sounds/voice/route.ts',
+  );
   const requestSound = (query = '', headers = {}) =>
-    GET(
+    (headers[pjClipHeader] ? getVoice : getSource)(
       new Request(`${origin}/api/overlay-source/${linkId}/sounds${query}`, {
         headers: { Authorization: `Bearer ${key}`, ...headers },
       }),
@@ -179,6 +195,21 @@ test('!pj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simul
   const liveId = randomUUID();
   const ticket = signTicket(secret, runtime, liveId);
   assert.equal((await requestSound(clipQuery('pj-live:' + ticket))).status, 404);
+  assert.equal(
+    (
+      await getSource(
+        new Request(`${origin}/api/overlay-source/${linkId}/sounds`, {
+          headers: {
+            Authorization: `Bearer ${key}`,
+            [pjClipHeader]: 'pj-live:' + ticket,
+          },
+        }),
+        { params: Promise.resolve({ id: linkId }) },
+      )
+    ).status,
+    404,
+  );
+  assert.equal(manifestCalls, 0);
   assert.equal(await (await redeem('pj-live:' + ticket)).text(), 'mp3');
   assert.equal((await redeem('pj-live:' + ticket)).status, 404);
   assert.deepEqual(stages(liveId), [
@@ -205,6 +236,8 @@ test('!pj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simul
   assert.notEqual(manualId, sent.clipId);
   assert.equal((await requestSound(clipQuery('pj:' + sent.clipId))).status, 404);
   assert.equal(await (await redeem('pj:' + sent.clipId)).text(), 'mp3');
+  assert.equal(capabilityCalls, 4);
+  assert.equal(manifestCalls, 0);
   const emote = await requestSound(clipQuery(emotePath));
   assert.equal(emote.status, 200);
   assert.deepEqual(await emote.json(), { url: emoteUrl });
