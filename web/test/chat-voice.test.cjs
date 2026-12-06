@@ -4,8 +4,8 @@ const { createModuleLoader } = require('./load-typescript.cjs');
 const { createHmac, randomUUID } = require('node:crypto');
 const { pjTraceHeader, pjClipHeader } = require('../public/shared/chat-voices.mjs');
 
-function signTicket(secret, session, traceId, issued = Date.now()) {
-  const payload = Buffer.from(JSON.stringify([issued, traceId, '!pj Hola Ari'])).toString(
+function signTicket(secret, session, traceId, issued = Date.now(), comment = '!vpj Hola Ari') {
+  const payload = Buffer.from(JSON.stringify([issued, traceId, comment])).toString(
     'base64url',
   );
   const signature = createHmac('sha256', secret)
@@ -24,7 +24,7 @@ const { load } = createModuleLoader({
 const { getSpokenText } = load('../src/features/chat-voice/comments.ts');
 const { createVoicePlayer } = load('../src/features/chat-voice/player.ts');
 
-test('Sonidos solo sintetiza un !pj firmado, reciente y de su propia sesión', () => {
+test('Sonidos solo sintetiza un !vpj firmado, reciente y de su propia sesión', () => {
   const secret = 'a'.repeat(64);
   const { load: loadTicket } = createModuleLoader({
     Buffer,
@@ -38,6 +38,10 @@ test('Sonidos solo sintetiza un !pj firmado, reciente y de su propia sesión', (
   assert.equal(redeemLivePjTicket('session-b', ticket), null);
   assert.equal(redeemLivePjTicket('session-a', ticket).text, 'Hola Ari');
   assert.equal(redeemLivePjTicket('session-a', ticket).reason, 'replayed');
+  const homero = signTicket(secret, 'session-c', traceId, Date.now(), '!VHS Hola Ari');
+  assert.equal(redeemLivePjTicket('session-c', homero).referenceId, '134d19eda4c64cb0b2a84d93e327be3b');
+  const retired = signTicket(secret, 'session-d', traceId, Date.now(), '!pj Hola Ari');
+  assert.equal(redeemLivePjTicket('session-d', retired).reason, 'invalid-text');
   const expired = signTicket(secret, 'session-a', traceId, Date.now() - 30_000);
   assert.equal(redeemLivePjTicket('session-a', expired).reason, 'expired');
 });
@@ -57,7 +61,7 @@ test('la prueba en Sonidos se entrega una vez y solo a la sesión de origen', ()
   assert.equal(takeSourcePreview('session-a', id), null);
 });
 
-test('!pj solicita el modelo gratuito y solo el texto de la frase', async () => {
+test('!vpj solicita el modelo gratuito y solo el texto de la frase', async () => {
   const origin = 'http://localhost:3000';
   let calls = 0;
   const { load: loadRoute } = createModuleLoader(
@@ -106,7 +110,7 @@ test('!pj solicita el modelo gratuito y solo el texto de la frase', async () => 
   assert.equal(calls, 1);
 });
 
-test('!pj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simulado', async (t) => {
+test('!vpj correlaciona el canje LIVE y el envío manual a Sonidos con Fish simulado', async (t) => {
   const origin = 'https://live.example.test';
   const secret = 'a'.repeat(64);
   const linkId = randomUUID();

@@ -1,7 +1,7 @@
 import { getSpokenText } from './comments';
 import type { ChatComment, ReadingMode } from './comments';
 import {
-  paisanaJacintaPrefix,
+  fishVoicePrefix,
   pjTraceHeader,
   tracePj,
 } from '../../../public/shared/chat-voices.mjs';
@@ -17,7 +17,7 @@ interface PendingSpeech {
   settings: VoiceSettings;
   queuedAt: number;
   username?: string;
-  fishAudio?: boolean;
+  fishAudio?: string;
 }
 
 const maxPending = 4;
@@ -145,7 +145,7 @@ export function createVoicePlayer({
       const response = await fetch('/api/chat-voice/pj', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: speech.text }),
+        body: JSON.stringify({ text: speech.text, command: speech.fishAudio }),
         signal: controller.signal,
       });
       if (!response.ok) {
@@ -188,8 +188,8 @@ export function createVoicePlayer({
   }
 
   function enqueue(comment: ChatComment, mode: ReadingMode, settings: VoiceSettings) {
-    const fishCommand = paisanaJacintaPrefix;
-    const fishAudio = fishCommand.test(comment.text);
+    const fishCommand = fishVoicePrefix;
+    const fishAudio = fishCommand.exec(comment.text)?.[1].toLowerCase();
     const text = fishAudio
       ? getSpokenText(comment.text.replace(fishCommand, '!voz '), 'command')
       : getSpokenText(comment.text, mode);
@@ -230,7 +230,7 @@ export function createVoicePlayer({
     const spoken = getSpokenText(`!voz ${text}`, 'command');
     if (!spoken) return false;
     clear();
-    play({ text: spoken, settings, queuedAt: now(), fishAudio: true });
+    play({ text: spoken, settings, queuedAt: now(), fishAudio: 'vpj' });
     return true;
   }
 

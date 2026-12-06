@@ -5,6 +5,7 @@ export async function synthesizePaisanaJacinta(
   key: string,
   signal: AbortSignal,
   trace: { flow: 'live' | 'manual-source' | 'panel'; traceId: string },
+  referenceId: string = paisanaJacinta.referenceId,
 ) {
   const { flow, traceId } = trace;
   const timeout = AbortSignal.timeout(12_000);
@@ -19,7 +20,7 @@ export async function synthesizePaisanaJacinta(
       },
       body: JSON.stringify({
         text,
-        reference_id: paisanaJacinta.referenceId,
+        reference_id: referenceId,
         format: 'mp3',
       }),
       signal: AbortSignal.any([signal, timeout]),

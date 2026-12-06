@@ -89,7 +89,8 @@ class AccountController {
       if (!rule || !Number.isSafeInteger(revision) || revision < 0) {
         throw new RequestError('Audiencia de chat no valida.', 400);
       }
-      session.setChatAudience(rule, revision, pjRule);
+      const hsRule = parseAudienceRule(payload?.hsAudience, payload?.hsMinimumFanLevel);
+      session.setChatAudience(rule, revision, pjRule, hsRule);
       return { id: credentials.id, chatToken };
     }
     if (action === 'connect') {

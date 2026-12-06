@@ -251,7 +251,7 @@ test('Sonidos cancela la lectura al salir e ignora eventos del socket anterior a
   assert.equal(source.sockets.length, 1);
 });
 
-test('Sonidos distingue reproducción de !pj LIVE y bloqueo de la prueba manual', async (t) => {
+test('Sonidos distingue reproducción de !vpj LIVE y bloqueo de la prueba manual', async (t) => {
   const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
   const { createClipCache } =
     await import('../public/overlays/emote-sounds/clip-cache.js');
