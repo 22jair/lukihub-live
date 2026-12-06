@@ -60,6 +60,19 @@ test('cada voz del catálogo resuelve su comando; los desconocidos nunca eligen 
   assert.equal(getChatVoice('__proto__'), null);
 });
 
+test('las voces nuevas conservan los IDs y comandos solicitados', () => {
+  for (const [key, command, voiceId] of [
+    ['goku', 'vgk', '9f850ee9ada24b20a6866825eaefd3f8'],
+    ['mickey_mouse', 'vmm', 'a73c21076a8b47b7a17883ccb8a3e3a4'],
+    ['barney', 'vbn', '3c7dc89e37cc4907a7262df3cda01686'],
+  ]) {
+    const selected = getVoiceByCommand(command);
+    assert.equal(selected, getChatVoice(key));
+    assert.equal(selected.provider, 'fish');
+    assert.equal(selected.voiceId, voiceId);
+  }
+});
+
 test('el servicio usa otro adaptador y otro ID sin conocer su API', async () => {
   const { synthesizeVoice } = service(async (url, init) => {
     assert.equal(url, 'https://another.example/tts');

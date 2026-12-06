@@ -182,11 +182,41 @@ export function ChatVoicePanel({
 
   return (
     <div className={styles.grid}>
-      <section className={studio.card} aria-labelledby="lectura-chat">
-        <h2 id="lectura-chat">Lectura en directo</h2>
+      <section
+        className={`${studio.card} ${styles.liveCard}`}
+        aria-labelledby="lectura-chat"
+      >
+        <div className={styles.sectionHeading}>
+          <div>
+            <span className={styles.eyebrow}>01 · En directo</span>
+            <h2 id="lectura-chat">Lectura del chat</h2>
+          </div>
+          <span className={styles.liveBadge} data-active={reader.reading}>
+            {reader.reading ? 'En vivo' : 'En pausa'}
+          </span>
+        </div>
         <div className={styles.status} data-active={reader.reading} role="status">
           {reader.status}
         </div>
+        <div className={styles.liveActions}>
+          <button
+            type="button"
+            className={reader.enabled ? 'secondary-link' : 'primary-link'}
+            disabled={
+              !supported || !initialAudience || (!reader.enabled && savingAudience)
+            }
+            onClick={toggleReader}
+          >
+            {reader.enabled ? 'Detener lectura' : 'Activar lectura'}
+          </button>
+          <Link className={studio.textLink} href={studioConnections}>
+            Revisar conexión
+          </Link>
+        </div>
+        <p className={styles.hint}>
+          Mantén abierta esta pestaña durante el directo. Para que tu audiencia oiga la
+          voz, captura el audio del navegador en LIVE Studio u OBS.
+        </p>
         <div className={styles.field}>
           <label htmlFor="chat-reading-mode">Qué leer</label>
           <select
@@ -234,25 +264,6 @@ export function ChatVoicePanel({
             No pudimos cargar la audiencia. Recarga la página para volver a intentar.
           </p>
         )}
-        <div className={studio.actions}>
-          <button
-            type="button"
-            className={reader.enabled ? 'secondary-link' : 'primary-link'}
-            disabled={
-              !supported || !initialAudience || (!reader.enabled && savingAudience)
-            }
-            onClick={toggleReader}
-          >
-            {reader.enabled ? 'Detener lectura' : 'Activar lectura'}
-          </button>
-          <Link className={studio.textLink} href={studioConnections}>
-            Conexiones
-          </Link>
-        </div>
-        <p className={styles.hint}>
-          Mantén abierta esta pestaña en la PC que transmite. Para que tu audiencia oiga
-          la voz, captura el audio del navegador en LIVE Studio u OBS.
-        </p>
         {last && (
           <p className={styles.last}>
             <strong>Último mensaje leído</strong>
@@ -267,8 +278,15 @@ export function ChatVoicePanel({
         {(error || reader.error) && <p role="alert">{error || reader.error}</p>}
       </section>
 
-      <section className={studio.card} aria-labelledby="voz-chat">
+      <section
+        className={`${studio.card} ${styles.browserCard}`}
+        aria-labelledby="voz-chat"
+      >
+        <span className={styles.eyebrow}>02 · Sonido</span>
         <h2 id="voz-chat">Voz del navegador</h2>
+        <p className={styles.sectionIntro}>
+          Ajusta cómo sonarán los mensajes leídos en este equipo.
+        </p>
         <div className={styles.field}>
           <label htmlFor="chat-voice">Voz</label>
           <select
@@ -325,85 +343,99 @@ export function ChatVoicePanel({
           </button>
         </div>
       </section>
-      <section className={studio.card} aria-labelledby="catalog-voices">
+      <section
+        className={`${studio.card} ${styles.catalogCard}`}
+        aria-labelledby="catalog-voices"
+      >
+        <span className={styles.eyebrow}>03 · Comandos de voz</span>
         <h2 id="catalog-voices">Voces del catálogo</h2>
-        {chatVoices.map((item) => (
-          <VoiceAudienceForm
-            key={item.key}
-            voiceKey={item.key}
-            command={item.command}
-            label={item.label}
-            initialRule={initialVoiceAudiences?.[item.key] ?? null}
-            onPending={reader.stop}
-          />
-        ))}
-        <form
-          className={styles.audience}
-          onSubmit={(event) => {
-            event.preventDefault();
-            setError('');
-            if (player.current?.previewVoice(previewPhrase, settings, previewVoiceKey)) {
-              setPreviewStatus(remotePreviewStatus);
-            } else {
-              setPreviewStatus('');
-              setError('Escribe una frase sin enlaces para probar la voz.');
-            }
-          }}
-        >
-          <h3>Probar una voz</h3>
-          <label htmlFor="preview-voice">Voz</label>
-          <select
-            id="preview-voice"
-            value={previewVoiceKey}
-            disabled={sendingToSource || previewStatus === remotePreviewStatus}
-            onChange={(event) => setPreviewVoiceKey(event.target.value)}
+        <p className={styles.sectionIntro}>
+          Define quién puede usar cada voz en el chat. Los cambios se guardan por
+          separado.
+        </p>
+        <div className={styles.voiceGrid}>
+          {chatVoices.map((item) => (
+            <VoiceAudienceForm
+              key={item.key}
+              voiceKey={item.key}
+              command={item.command}
+              label={item.label}
+              initialRule={initialVoiceAudiences?.[item.key] ?? null}
+              onPending={reader.stop}
+            />
+          ))}
+        </div>
+        <div className={styles.previewSection}>
+          <form
+            className={styles.audience}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setError('');
+              if (
+                player.current?.previewVoice(previewPhrase, settings, previewVoiceKey)
+              ) {
+                setPreviewStatus(remotePreviewStatus);
+              } else {
+                setPreviewStatus('');
+                setError('Escribe una frase sin enlaces para probar la voz.');
+              }
+            }}
           >
-            {chatVoices.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label} · !{item.command}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="voice-phrase">Frase de prueba</label>
-          <input
-            id="voice-phrase"
-            type="text"
-            value={previewPhrase}
-            onChange={(event) => setPreviewPhrase(event.target.value)}
-            maxLength={140}
-            required
-          />
-          <button
-            type="submit"
-            className="secondary-link"
-            disabled={
-              !supported ||
-              reader.enabled ||
-              sendingToSource ||
-              !previewPhrase.trim() ||
-              previewStatus === remotePreviewStatus
-            }
-          >
-            Escuchar voz
-          </button>
-          <button
-            type="button"
-            className="secondary-link"
-            disabled={
-              sendingToSource ||
-              !previewPhrase.trim() ||
-              previewStatus === remotePreviewStatus
-            }
-            onClick={() => void sendVoiceToSource()}
-          >
-            {sendingToSource ? 'Enviando…' : 'Probar en la fuente de Sonidos'}
-          </button>
-        </form>
-        {previewStatus && (
-          <p className={styles.hint} role="status">
-            {previewStatus}
-          </p>
-        )}
+            <h3>Probar una voz</h3>
+            <label htmlFor="preview-voice">Voz</label>
+            <select
+              id="preview-voice"
+              value={previewVoiceKey}
+              disabled={sendingToSource || previewStatus === remotePreviewStatus}
+              onChange={(event) => setPreviewVoiceKey(event.target.value)}
+            >
+              {chatVoices.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label} · !{item.command}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="voice-phrase">Frase de prueba</label>
+            <input
+              id="voice-phrase"
+              type="text"
+              value={previewPhrase}
+              onChange={(event) => setPreviewPhrase(event.target.value)}
+              maxLength={140}
+              required
+            />
+            <button
+              type="submit"
+              className="secondary-link"
+              disabled={
+                !supported ||
+                reader.enabled ||
+                sendingToSource ||
+                !previewPhrase.trim() ||
+                previewStatus === remotePreviewStatus
+              }
+            >
+              Escuchar voz
+            </button>
+            <button
+              type="button"
+              className="secondary-link"
+              disabled={
+                sendingToSource ||
+                !previewPhrase.trim() ||
+                previewStatus === remotePreviewStatus
+              }
+              onClick={() => void sendVoiceToSource()}
+            >
+              {sendingToSource ? 'Enviando…' : 'Probar en la fuente de Sonidos'}
+            </button>
+          </form>
+          {previewStatus && (
+            <p className={styles.hint} role="status">
+              {previewStatus}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   );
