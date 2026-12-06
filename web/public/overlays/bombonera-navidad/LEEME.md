@@ -1,27 +1,18 @@
 # Bombonera de Navidad
 
-Fuente transparente: **600 x 680 px**. Sin tapa, imagenes de tamano fijo (13 x 13 px).
+La fuente tiene fondo transparente, un lienzo de **420 × 680 px** e imágenes de regalo de **13 × 13 px**. El panel de LukiHub Live permite abrir la fuente privada, enviar un regalo de prueba y vaciar la Jarra.
 
-- index.html: overlay limpio con una demostracion inicial.
-- index.html?panel=1: controles de prueba.
-- Anade demo=0 para empezar vacia.
+## Cola y rebose
 
-## Caida y reposo
+Cada evento válido suma su cantidad completa al conteo interno. La escena muestra hasta **8 piezas por evento** y conserva hasta **24 pendientes** en orden de llegada. Entra una pieza nueva cada 100 ms como máximo, con hasta dos pasos de simulación por cuadro.
 
-Los regalos caen, chocan, rebotan brevemente y se quedan donde se asentaron. Cada cuerpo entra en reposo individual y los regalos posteriores no lo empujan ni reorganizan.
+Cuando se cubre la boca o se llega al tope de 600 piezas interiores, los nuevos regalos se desvían al piso. El rebose admite hasta **96 piezas entre el piso y las que están cayendo**. Al alcanzar ese límite, la pieza más antigua del piso cede su espacio. Si todas están cayendo, se omite la nueva pieza visual y se conserva el conteo. El rebose conserva el tamaño de los regalos y los que siguen en reposo mantienen su posición.
 
-No hay una cuota de 500 para el rebose. La capacidad depende del espacio ocupado: al alcanzar la boca de la jarra, los nuevos regalos resbalan por los bordes y se acumulan fisicamente en el piso. Alli tambien quedan en reposo. No desaparecen ni se vacian automaticamente.
+Vaciar cancela las animaciones, descarta la cola y reinicia el conteo. Al recargar, la fuente vuelve a empezar vacía.
 
-La vista muestra solo la jarra y los regalos, sin titulos, mensajes, barra, contador ni porcentaje. El estado interno sigue registrando todos los regalos. Vaciar limpia ambas pilas; recargar tambien reinicia el estado.
+## Código
 
-## Panel y componentes
-
-Llenar hasta la boca acelera la simulacion de caidas. No crea filas ni recoloca los regalos existentes. El numero final puede variar en cada llenado. Probar el rebose anade treinta regalos.
-
-shared/physics.js implementa gravedad, rejilla espacial, colisiones y cuerpos en reposo. El resto de componentes comunes sigue en shared/. Las seis imagenes son muestras originales, no regalos oficiales de TikTok.
-
-API: JarInteractions.execute('drop'), execute('rain'), execute('fill'), execute('overflow'). GiftJar.full indica si el contenido alcanza la boca; count es el total recibido; stored indica cuantos estan dentro; spilled cuantos rebosaron; onFloor cuantos llegaron al piso. No hay propiedad de capacidad numerica fija.
-
-El rebose comprueba nueve franjas a lo ancho de la boca. Espera a cubrir el borde y formar un pequeno monticulo central antes de desviar nuevos regalos. Solo los que superan los laterales salen de la jarra; no se elimina el monticulo. El piso fisico y el dibujado coinciden en y=571, junto al extremo inferior de la base.
-
-El lienzo ahora tiene 600 px de ancho. La jarra conserva sus dimensiones y queda centrada con 90 px extra por cada lado. El piso ocupa todo el ancho y el rebose varía su punto de caida entre la base y los bordes, con velocidad lateral variable. Los regalos asentados no se recolocan.
+- `live.js` lee los eventos y deduplica por ID antes de entregar la cantidad completa.
+- `script.js` administra el conteo, la cola, las animaciones y el dibujo.
+- `shared/physics.js` implementa gravedad, colisiones y reposo.
+- `gifts.js` acepta imágenes de TikTok por HTTPS y usa el regalo local si la imagen falta o falla.

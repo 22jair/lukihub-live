@@ -3,12 +3,17 @@
   const scene = document.querySelector('.jar-scene');
   const container = document.getElementById('gifts');
   const overflowLayer = document.getElementById('overflowGifts');
-  const fx = OverlayEffects;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MAX_VISUALS_PER_EVENT = 8;
+  const MAX_PENDING_VISUALS = 24;
+  const MAX_JAR_BODIES = 600;
+  const MAX_OVERFLOW_VISUALS = 96;
+  const MAX_STEPS_PER_FRAME = 2;
+  const SPAWN_INTERVAL_MS = 100;
   const mouthY = 192,
     bottomY = 520,
     floorY = 571;
   const sceneWidth = 420,
-    jarOffsetX = 0,
     sceneCenter = sceneWidth / 2;
   const openingLeft = 116,
     openingRight = 304;
@@ -16,6 +21,7 @@
   const world = OverlayPhysics.createPile({
     center: 210,
     floor: bottomY,
+    maxBodies: MAX_JAR_BODIES,
     halfWidth(y) {
       if (y < mouthY) return 101 + (mouthY - y) * 0.3;
       if (y < 218) return 91;
@@ -27,20 +33,26 @@
   const floorWorld = OverlayPhysics.createPile({
     center: sceneCenter,
     floor: floorY,
+    maxBodies: MAX_OVERFLOW_VISUALS,
     halfWidth: () => sceneWidth / 2 - 14,
   });
-  let total = 0,
-    spilled = 0,
-    generation = 0,
-    selected = 'rose',
-    frame = null,
-    last = 0,
-    accumulator = 0,
-    disposed = false,
-    preloading = false;
+  let total = 0;
+  let spilled = 0;
+  let generation = 0;
+  let frame = null;
+  let last = null;
+  let accumulator = 0;
+  let disposed = false;
+  let nextSpawnAt = 0;
+  let checkOverflow = false;
+  let surfaceRevision = -1;
+  let profile;
+  const pending = [];
   const overflowAnimations = new Set();
+
   function surfaceProfile() {
-    return lipSamples.map((x) => {
+    if (surfaceRevision === world.revision) return profile;
+    profile = lipSamples.map((x) => {
       let top = bottomY;
       for (const b of world.bodies) {
         if (!b.sleeping) continue;
@@ -50,11 +62,12 @@
       }
       return { x, top, target: mouthY - 22 * Math.max(0, 1 - Math.abs(x - 210) / 92) };
     });
+    surfaceRevision = world.revision;
+    return profile;
   }
-  function surface() {
-    return surfaceProfile().reduce((sum, s) => sum + s.top, 0) / lipSamples.length;
-  }
+
   function isFull() {
+    if (world.bodies.length >= MAX_JAR_BODIES) return true;
     const profile = surfaceProfile();
     // La boca debe estar cubierta y el centro debe formar un pequeno monticulo.
     return (
@@ -62,59 +75,87 @@
       profile.filter((s) => s.top <= s.target).length >= 7
     );
   }
-  function draw() {
-    for (const b of [...world.bodies, ...floorWorld.bodies])
-      b.node.style.transform = `translate(${b.x - b.r}px,${b.y - b.r}px) rotate(${b.angle}rad)`;
+  function drawBody(body) {
+    const { x, y, r, angle } = body;
+    if (x === body.drawnX && y === body.drawnY && angle === body.drawnAngle) return;
+    body.node.style.transform = `translate(${x - r}px,${y - r}px) rotate(${angle}rad)`;
+    body.drawnX = x;
+    body.drawnY = y;
+    body.drawnAngle = angle;
   }
+
   function update() {
-    const level = Math.min(
-      100,
-      Math.max(0, ((bottomY - surface()) / (bottomY - mouthY)) * 100),
-    );
-    scene.classList.toggle('warm', level >= 35);
+    const averageTop =
+      surfaceProfile().reduce((sum, sample) => sum + sample.top, 0) / lipSamples.length;
+    scene.classList.toggle('warm', bottomY - averageTop >= (bottomY - mouthY) * 0.35);
     scene.classList.toggle('full', isFull());
   }
+
   function collectOverflow() {
-    for (const body of [...world.bodies]) {
-      // El monticulo central se conserva; solo salen las piezas que pasan los laterales.
-      if (
+    // El montículo central se conserva. Solo salen las piezas que pasan los laterales.
+    const body = world.bodies.find(
+      (body) =>
         body.y >= mouthY - 45 &&
         body.y <= mouthY + 24 &&
-        (body.x < openingLeft || body.x > openingRight)
-      ) {
-        world.remove(body);
-        spill(body.gift, body).catch(console.error);
-      }
-    }
+        (body.x < openingLeft || body.x > openingRight),
+    );
+    if (!body) return false;
+    world.remove(body);
+    void spill(body.gift, body).catch(console.error);
+    return true;
   }
+
   function loop(time) {
     frame = null;
-    if (disposed || preloading) return;
-    const elapsed = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
-    last = time;
-    accumulator += elapsed;
+    if (disposed) return;
     const tick = world.bodies.length + floorWorld.bodies.length > 120 ? 1 / 30 : 1 / 60;
-    while (accumulator >= tick) {
-      world.step(tick);
-      floorWorld.step(tick);
-      accumulator -= tick;
+    const elapsed = last === null ? tick : (time - last) / 1000;
+    last = time;
+    const maxTime = tick * MAX_STEPS_PER_FRAME;
+    accumulator = Math.min(accumulator + elapsed, maxTime);
+    const revision = world.revision;
+    const jarMoving = world.active > 0;
+    const floorMoving = floorWorld.active > 0;
+    const steps = Math.floor(accumulator / tick);
+    accumulator -= steps * tick;
+    for (let step = 0; step < steps; step++) {
+      if (jarMoving) world.step(tick);
+      if (floorMoving) floorWorld.step(tick);
     }
-    collectOverflow();
-    draw();
-    update();
-    if (world.active || floorWorld.active) frame = requestAnimationFrame(loop);
+
+    checkOverflow = (checkOverflow || (jarMoving && steps > 0)) && collectOverflow();
+    if (pending.length && time >= nextSpawnAt) {
+      const gift = pending.shift();
+      nextSpawnAt = time + SPAWN_INTERVAL_MS;
+      if (isFull()) void spill(gift).catch(console.error);
+      else insert(gift);
+    }
+
+    if (jarMoving && steps) world.bodies.forEach(drawBody);
+    if (floorMoving && steps) floorWorld.bodies.forEach(drawBody);
+    if (revision !== world.revision) update();
+    if (pending.length || checkOverflow || world.active || floorWorld.active) {
+      frame = requestAnimationFrame(loop);
+    }
   }
+
   function wake() {
-    last = 0;
-    if (frame === null && !disposed && !preloading) frame = requestAnimationFrame(loop);
+    if (frame !== null || disposed) return;
+    last = null;
+    accumulator = 0;
+    frame = requestAnimationFrame(loop);
   }
+
   function clear() {
     generation++;
     total = 0;
     spilled = 0;
+    pending.length = 0;
+    nextSpawnAt = 0;
+    checkOverflow = false;
     cancelAnimationFrame(frame);
     frame = null;
-    last = 0;
+    last = null;
     accumulator = 0;
     for (const animation of overflowAnimations) animation.cancel();
     overflowAnimations.clear();
@@ -142,8 +183,7 @@
     node.append(image);
     return node;
   }
-  function insert(gift, defer = false) {
-    if (!gift) return null;
+  function insert(gift) {
     const node = token(gift);
     const body = world.add({
       x: 130 + Math.random() * 160,
@@ -157,24 +197,24 @@
       giftId: gift.id,
       gift,
     });
-    if (!body) return null;
+    if (!body) return;
     container.append(node);
-    total++;
-    if (!defer) {
-      draw();
-      update();
-      wake();
-    }
-    return body;
+    drawBody(body);
   }
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   async function spill(gift, existing = null) {
-    if (!existing) total++;
+    if (floorWorld.bodies.length + overflowAnimations.size >= MAX_OVERFLOW_VISUALS) {
+      const oldest = floorWorld.bodies[0];
+      if (!oldest) {
+        existing?.node.remove();
+        return;
+      }
+      floorWorld.remove(oldest);
+      oldest.node.remove();
+    }
     spilled++;
-    update();
     const currentGeneration = generation;
     const node = existing ? existing.node : token(gift);
-    node.classList.add('overflowing');
     overflowLayer.append(node);
     const side = existing ? (existing.x < 210 ? -1 : 1) : Math.random() < 0.5 ? -1 : 1;
     // Todo el espacio lateral, desde cerca de la base hasta el borde del piso.
@@ -185,7 +225,7 @@
       [
         {
           transform: existing
-            ? `translate(${existing.x + jarOffsetX - gift.radius}px,${existing.y - gift.radius}px) rotate(${existing.angle}rad)`
+            ? `translate(${existing.x - gift.radius}px,${existing.y - gift.radius}px) rotate(${existing.angle}rad)`
             : `translate(${sceneCenter - gift.radius}px,35px) rotate(-15deg)`,
         },
         {
@@ -205,7 +245,7 @@
             'deg)',
         },
       ],
-      { duration: fx.reducedMotion ? 1 : 1700, easing: 'ease-in' },
+      { duration: reducedMotion ? 1 : 1700, easing: 'ease-in' },
     );
     overflowAnimations.add(animation);
     try {
@@ -214,7 +254,7 @@
         node.remove();
         return;
       }
-      floorWorld.add({
+      const body = floorWorld.add({
         x: endX,
         y: 550 + gift.radius,
         r: gift.radius,
@@ -226,7 +266,11 @@
         giftId: gift.id,
         gift,
       });
-      draw();
+      if (!body) {
+        node.remove();
+        return;
+      }
+      drawBody(body);
       wake();
     } catch (error) {
       node.remove();
@@ -236,64 +280,29 @@
       animation.cancel();
     }
   }
-  async function dropTokens(gift, count, immediate = false) {
-    if (!gift || !Number.isInteger(count) || count < 1 || count > 10000) return false;
-    const currentGeneration = generation;
-    let flights = [];
-    for (let i = 0; i < count; i++) {
-      if (generation !== currentGeneration || disposed) break;
-      if (isFull()) flights.push(spill(gift));
-      else insert(gift);
-      if (count <= 20 && i < count - 1)
-        await wait(fx.reducedMotion || immediate ? 0 : 100);
-      else if (i % 20 === 19) {
-        await fx.parallel(flights);
-        flights = [];
-        await wait(fx.reducedMotion ? 0 : 16);
-      }
-    }
-    await fx.parallel(flights);
-    return true;
-  }
-  function drop(id = selected, count = 1) {
-    return dropTokens(
-      JarGifts.find((gift) => gift.id === id),
+
+  function dropLiveGift(event, count = 1) {
+    if (
+      disposed ||
+      !event ||
+      typeof event !== 'object' ||
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      count > 10000
+    )
+      return false;
+
+    total += count;
+    const visuals = Math.min(
       count,
+      MAX_VISUALS_PER_EVENT,
+      MAX_PENDING_VISUALS - pending.length,
     );
-  }
-  function dropLiveGift(event, count = 1, { immediate = false } = {}) {
-    return dropTokens(JarGiftCatalog.fromLiveEvent(event), count, immediate);
-  }
-  async function fill() {
-    if (preloading) return false;
-    preloading = true;
-    cancelAnimationFrame(frame);
-    frame = null;
-    const currentGeneration = generation;
-    try {
-      // Simula caidas reales mas rapido; nunca asigna una cuadricula ni recoloca la pila.
-      let added = 0;
-      while (!isFull() && generation === currentGeneration && !disposed) {
-        const body = insert(JarGifts[Math.floor(Math.random() * JarGifts.length)], true);
-        if (!body) break;
-        for (let step = 0; step < 480 && !body.sleeping; step++) world.step(1 / 60);
-        added++;
-        if (added % 8 === 0) {
-          draw();
-          update();
-          await wait(0);
-        }
-        // Resguardo ante una simulacion defectuosa; no define la capacidad del recipiente.
-        if (added >= 3000)
-          throw new Error('No se pudo completar la simulacion del llenado');
-      }
-      draw();
-      update();
-      return true;
-    } finally {
-      preloading = false;
-      wake();
-    }
+    if (!visuals) return true;
+    const gift = JarGiftCatalog.fromLiveEvent(event);
+    for (let i = 0; i < visuals; i++) pending.push(gift);
+    wake();
+    return true;
   }
   for (let i = 0; i < 15; i++) {
     const x = 129 + i * 11.5,
@@ -315,18 +324,15 @@
     'pagehide',
     () => {
       disposed = true;
-      cancelAnimationFrame(frame);
-      for (const animation of overflowAnimations) animation.cancel();
+      clear();
+      viewport.destroy();
     },
     { once: true },
   );
   update();
   window.GiftJar = {
     scene,
-    viewport,
-    drop,
     dropLiveGift,
-    fill,
     clear,
     get count() {
       return total;
@@ -343,23 +349,12 @@
     get full() {
       return isFull();
     },
-    get surfaceProfile() {
-      return surfaceProfile();
-    },
     geometry: Object.freeze({
       mouthY,
       floorY,
       openingLeft,
       openingRight,
       sceneWidth,
-      jarOffsetX,
     }),
-    getSelected: () => selected,
-    setSelected(id) {
-      if (JarGifts.some((g) => g.id === id)) selected = id;
-    },
-    pause() {},
-    resume() {},
-    highlight() {},
   };
 })();

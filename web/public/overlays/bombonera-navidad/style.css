@@ -188,7 +188,6 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  will-change: transform;
   filter: drop-shadow(0 2px 2px #41223155);
   transform-origin: center;
   pointer-events: none;
@@ -198,12 +197,6 @@ body {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: none;
-}
-.effect-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 12;
   pointer-events: none;
 }
 .snow {

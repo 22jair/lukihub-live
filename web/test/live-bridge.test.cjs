@@ -26,7 +26,7 @@ test('La jarra recibe eventos, conserva cantidades y descarta duplicados', async
       }
     },
     GiftJar: {
-      async dropLiveGift(gift, count) {
+      dropLiveGift(gift, count) {
         drops.push({ ...gift, count });
       },
     },
@@ -86,7 +86,10 @@ test('La jarra recibe eventos, conserva cantidades y descarta duplicados', async
     drops.filter((x) => x.giftId === '9000').reduce((sum, x) => sum + x.count, 0),
     3,
   );
-  assert.ok(drops.every((x) => x.count <= 20));
+  assert.deepEqual(
+    drops.map(({ count }) => count),
+    [25, 3],
+  );
   assert.ok(
     drops
       .filter((x) => x.giftId === '5655')

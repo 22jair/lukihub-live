@@ -39,7 +39,7 @@ export const giftJar = {
   studioName: 'Jarra de regalos',
   studioPath: '/panel/overlays/jarra',
   source: null,
-  preview: '/overlays/bombonera-navidad/index.html?preview=1',
+  preview: '/overlays/bombonera-navidad/index.html',
 } as const satisfies Overlay;
 
 export const overlays = [modTree, giftJar] as const;

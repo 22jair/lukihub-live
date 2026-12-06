@@ -1,166 +1,51 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import styles from './overlay-preview.module.css';
-
-interface PreviewField {
-  label: string;
-  maxLength?: number;
-  choices?: readonly { label: string; value: string }[];
-  getValue: () => string;
-  onChange: (value: string) => void;
-}
-
-interface PreviewControls {
-  actions: readonly { id: string; label: string }[];
-  fields: readonly PreviewField[];
-  run: (action: string) => Promise<boolean>;
-  reset: () => void;
-  resetLabel: string;
-  subscribe: (setBusy: (busy: boolean) => void) => () => void;
-}
 
 interface OverlayPreviewProps {
   src: string;
   name: string;
-  interactive?: boolean;
+  large?: boolean;
   configureFrame?: (frame: Window) => void;
 }
 
 export function OverlayPreview({
   src,
   name,
-  interactive = false,
+  large,
   configureFrame,
 }: OverlayPreviewProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const [controls, setControls] = useState<PreviewControls | null>(null);
-  const [settled, setSettled] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [formVersion, setFormVersion] = useState(0);
-  const eagerPreview = interactive || Boolean(configureFrame);
+  const largePreview = Boolean(large || configureFrame);
 
-  useEffect(() => controls?.subscribe(setBusy), [controls]);
-
-  const readControls = useCallback(() => {
+  const configure = useCallback(() => {
+    const frame = frameRef.current?.contentWindow;
+    if (!frame) return;
     try {
-      const frame = frameRef.current?.contentWindow as
-        | (Window & {
-            OverlayPreviewControls?: PreviewControls;
-          })
-        | null
-        | undefined;
-      if (frame?.location.href === 'about:blank') return;
-      if (frame) configureFrame?.(frame);
-      if (interactive) setControls(frame?.OverlayPreviewControls ?? null);
+      if (frame.location.href !== 'about:blank') configureFrame?.(frame);
     } catch {
-      setControls(null);
+      // Si el iframe no está accesible, conserva su vista inicial.
     }
-    setSettled(true);
-  }, [configureFrame, interactive]);
+  }, [configureFrame]);
 
   useEffect(() => {
-    if (eagerPreview && frameRef.current?.contentDocument?.readyState === 'complete') {
-      readControls();
+    if (configureFrame && frameRef.current?.contentDocument?.readyState === 'complete') {
+      configure();
     }
-  }, [eagerPreview, src, readControls]);
-
-  async function runEffect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!controls || busy) return;
-
-    const values = new FormData(event.currentTarget);
-    const action = String(values.get('effect') ?? '');
-    setError('');
-
-    try {
-      controls.fields.forEach((field, index) => {
-        field.onChange(String(values.get(`field-${index}`) ?? ''));
-      });
-      await controls.run(action);
-    } catch {
-      setError('No pudimos reproducir el efecto. Inténtalo de nuevo.');
-    }
-  }
-
-  function reset() {
-    if (!controls || busy) return;
-    controls.reset();
-    setError('');
-    setFormVersion((version) => version + 1);
-  }
-
-  const effectControls = controls?.actions.length ? (
-    <form key={formVersion} onSubmit={runEffect}>
-      <fieldset disabled={busy}>
-        <label>
-          Efecto
-          <select name="effect">
-            {controls.actions.map((action) => (
-              <option key={action.id} value={action.id}>
-                {action.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {controls.fields.map((field, index) => (
-          <label key={index}>
-            {field.label}
-            {field.choices ? (
-              <select name={`field-${index}`} defaultValue={field.getValue()}>
-                {field.choices.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={`field-${index}`}
-                defaultValue={field.getValue()}
-                maxLength={field.maxLength}
-              />
-            )}
-          </label>
-        ))}
-        <div className={styles.actions}>
-          <button className="primary-link" type="submit">
-            {busy ? 'Reproduciendo…' : 'Probar efecto'}
-          </button>
-          <button className="secondary-link" type="button" onClick={reset}>
-            {controls.resetLabel}
-          </button>
-        </div>
-      </fieldset>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  ) : (
-    <p role="status">
-      {settled
-        ? 'Los controles de prueba no están disponibles.'
-        : 'Cargando la vista previa…'}
-    </p>
-  );
+  }, [configure, configureFrame, src]);
 
   return (
-    <div className={styles.preview} data-large-preview={eagerPreview}>
+    <div className={styles.preview} data-large-preview={largePreview}>
       <div className={styles.stage}>
         <iframe
           ref={frameRef}
           title={`Vista previa de ${name}`}
           src={src}
-          loading={eagerPreview ? 'eager' : 'lazy'}
-          onLoad={eagerPreview ? readControls : undefined}
+          loading={largePreview ? 'eager' : 'lazy'}
+          onLoad={configureFrame ? configure : undefined}
         />
       </div>
-      {interactive && (
-        <div className={styles.controls}>
-          <h2>Probar en la vista previa</h2>
-          {effectControls}
-        </div>
-      )}
     </div>
   );
 }
