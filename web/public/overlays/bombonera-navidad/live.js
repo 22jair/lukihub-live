@@ -33,60 +33,23 @@
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(eventsUrl.hostname);
   if (local && eventsUrl.protocol === 'http:') eventsUrl.port = '4100';
   eventsUrl.protocol = eventsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
-  const pending = new Map();
   const seen = new Set();
   let socket;
   let timer;
   let disposed = false;
   let resolution;
   let socketSession;
-  let running = false;
   let retry = 1000;
   let liveState = 'esperando estado';
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   function report(message) {
     diagnostics.set(message + ' · TikTok: ' + liveState);
-  }
-
-  function enqueue(gift, count, restoring = false) {
-    const key = JSON.stringify([gift.giftId, gift.imageUrl || '']);
-    const queued = pending.get(key);
-    if (queued) {
-      queued.count += count;
-    } else {
-      pending.set(key, { gift, count, restoring });
-    }
-    void drain();
-  }
-
-  async function drain() {
-    if (running) return;
-    running = true;
-
-    try {
-      while (!disposed && pending.size) {
-        const [key, queued] = pending.entries().next().value;
-        const batch = Math.min(queued.count, 20);
-        if (queued.count === batch) pending.delete(key);
-        else queued.count -= batch;
-
-        await GiftJar.dropLiveGift(queued.gift, batch, { immediate: queued.restoring });
-        await wait(queued.restoring ? 0 : 20);
-      }
-    } catch (error) {
-      report('Error al dibujar los regalos. Recarga la fuente.');
-      console.error('No se pudo representar un regalo.', error);
-    } finally {
-      running = false;
-    }
   }
 
   function restoreState(event) {
     // Cada apertura empieza vacia. Solo un vaciado explicito modifica la fuente.
     if (!Array.isArray(event.gifts) || event.gifts.length !== 0) return;
     GiftJar.clear();
-    pending.clear();
     seen.clear();
 
     report('Jarra vaciada. Esperando nuevos regalos.');
@@ -124,7 +87,7 @@
 
     seen.add(event.id);
     if (seen.size > 5000) seen.delete(seen.values().next().value);
-    enqueue(
+    GiftJar.dropLiveGift(
       {
         giftId: String(event.giftId ?? event.id),
         name: String(event.name || 'Regalo'),
@@ -228,10 +191,13 @@
       if (!permanent) retry = 1000;
       report('Conexión abierta.');
     };
-    current.onmessage = receiveEvent;
+    current.onmessage = (event) => {
+      if (socket === current) receiveEvent(event);
+    };
     current.onerror = () => current.close();
     current.onclose = (event) => {
-      if (disposed) return;
+      if (disposed || socket !== current) return;
+      socket = null;
       if (event.code === 4401) {
         if (permanent) {
           scheduleReconnect(
@@ -256,7 +222,6 @@
       disposed = true;
       resolution?.abort();
       clearTimeout(timer);
-      pending.clear();
       socket?.close();
     },
     { once: true },

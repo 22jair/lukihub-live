@@ -26,7 +26,7 @@ export default async function GiftJarPage() {
         </Link>
       </header>
       <div className={styles.overlayDetail}>
-        <OverlayPreview name={overlay.studioName} src={overlay.preview} interactive />
+        <OverlayPreview name={overlay.studioName} src={overlay.preview} large />
         {link ? (
           <GiftJarPanel jarUrl={createPermanentJarUrl(link, getAppOrigin())} />
         ) : (

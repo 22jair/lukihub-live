@@ -32,8 +32,8 @@ function viewer(
         cleared++;
         rendered.length = 0;
       },
-      async dropLiveGift(gift, count, options) {
-        rendered.push({ ...gift, count, immediate: options.immediate });
+      dropLiveGift(gift, count) {
+        rendered.push({ ...gift, count });
       },
     },
     WebSocket: class {

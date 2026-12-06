@@ -68,7 +68,29 @@
       }
     }
     function shake(random=Math.random){for(const b of bodies){b.sleeping=false;b.quiet=0;b.vx+=(random()-.5)*240;b.vy-=90+random()*80;b.spin+=(random()-.5)*2}version++}
-    return {bodies,add,remove,step,shake,clear(){bodies.length=0;version++},maxBodies,get pairChecks(){return pairChecks},get active(){return bodies.filter(b=>!b.sleeping).length}};
+    return {
+      bodies,
+      add,
+      remove,
+      step,
+      shake,
+      clear() {
+        bodies.length = 0;
+        version++;
+      },
+      maxBodies,
+      get pairChecks() {
+        return pairChecks;
+      },
+      get revision() {
+        return version;
+      },
+      get active() {
+        let count = 0;
+        for (const body of bodies) if (!body.sleeping) count++;
+        return count;
+      },
+    };
   }
   window.OverlayPhysics=Object.freeze({createPile});
 })();

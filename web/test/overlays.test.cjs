@@ -118,7 +118,7 @@ class Element {
 
 function load(
   name,
-  { panel = false, reduced = false, search, width = 420, height = 700 } = {},
+  { panel = false, reduced = false, search, width = 420, height = 700, animate } = {},
 ) {
   const file = path.join(root, 'overlays', name, 'index.html');
   const html = fs.readFileSync(file, 'utf8');
@@ -134,14 +134,18 @@ function load(
     createElement: (tag) => new Element(tag),
     createElementNS: (_, tag) => new Element(tag),
   };
-  Element.prototype.animate = function () {
-    return { finished: Promise.resolve(), cancel() {} };
-  };
+  Element.prototype.animate =
+    animate ??
+    function () {
+      return { finished: Promise.resolve(), cancel() {} };
+    };
   const intervals = new Map(),
     scheduled = new Map(),
     listeners = new Map(),
     frames = new Map();
   let nextId = 0;
+  let elapsed = 0;
+  const piles = [];
   const context = {
     document,
     URL,
@@ -207,6 +211,16 @@ function load(
     if (!match[1].endsWith('.js')) continue;
     document.currentScript = { src: pathToFileURL(target).href };
     vm.runInContext(fs.readFileSync(target, 'utf8'), context, { filename: target });
+    if (path.basename(target) === 'physics.js') {
+      const { createPile } = context.OverlayPhysics;
+      context.OverlayPhysics = {
+        createPile(options) {
+          const pile = createPile(options);
+          piles.push(pile);
+          return pile;
+        },
+      };
+    }
   }
   return {
     context,
@@ -215,6 +229,14 @@ function load(
     scheduled,
     listeners,
     frames,
+    piles,
+    async advanceFrame(ms = 100) {
+      elapsed += ms;
+      const callbacks = [...frames.values()];
+      frames.clear();
+      callbacks.forEach((callback) => callback(elapsed));
+      await new Promise(setImmediate);
+    },
   };
 }
 test('Árbol: conserva las fotos y la rotación automática en los enlaces anteriores', () => {
@@ -236,145 +258,187 @@ test('Árbol: conserva las fotos y la rotación automática en los enlaces anter
     assert.equal(cards[1].classList.contains('active'), true);
   }
 });
-for (const reduced of [false, true])
-  test(`Bombonera: llenado fisico, tamano fijo y rebose persistente (reduced=${reduced})`, async () => {
-    const page = load('bombonera-navidad', { search: '?demo=0', reduced });
-    const api = page.context.GiftJar,
-      controller = page.context.JarInteractions;
-    assert.equal(api.count, 0);
-    for (const gift of page.context.JarGifts)
-      assert.ok(fs.existsSync(fileURLToPath(gift.image)));
-    assert.equal(await controller.execute('drop'), true);
-    assert.equal(api.count, 1);
-    const firstGift = page.document.getElementById('gifts').children[0];
-    const originalSize = firstGift.style.width;
-    assert.equal(page.document.getElementById('lid'), null);
-    api.setSelected('heart');
-    await controller.execute('rain');
-    assert.equal(api.count, 9);
-    const tokens = page.document.getElementById('gifts').children;
-    assert.equal(tokens.length, 9);
-    assert.ok(tokens[1].querySelector('img').src.endsWith('corazon.svg'));
-    assert.equal(await controller.execute('shake'), false);
-    assert.equal(api.shake, undefined);
-    assert.equal(api.count, 9);
-    const pending = controller.execute('rain');
-    assert.equal(await controller.execute('drop'), false);
-    await pending;
-    assert.equal(api.count, 17);
-    assert.equal(await api.drop('invalid', 2), false);
-    assert.equal(await api.drop('rose', -1), false);
-    assert.equal(await controller.execute('fill'), true);
-    const filled = api.stored;
-    assert.ok(filled > 17);
-    assert.equal(api.count, filled);
-    assert.equal(api.spilled, 0);
-    assert.equal(api.full, true);
-    assert.ok(
-      api.surfaceProfile.every((sample) => sample.top <= api.geometry.mouthY + 2),
-      'No quedan huecos grandes en la boca al activar el rebose',
-    );
-    assert.ok(
-      api.surfaceProfile.filter((sample) => sample.top <= sample.target).length >= 7,
-      'El contenido forma un monticulo sobre el borde',
-    );
-    assert.equal(
-      api.geometry.floorY,
-      571,
-      'El piso coincide con el extremo inferior de la base',
-    );
-    assert.equal(api.geometry.sceneWidth, 420);
-    assert.equal(
-      api.geometry.jarOffsetX,
-      0,
-      'La jarra conserva su tamano y queda centrada',
-    );
-    assert.equal(page.document.getElementById('gifts').children.length, filled);
-    assert.equal(
-      firstGift.style.width,
-      originalSize,
-      'El tamano del primer regalo no cambia al llenar',
-    );
-    assert.ok(
-      page.document
-        .getElementById('gifts')
-        .children.every((node) => node.style.width === '13px'),
-    );
-    const settled = page.document
-      .getElementById('gifts')
-      .children.map((node) => node.style.transform);
-    await controller.execute('overflow');
-    assert.equal(api.count, filled + 30);
-    assert.equal(api.stored, filled);
-    assert.equal(api.spilled, 30);
-    await api.drop('heart', 70);
-    assert.equal(api.count, filled + 100);
-    assert.equal(api.stored, filled);
-    assert.equal(api.spilled, 100);
-    assert.deepEqual(
-      page.document.getElementById('gifts').children.map((node) => node.style.transform),
-      settled,
-      'El rebose no recoloca la pila',
-    );
-    assert.equal(page.document.getElementById('gifts').children.length, filled);
-    assert.equal(page.document.getElementById('overflowGifts').children.length, 100);
-    assert.equal(api.onFloor, 100);
-    assert.ok(
-      page.document
-        .getElementById('overflowGifts')
-        .children.every((node) => node.style.width === '13px'),
-    );
-    const landings = page.document
-      .getElementById('overflowGifts')
-      .children.map((node) =>
-        Number(node.style.transform.match(/translate\(([-\d.]+)px/)[1]),
-      );
-    const left = landings.filter((x) => x < api.geometry.sceneWidth / 2 - 100),
-      right = landings.filter((x) => x > api.geometry.sceneWidth / 2 + 100);
-    assert.ok(
-      landings.every((x) => x >= 0 && x <= api.geometry.sceneWidth - 13),
-      'El rebose permanece dentro del lienzo compacto',
-    );
-    assert.ok(
-      left.length > 5 && right.length > 5,
-      'El rebose se distribuye por ambos lados',
-    );
-    assert.ok(
-      Math.max(...left) - Math.min(...left) > 35,
-      'Hay caidas a distintas distancias a la izquierda',
-    );
-    assert.ok(
-      Math.max(...right) - Math.min(...right) > 35,
-      'Hay caidas a distintas distancias a la derecha',
-    );
-    for (const id of ['giftCount', 'jarRound', 'fillBar'])
-      assert.equal(page.document.getElementById(id), null);
-    assert.equal(page.document.querySelector('.jar-title'), null);
-    assert.equal(page.document.getElementById('effectLayer').children.length, 0);
-    const realImage = 'https://cdn.example.test/live-gift.png';
-    await api.dropLiveGift(
-      { giftId: 'live-overflow', name: 'Regalo real', imageUrl: realImage },
-      2,
-    );
-    const liveOverflow = page.document.getElementById('overflowGifts').children.slice(-2);
-    assert.ok(liveOverflow.every((node) => node.querySelector('img').src === realImage));
-    assert.ok(liveOverflow.every((node) => node.style.width === '13px'));
-    await controller.execute('drop');
-    api.clear();
-    assert.equal(api.count, 0);
+function fillRim(page) {
+  const pile = page.piles[0];
+  const container = page.document.getElementById('gifts');
+  for (const x of [128, 148, 168, 188, 210, 232, 252, 272, 292]) {
+    const node = page.document.createElement('div');
+    pile.add({ x, y: 162, r: 6.5, sleeping: true, node });
+    container.append(node);
+  }
+}
+
+test('Bombonera: la escena queda limpia y no ofrece efectos de prueba', () => {
+  for (const search of ['', '?panel=1', '?preview=1']) {
+    const page = load('bombonera-navidad', { search });
+    assert.equal(page.context.GiftJar.count, 0);
+    assert.equal(page.context.OverlayPreviewControls, undefined);
+    assert.equal(page.context.JarInteractions, undefined);
+    assert.equal(page.document.querySelector('.overlay-panel'), null);
+    assert.equal(page.document.querySelectorAll('button').length, 0);
     assert.equal(page.frames.size, 0);
+    for (const id of ['effectLayer', 'eventMessage', 'giftCount', 'fillBar', 'lid']) {
+      assert.equal(page.document.getElementById(id), null);
+    }
+  }
+});
+
+test('Bombonera: una ráfaga mantiene el conteo exacto y limita la cola y el trabajo por cuadro', async () => {
+  const page = load('bombonera-navidad', { reduced: true });
+  const api = page.context.GiftJar;
+  const pile = page.piles[0];
+  const step = pile.step;
+  let steps = 0;
+  pile.step = (dt) => {
+    steps++;
+    step(dt);
+  };
+  const container = page.document.getElementById('gifts');
+  const overflow = page.document.getElementById('overflowGifts');
+  const tokens = () => [...container.children, ...overflow.children];
+
+  for (const id of ['a', 'b', 'c', 'd']) {
+    api.dropLiveGift({ giftId: id, name: id }, 10_000);
+  }
+  assert.equal(api.count, 40_000);
+  assert.equal(tokens().length, 0);
+  assert.equal(page.frames.size, 1);
+  await page.advanceFrame();
+  assert.equal(tokens().length, 1);
+  assert.equal(tokens()[0].querySelector('img').alt, 'a');
+
+  await page.advanceFrame(5000);
+  assert.equal(steps, 2, 'Un cuadro retrasado ejecuta como máximo dos pasos físicos');
+  assert.equal(
+    tokens().length,
+    2,
+    'Un cuadro retrasado admite un solo regalo de la cola',
+  );
+  await page.advanceFrame(1);
+  assert.equal(tokens().length, 2, 'Se respeta el intervalo entre caídas');
+  for (let frame = 0; frame < 26; frame++) await page.advanceFrame();
+  assert.equal(tokens().length, 24);
+  const admitted = tokens()
+    .map((node) => node.querySelector('img').alt)
+    .sort();
+  assert.deepEqual(
+    admitted,
+    ['a', 'b', 'c'].flatMap((id) => Array(8).fill(id)),
+  );
+  assert.equal(api.count, 40_000);
+
+  api.dropLiveGift({ giftId: 'single', name: 'Nuevo' });
+  await page.advanceFrame();
+  assert.equal(tokens().length, 25);
+  assert.equal(api.count, 40_001);
+});
+
+test('Bombonera: el rebose real conserva el tamaño y limita las piezas del piso', async () => {
+  const page = load('bombonera-navidad', { reduced: true });
+  const api = page.context.GiftJar;
+  const container = page.document.getElementById('gifts');
+  const overflow = page.document.getElementById('overflowGifts');
+  const imageUrl = 'https://cdn.example.test/live-overflow.png';
+  fillRim(page);
+  const rim = [...container.children];
+  assert.equal(api.full, true);
+  assert.equal(api.geometry.floorY, 571);
+  assert.equal(api.geometry.sceneWidth, 420);
+
+  api.dropLiveGift({ giftId: 'first', name: 'Primero', imageUrl }, 8);
+  for (let frame = 0; frame < 8; frame++) await page.advanceFrame();
+  const first = overflow.children[0];
+  assert.equal(first.querySelector('img').alt, 'Primero');
+  for (let series = 0; series < 12; series++) {
+    api.dropLiveGift({ giftId: 'next', name: 'Siguiente', imageUrl }, 8);
+    for (let frame = 0; frame < 8; frame++) await page.advanceFrame();
+    assert.ok(overflow.children.length <= 96);
+  }
+  assert.equal(api.count, 104);
+  assert.equal(api.spilled, 104);
+  assert.equal(api.onFloor, 96);
+  assert.deepEqual(container.children, rim, 'El rebose conserva la posición de la pila');
+  assert.equal(first.parent, null);
+  assert.ok(overflow.children.every((node) => node.style.width === '13px'));
+  assert.ok(
+    overflow.children.every((node) => node.querySelector('img').src === imageUrl),
+  );
+});
+
+test('Bombonera: el límite del interior deriva las nuevas piezas al rebose', async () => {
+  const page = load('bombonera-navidad', { reduced: true });
+  const api = page.context.GiftJar;
+  const pile = page.piles[0];
+  const container = page.document.getElementById('gifts');
+  for (let i = 0; i < 600; i++) {
+    const node = page.document.createElement('div');
+    assert.ok(pile.add({ x: 210, y: 510, r: 6.5, sleeping: true, node }));
+    container.append(node);
+  }
+  api.dropLiveGift({ giftId: 'next', name: 'Siguiente' });
+  await page.advanceFrame();
+  assert.equal(api.stored, 600);
+  assert.equal(api.onFloor, 1);
+  assert.equal(api.count, 1);
+});
+
+test('Bombonera: vaciar cancela la cola y evita que un vuelo anterior reaparezca', async () => {
+  let finish;
+  let cancelled = false;
+  const page = load('bombonera-navidad', {
+    animate() {
+      return {
+        finished: new Promise((resolve) => {
+          finish = resolve;
+        }),
+        cancel() {
+          cancelled = true;
+        },
+      };
+    },
   });
+  const api = page.context.GiftJar;
+  fillRim(page);
+  api.dropLiveGift({ giftId: 'old', name: 'Anterior' }, 10_000);
+  await page.advanceFrame();
+  const overflow = page.document.getElementById('overflowGifts');
+  assert.equal(overflow.children.length, 1);
+  api.clear();
+  assert.equal(cancelled, true);
+  assert.equal(api.count, 0);
+  assert.equal(page.frames.size, 0);
+  assert.equal(overflow.children.length, 0);
+
+  api.dropLiveGift({ giftId: 'new', name: 'Nuevo' });
+  finish();
+  for (let frame = 0; frame < 10; frame++) await page.advanceFrame();
+  assert.equal(api.count, 1);
+  assert.equal(api.onFloor, 0);
+  assert.equal(overflow.children.length, 0);
+  const gifts = page.document.getElementById('gifts');
+  assert.deepEqual(
+    gifts.children.map((node) => node.querySelector('img').alt),
+    ['Nuevo'],
+  );
+});
+
 test('Bombonera: imagen real, tamaño fijo y respaldo si falla el CDN', async () => {
   const page = load('bombonera-navidad', { search: '?demo=0' });
   const api = page.context.GiftJar;
   const imageUrl = 'https://cdn.example.test/gift.png';
-  const fallback = page.context.JarGifts.find((gift) => gift.id === 'gift').image;
+  const fallback = pathToFileURL(
+    path.join(root, 'overlays', 'bombonera-navidad', 'img', 'regalo.svg'),
+  ).href;
+  assert.ok(fs.existsSync(fileURLToPath(fallback)));
   assert.equal(
-    await api.dropLiveGift({ giftId: 'real-1', name: 'Regalo TikTok', imageUrl }, 2),
+    api.dropLiveGift({ giftId: 'real-1', name: 'Regalo TikTok', imageUrl }, 2),
     true,
   );
+  await page.advanceFrame();
+  await page.advanceFrame();
   assert.equal(api.count, 2);
   const tokens = page.document.getElementById('gifts').children;
+  assert.equal(tokens.length, 2);
   assert.ok(tokens.every((node) => node.style.width === '13px'));
   assert.ok(tokens.every((node) => node.querySelector('img').src === imageUrl));
   const image = tokens[0].querySelector('img');
@@ -393,53 +457,17 @@ test('Bombonera: imagen real, tamaño fijo y respaldo si falla el CDN', async ()
     'file:///test',
     'https://user:password@example.test/gift.png',
   ]) {
-    await api.dropLiveGift({
+    api.dropLiveGift({
       giftId: 'missing-image',
       name: 'Sin imagen',
       imageUrl: unsafe,
     });
+    await page.advanceFrame();
     assert.equal(tokens.at(-1).querySelector('img').src, fallback);
   }
-  assert.equal(await api.dropLiveGift(null), false);
+  assert.equal(api.dropLiveGift(null), false);
   api.clear();
   assert.equal(api.count, 0);
-});
-
-test('Bombonera: panel con imagen seleccionable, reinicio y recuperacion', async () => {
-  const page = load('bombonera-navidad', { search: '?panel=1&demo=0' });
-  const api = page.context.GiftJar,
-    panel = page.document.querySelector('.overlay-panel');
-  const select = panel.querySelector('.panel-field').querySelector('select');
-  assert.equal(select.children.length, 6);
-  select.value = 'bear';
-  select.onchange();
-  const task = panel.querySelector('.panel-run').onclick();
-  assert.equal(select.disabled, true);
-  await task;
-  assert.equal(api.count, 1);
-  assert.ok(
-    page.document
-      .getElementById('gifts')
-      .children[0].querySelector('img')
-      .src.endsWith('osito.svg'),
-  );
-  panel.querySelector('.panel-reset').onclick();
-  assert.equal(api.count, 0);
-  assert.deepEqual(
-    panel
-      .querySelectorAll('.panel-choice')
-      .map((choice) => choice.querySelector('input').value),
-    ['drop', 'rain', 'fill', 'overflow'],
-  );
-  const drop = api.drop;
-  api.drop = () => {
-    throw new Error('drop failed');
-  };
-  await assert.rejects(page.context.JarInteractions.execute('drop'), /drop failed/);
-  api.drop = drop;
-  assert.equal(select.disabled, false);
-  assert.equal(page.context.JarInteractions.busy, false);
-  assert.equal(await page.context.JarInteractions.execute('drop'), true);
 });
 
 test('Árbol: centra su lienzo sin imponer el centrado a otros diseños', () => {
@@ -477,18 +505,6 @@ test('Bombonera: centra el lienzo compacto en fuentes anchas, altas y pequeñas'
     const page = load('bombonera-navidad', { search: '?demo=0', ...variant });
     assert.equal(page.context.GiftJar.scene.style.transform, variant.transform);
   }
-});
-
-test('La jarra conserva su simulador en la vista previa', async () => {
-  const jar = load('bombonera-navidad', { search: '?preview=1&demo=0', reduced: true });
-  const jarControls = jar.context.OverlayPreviewControls;
-  const [gift] = jarControls.fields;
-  gift.onChange(gift.choices.at(-1).value);
-  assert.equal(gift.getValue(), gift.choices.at(-1).value);
-  assert.equal(await jarControls.run('drop'), true);
-  assert.equal(jar.context.GiftJar.count, 1);
-  jarControls.reset();
-  assert.equal(jar.context.GiftJar.count, 0);
 });
 
 test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predeterminada', () => {

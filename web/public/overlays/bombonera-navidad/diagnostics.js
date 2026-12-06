@@ -14,7 +14,7 @@
   document.body.appendChild(output);
 
   function set(message) {
-    output.textContent = message;
+    if (output.textContent !== message) output.textContent = message;
   }
 
   window.JarDiagnostics = { set: set };

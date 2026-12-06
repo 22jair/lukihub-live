@@ -48,7 +48,7 @@ diagnostics.js usa sintaxis ES5 para informar incluso si un motor posterior fall
 
 Los motores actuales controlan nodos, animación, geometría y física directamente. Convertir cada posición física en estado de React añadiría renders sin aportar una función al MVP. Tampoco hace falta cargar React, navegación o el panel dentro de LIVE Studio. El diseño y los motores del árbol y de la jarra se conservan.
 
-El panel manual ?panel=1 permite probar la jarra sin montar la aplicación. La conexión se administra en /panel/configuracion/conexiones. Los iconos del simulador son muestras; las imágenes reales proceden de los eventos de TikTok y tienen respaldo local si fallan.
+El panel de Jarra permite enviar un regalo de prueba a la fuente y vaciarla. La vista previa muestra la escena. La conexión se administra en /panel/configuracion/conexiones. Las imágenes de los regalos proceden de los eventos de TikTok y tienen un respaldo local.
 
 El catálogo usa `OverlayPreview` para mostrar escenas en la portada, el listado y la página de configuración. Registra el enlace de demostración en `preview` dentro de `src/features/catalog/overlays.ts`. Las escenas que usan `OverlayPanel` pueden declarar `?preview=1` para que el componente obtenga sus acciones y controles de simulación.
 
