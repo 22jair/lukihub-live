@@ -85,6 +85,20 @@ export const chatVoices = Object.freeze(
       provider: 'fish',
       voiceId: 'd7a0824746854b5f894014f1fee7c83f',
     },
+    {
+      key: 'porky',
+      command: 'vporky',
+      label: 'Porky',
+      provider: 'fish',
+      voiceId: '322311dc351c41a098731cd3466dc994',
+    },
+    {
+      key: 'pablo_backyardigans',
+      command: 'vpb',
+      label: 'Pablo · Backyardigans',
+      provider: 'fish',
+      voiceId: 'd4d6eb46bce24ae58d247739d01f609a',
+    },
   ].map((voice) => Object.freeze(voice)),
 );
 const keys = new Map();
