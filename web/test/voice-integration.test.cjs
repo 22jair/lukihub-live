@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { createModuleLoader } = require('./load-typescript.cjs');
 const {
   chatVoices,
@@ -58,6 +60,17 @@ test('cada voz del catálogo resuelve su comando; los desconocidos nunca eligen 
   }
   assert.equal(getVoiceByCommand('desconocido'), null);
   assert.equal(getChatVoice('__proto__'), null);
+});
+
+test('cada voz del catálogo tiene un avatar público asociado', () => {
+  for (const item of chatVoices) {
+    assert.match(item.avatar, /^\/voice-avatars\/[a-z0-9_]+\.jpg$/);
+    assert.equal(
+      fs.existsSync(path.join(__dirname, '..', 'public', item.avatar.slice(1))),
+      true,
+      item.key,
+    );
+  }
 });
 
 test('las voces nuevas conservan los IDs y comandos solicitados', () => {

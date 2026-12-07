@@ -465,6 +465,7 @@ export function ChatVoicePanel({
                 voiceKey={item.key}
                 command={item.command}
                 label={item.label}
+                avatar={item.avatar}
                 initialRule={initialVoiceAudiences?.[item.key] ?? null}
                 onPending={reader.stop}
               />

@@ -5,6 +5,12 @@ description: Publicar cambios de LukiHub Live en GitHub con un pull request nuev
 
 # Publicar mediante pull requests
 
+## Estado local obligatorio
+
+Antes de editar, parte de `main` actualizado y crea una rama propia con prefijo `codex/` para el cambio. Todo archivo modificado, commit y publicación debe quedar en esa rama; nunca trabajes ni dejes cambios sin commit en `main`.
+
+Al terminar, verifica que el PR apunte a `main`, cambia la copia local de vuelta a `main`, actualízala con `origin/main` y comprueba que `git status` esté limpio. Si existen cambios locales previos del usuario, guárdalos en un stash recuperable antes de sincronizar, sin eliminarlos.
+
 1. Agrupa los archivos y commits de un solo cambio o flujo en una rama propia basada en `main`.
 2. Antes de publicar, verifica que cada feature o flujo nuevo tenga documentación en el repositorio. Actualiza la guía existente o crea una en `docs/`, y enlázala desde el README o índice correspondiente para que sea fácil encontrarla.
 3. Documenta propósito, uso, configuración, recorrido del flujo, errores relevantes y comprobaciones. Incluye diagramas Mermaid cuando permitan explicar arquitectura, decisiones, secuencias entre componentes o cambios de estado; mantenlos alineados con el código. Para un cambio tan simple que un diagrama no aporte claridad, explica el flujo en texto.
