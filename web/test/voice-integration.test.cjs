@@ -64,7 +64,7 @@ test('cada voz del catálogo resuelve su comando; los desconocidos nunca eligen 
 
 test('cada voz del catálogo tiene un avatar público asociado', () => {
   for (const item of chatVoices) {
-    assert.match(item.avatar, /^\/voice-avatars\/[a-z0-9_]+\.jpg$/);
+    assert.match(item.avatar, /^\/voice-avatars\/[a-z0-9_]+\.webp$/);
     assert.equal(
       fs.existsSync(path.join(__dirname, '..', 'public', item.avatar.slice(1))),
       true,
