@@ -245,7 +245,7 @@ test('Las páginas se renderizan en servidor sin necesitar window ni abrir socke
   assert.match(catalog, /La bombonera de Navidad/);
   assert.equal((catalog.match(/<article/g) || []).length, 2);
   assert.match(catalog, /href="\/panel\/overlays\/jarra"/);
-  assert.match(catalog, /href="\/panel\/sonidos"/);
+  assert.match(catalog, /href="\/panel\/audio\/stickers"/);
   assert.match(panel, /name="username"/);
   assert.doesNotMatch(panel, /Enviar regalo de prueba/);
   assert.doesNotMatch(panel, /href=.*live=1/);

@@ -29,7 +29,7 @@ El catálogo decide **qué voz** se solicita; el adaptador decide **cómo llamar
 
 ## Uso: prueba desde el panel
 
-1. Abrir **Panel → Chat por voz**, elegir una voz del catálogo y escribir una frase sin enlaces.
+1. Abrir **Panel → Audio → Voces del chat**, elegir una voz del catálogo y escribir una frase sin enlaces.
 2. Usar **Escuchar voz** para reproducirla en esa PC, o abrir primero la fuente privada de Sonidos en OBS/LIVE Studio y usar **Probar en la fuente de Sonidos**.
 3. Guardar la audiencia de cada comando antes de usarlo en el LIVE. La prueba manual pertenece al propietario autenticado; la audiencia configurada filtra los comentarios del directo.
 
@@ -109,7 +109,7 @@ sequenceDiagram
 
 `!voz` usa la síntesis del navegador y no llama a un proveedor externo. Los comandos del catálogo usan el flujo anterior. Los fallos del proveedor no provocan un cambio silencioso de voz.
 
-En **Chat por voz**, el control principal y el estado de lectura aparecen al inicio. Los ajustes de la voz del navegador están a su lado. Debajo, cada voz del catálogo tiene su propia tarjeta de audiencia y una prueba compartida permite escucharla en el panel o en la fuente de Sonidos. La audiencia de cada voz se guarda de forma independiente.
+En **Audio → Voces del chat**, las voces se buscan por nombre o comando y cada fila permite editar su audiencia. En **Audio → Lectura en esta PC** están el control de lectura y los ajustes de la voz del navegador. La [guía de Audio del estudio](audio-workspace.md) describe la fuente compartida.
 
 ## Agregar una voz de un proveedor existente
 

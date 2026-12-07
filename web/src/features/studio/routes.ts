@@ -4,6 +4,10 @@ export const studioHome = '/panel';
 export const studioOverlays = '/panel/overlays';
 export const studioSounds = '/panel/sonidos';
 export const studioChatVoice = '/panel/chat-voz';
+export const studioAudio = '/panel/audio';
+export const studioAudioStickers = '/panel/audio/stickers';
+export const studioAudioVoices = '/panel/audio/voces';
+export const studioAudioReader = '/panel/audio/lectura';
 export const studioConnections = '/panel/configuracion/conexiones';
 
 const studioDestinations = new Set<string>([
@@ -11,6 +15,10 @@ const studioDestinations = new Set<string>([
   studioOverlays,
   studioSounds,
   studioChatVoice,
+  studioAudio,
+  studioAudioStickers,
+  studioAudioVoices,
+  studioAudioReader,
   studioConnections,
   ...overlays.map((overlay) => overlay.studioPath),
 ]);

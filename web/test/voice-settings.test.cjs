@@ -137,6 +137,7 @@ test('el panel genera selector y audiencia para una tercera voz sin formularios 
   const rule = { audience: 'moderators', minimumFanLevel: null };
   const html = renderToStaticMarkup(
     React.createElement(ChatVoicePanel, {
+      section: 'catalog',
       initialAudience: rule,
       initialVoiceAudiences: Object.fromEntries(voices.map((v) => [v.key, rule])),
     }),
@@ -144,4 +145,16 @@ test('el panel genera selector y audiencia para una tercera voz sin formularios 
   assert.match(html, /value="third"/);
   assert.match(html, /Tercera voz/);
   assert.match(html, /Guardar audiencia de !third/);
+  assert.match(html, /Buscar voz o comando/);
+  assert.doesNotMatch(html, /Activar lectura/);
+
+  const readerHtml = renderToStaticMarkup(
+    React.createElement(ChatVoicePanel, {
+      section: 'reader',
+      initialAudience: rule,
+      initialVoiceAudiences: Object.fromEntries(voices.map((v) => [v.key, rule])),
+    }),
+  );
+  assert.match(readerHtml, /Activar lectura/);
+  assert.doesNotMatch(readerHtml, /Voces del catálogo/);
 });

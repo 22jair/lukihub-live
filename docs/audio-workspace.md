@@ -1,0 +1,35 @@
+# Audio del estudio
+
+La sección **Audio** reúne la salida compartida de LIVE Studio u OBS y separa las tareas de configuración. La fuente privada existente reproduce tanto MP3 de stickers como voces del catálogo; la lectura con la voz del navegador ocurre en la PC que tiene abierta esa página.
+
+## Dónde se configura cada cosa
+
+| Vista | Tarea |
+| --- | --- |
+| **Fuente de audio** (`/panel/audio`) | Copiar el único enlace privado, comprobar si hay una fuente conectada y abrir una prueba en navegador. |
+| **Stickers** (`/panel/audio/stickers`) | Subir MP3, sincronizar stickers, asignar sonido, volumen, espera y audiencia; probar en la fuente. |
+| **Voces del chat** (`/panel/audio/voces`) | Buscar por nombre o comando, probar una voz aquí o en la fuente y editar su audiencia. |
+| **Lectura en esta PC** (`/panel/audio/lectura`) | Activar `!voz` o la lectura del chat con la síntesis del navegador y ajustar voz, volumen y velocidad locales. |
+
+El estado de la fuente aparece en las cuatro vistas. La URL privada completa se muestra únicamente en **Fuente de audio**. Las direcciones anteriores `/panel/sonidos` y `/panel/chat-voz` redirigen a **Stickers** y **Lectura en esta PC**.
+
+## Recorrido durante un LIVE
+
+```mermaid
+flowchart LR
+  Viewer[Comentario o sticker en TikTok] --> Live[Backend LIVE]
+  Live -->|Sticker permitido| Source[Fuente de audio en OBS o LIVE Studio]
+  Live -->|Comando de voz permitido| Source
+  Live -->|Sin fuente y lector activo| Browser[Lectura en esta PC]
+  Settings[Stickers y Voces del chat] -->|Reglas independientes| Live
+```
+
+La fuente sigue siendo un único reproductor: el enlace y las credenciales no cambian por mover los controles. Los stickers conservan sus reglas en `live_emote_sounds`; las voces conservan sus audiencias en `live_chat_voice_settings`. No se combinan datos ni se requiere una migración. El estado compartido se consulta sin descargar la biblioteca de MP3 ni las reglas de stickers.
+
+Para escuchar una voz, elige **Escuchar voz** en el panel o **Probar en la fuente de Sonidos** con la fuente conectada. El volumen y la velocidad de **Lectura en esta PC** afectan a la síntesis local; la fuente de Sonidos tiene su propia reproducción. Mantén abierta **Lectura en esta PC** durante el directo. Su enlace hacia Voces del chat abre otra pestaña para que puedas configurar el catálogo sin detener el lector local.
+
+Si la fuente no aparece conectada, abre el enlace privado en LIVE Studio u OBS y verifica que el audio esté habilitado. Una pestaña de prueba puede ocupar el reproductor; ciérrala para que tome el turno la fuente de la transmisión. Si no cargan las reglas, revisa las migraciones existentes y la conexión a Supabase antes de guardar cambios.
+
+## Comprobaciones
+
+Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Comprobar manualmente las cuatro vistas en escritorio y móvil, la redirección de los enlaces anteriores, el estado de fuente conectada y desconectada, la prueba de un sticker y la de una voz en la fuente, además de la lectura local en una pestaña separada.

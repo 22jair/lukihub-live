@@ -61,30 +61,82 @@
 }
 .voiceGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
 }
-.voiceGrid .audience {
-  display: grid;
-  align-content: start;
+.voiceItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbf7;
+}
+.voiceItem summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.voiceItem summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.voiceItem summary code {
+  color: #315f3b;
+  font-size: 13px;
+}
+.voiceItem summary small {
+  color: #5d695d;
+  font-size: 12px;
+}
+.voiceItem summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.voiceItem .audience {
   margin: 0;
+  padding: 16px 18px 20px;
+  border-block: 1px solid var(--line) 0;
+}
+.catalogSearch {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 28px;
+}
+.catalogSearch label {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 650;
+}
+.catalogSearch input {
+  flex: 1 1 260px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #bbc5b7;
+  border-radius: 8px;
+  font: inherit;
+}
+.catalogSearch span {
+  padding-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.catalogSearch input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.previewSection {
+  margin-top: 12px;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fafbf7;
-}
-.voiceGrid .audience h3 {
-  margin: 0;
-  font-size: 17px;
-}
-.voiceGrid .audience button {
-  align-self: end;
-}
-.previewSection {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
+  background: #f8faf5;
 }
 .previewSection .audience {
   max-width: 650px;
@@ -217,8 +269,5 @@
   .browserCard,
   .catalogCard {
     grid-column: 1;
-  }
-  .voiceGrid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   }
 }
