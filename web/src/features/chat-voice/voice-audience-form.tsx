@@ -13,12 +13,14 @@ export function VoiceAudienceForm({
   voiceKey,
   command,
   label,
+  avatar,
   initialRule,
   onPending,
 }: {
   voiceKey: string;
   command: string;
   label: string;
+  avatar: string;
   initialRule: AudienceRule | null;
   onPending: () => void;
 }) {
@@ -59,6 +61,7 @@ export function VoiceAudienceForm({
     <details className={styles.voiceItem}>
       <summary>
         <span>
+          <img className={styles.voiceAvatar} src={avatar} alt="" aria-hidden="true" />
           <strong>{label}</strong>
           <code>!{command}</code>
         </span>

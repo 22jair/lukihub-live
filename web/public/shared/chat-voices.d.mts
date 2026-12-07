@@ -2,6 +2,7 @@ export interface ChatVoice {
   readonly key: string;
   readonly command: string;
   readonly label: string;
+  readonly avatar: string;
   readonly provider: string;
   readonly voiceId: string;
 }

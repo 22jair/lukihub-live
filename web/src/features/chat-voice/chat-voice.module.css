@@ -85,6 +85,15 @@
   align-items: center;
   gap: 12px;
 }
+.voiceAvatar {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid #d8dcd1;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #eef1e9;
+}
 .voiceItem summary code {
   color: #315f3b;
   font-size: 13px;
