@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   callback:
     'No se completó el acceso. El enlace pudo vencer o cancelarse. Intenta otra vez.',
   signout: 'No pudimos cerrar la sesión. Vuelve a intentarlo.',
+  beta: 'LukiHub Live está en beta. Por ahora solo pueden entrar las cuentas invitadas.',
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -57,7 +58,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           Tu comunidad empieza aquí.
         </h1>
         <p className={styles.description}>
-          Accede a LukiHub Live con tu cuenta de Google.
+          Estamos en beta y el acceso está disponible solo para cuentas invitadas.
+          Continúa con tu cuenta de Google.
         </p>
         {error ? (
           <p className={styles.error} role="alert">

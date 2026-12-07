@@ -12,6 +12,8 @@ La [guía de Audio del estudio](../docs/audio-workspace.md) explica la fuente co
 
 Google usa Supabase con PKCE, cookies HttpOnly y validación getUser en el servidor. El callback activa un login de Live; un login posterior de la misma cuenta reemplaza el anterior. Cerrar sesión detiene primero Node y después termina esta sesión de Supabase con scope local. No cierra Google ni las sesiones del producto principal.
 
+Durante la beta, `src/features/auth/beta-access.ts` contiene los cuatro correos invitados. Tras volver de Google, el callback comprueba el correo verificado por Supabase; si no figura en la lista, cierra la sesión local, no activa Live y muestra el aviso de beta en `/login`. `getAuthState` aplica la misma regla a sesiones existentes y a las rutas protegidas. Para invitar otra cuenta, actualizar esa lista y publicar la web. Esta validación bloquea el acceso a la aplicación, aunque Supabase puede crear la identidad OAuth antes de que el callback la rechace.
+
 La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credenciales de lectura. El propietario envía órdenes a las rutas de Next, que comprueban Origin, login vigente y cuerpo limitado antes de firmar el control a Node. El navegador no recibe controlToken ni LIVE_CONTROL_SECRET.
 
 ## Dónde leer

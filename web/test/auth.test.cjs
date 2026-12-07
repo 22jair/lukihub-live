@@ -41,6 +41,7 @@ function createAuthEnvironment(options = {}) {
     },
     async exchangeCodeForSession(code) {
       calls.push({ method: 'exchangeCodeForSession', code });
+      if (code === 'valid-code' && !currentUser) currentUser = user;
       return {
         data: {},
         error: code === 'valid-code' ? null : new Error('Codigo invalido'),
@@ -106,7 +107,7 @@ function createAuthEnvironment(options = {}) {
 
 const user = {
   id: 'google-account-id',
-  email: 'jair@example.test',
+  email: '22jair27@gmail.com',
   user_metadata: { full_name: 'Jair', role: 'admin' },
 };
 
@@ -186,13 +187,49 @@ test('Auth: valida al usuario con Supabase y no comparte clientes entre solicitu
   assert.equal(first.user.displayName, 'Jair');
   assert.equal(first.user.role, undefined);
 
-  context.setUser({ ...user, id: 'another-account', email: 'other@example.test' });
+  context.setUser({ ...user, id: 'another-account', email: 'giftwalllive@gmail.com' });
   const second = await getAuthState();
   assert.equal(second.user.id, 'another-account');
   const clients = context.calls.filter((call) => call.method === 'createServerClient');
   assert.equal(clients.length, 2);
   assert.notEqual(clients[0].options, clients[1].options);
   assert.equal(clients[0].options.cookieOptions.httpOnly, true);
+});
+
+test('Auth: restringe el acceso beta a los cuatro correos invitados', async () => {
+  const context = createAuthEnvironment({
+    user: { ...user, email: 'OTHER@example.test' },
+  });
+  const { getAuthState } = context.load(authRoot + 'server.ts');
+  assert.equal((await getAuthState()).status, 'anonymous');
+  for (const email of [
+    'arimele230702@gmail.com',
+    'giftwalllive@gmail.com',
+    'main.lukihub@gmail.com',
+    '22jair27@gmail.com',
+  ]) {
+    context.setUser({ ...user, email: email.toUpperCase() });
+    assert.equal((await getAuthState()).status, 'authenticated');
+  }
+});
+
+test('Auth: el callback rechaza cuentas fuera de beta antes de activar Live', async () => {
+  const context = createAuthEnvironment({
+    user: { ...user, email: 'other@example.test' },
+  });
+  const { GET } = context.load('../src/app/auth/callback/route.ts');
+  const response = await GET(
+    new NextRequest('http://localhost:3000/auth/callback?code=valid-code'),
+  );
+  assert.equal(
+    response.headers.get('location'),
+    'http://localhost:3000/login?error=beta',
+  );
+  assert.equal(
+    context.calls.filter((call) => call.method === 'activateLiveSession').length,
+    0,
+  );
+  assert.equal(context.calls.filter((call) => call.method === 'signOut').length, 1);
 });
 
 test('Auth: distingue ausencia de sesion y caida del proveedor sin borrar cookies', async () => {
@@ -392,7 +429,7 @@ test('Auth: el panel exige sesion y la cabecera muestra solo la identidad verifi
   context.setUser({ ...user, user_metadata: { full_name: '<script>nombre</script>' } });
   const { AccountMenu } = context.load(authRoot + 'components/account-menu.tsx');
   const html = renderToStaticMarkup(await AccountMenu());
-  assert.match(html, /jair@example.test/);
+  assert.match(html, /22jair27@gmail.com/);
   assert.match(html, /Cerrar sesión/);
   assert.doesNotMatch(html, /<script>nombre/);
   assert.match(html, /&lt;script&gt;/);
