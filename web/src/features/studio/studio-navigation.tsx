@@ -7,8 +7,10 @@ import { overlays } from '../catalog/overlays';
 import {
   studioHome,
   studioOverlays,
-  studioSounds,
-  studioChatVoice,
+  studioAudio,
+  studioAudioStickers,
+  studioAudioVoices,
+  studioAudioReader,
   studioConnections,
 } from './routes';
 import styles from './studio.module.css';
@@ -39,8 +41,12 @@ export function StudioNavigation() {
         <div className={styles.subnav}>
           {overlays.map((overlay) => link(overlay.studioPath, overlay.studioName))}
         </div>
-        {link(studioSounds, 'Sonidos')}
-        {link(studioChatVoice, 'Chat por voz')}
+        {link(studioAudio, 'Audio', true)}
+        <div className={styles.subnav}>
+          {link(studioAudioStickers, 'Stickers')}
+          {link(studioAudioVoices, 'Voces del chat')}
+          {link(studioAudioReader, 'Lectura en esta PC')}
+        </div>
         <p className={styles.groupLabel}>Configuración</p>
         {link(studioConnections, 'Conexiones')}
       </>

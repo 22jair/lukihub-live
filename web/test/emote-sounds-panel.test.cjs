@@ -28,9 +28,7 @@ test('Mis stickers muestra el MP3 de cada regla y espera que el usuario abra el 
   const { EmoteSoundsPanel } = load(
     '../src/features/emote-sounds/components/emote-sounds-panel.tsx',
   );
-  const html = renderToStaticMarkup(
-    createElement(EmoteSoundsPanel, { sourceUrl: 'https://example.com/audio' }),
-  );
+  const html = renderToStaticMarkup(createElement(EmoteSoundsPanel));
   const rows = html.match(/<tr\b[^>]*>.*?<\/tr>/g);
   assert.match(
     rows.find((row) => row.includes('<small>20</small>')),

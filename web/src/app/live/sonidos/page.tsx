@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { studioSounds } from '../../../features/studio/routes';
+import { studioAudioStickers } from '../../../features/studio/routes';
 
 export default function LegacySoundsPage() {
-  redirect(studioSounds);
+  redirect(studioAudioStickers);
 }

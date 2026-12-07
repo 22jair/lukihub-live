@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { OverlayCollection } from '../../features/catalog/components/overlay-collection';
-import { studioHome, studioSounds } from '../../features/studio/routes';
+import { studioAudioStickers, studioHome } from '../../features/studio/routes';
 
 export default function Home() {
   return (
@@ -29,7 +29,7 @@ export default function Home() {
           Sube tus MP3 y elige qué sonido se reproduce cuando alguien envía un sticker en
           el chat.
         </p>
-        <Link className="secondary-link" href={studioSounds} prefetch={false}>
+        <Link className="secondary-link" href={studioAudioStickers} prefetch={false}>
           Configurar sonidos
         </Link>
       </section>

@@ -9,13 +9,7 @@ import { SoundForm } from './sound-rule-form';
 import { EmoteList } from './emote-list';
 import styles from './emote-sounds.module.css';
 
-function debugUrl(sourceUrl: string) {
-  const url = new URL(sourceUrl);
-  url.searchParams.set('debug', '1');
-  return url.href;
-}
-
-export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
+export function EmoteSoundsPanel() {
   const [revision, setRevision] = useState(0);
   const { settings, loadError, syncId, setSyncId } = useSoundSettings(revision);
   const [selection, setSelection] = useState('');
@@ -170,15 +164,6 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  async function copySource() {
-    try {
-      await navigator.clipboard.writeText(sourceUrl);
-      setNotice('Enlace de audio copiado.');
-    } catch {
-      setNotice('Selecciona el enlace y cópialo desde el campo.');
-    }
-  }
-
   return (
     <div className={styles.layout}>
       <div className={styles.workspace}>
@@ -267,6 +252,16 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
               </button>
             </div>
           )}
+          {rules.get('demo:demo')?.enabled && (
+            <button
+              className="secondary-link"
+              type="button"
+              disabled={!ready || busy}
+              onClick={() => void run('simulate')}
+            >
+              Simular sticker de prueba en la fuente
+            </button>
+          )}
           <EmoteList
             emotes={emotes}
             rules={rules}
@@ -327,65 +322,6 @@ export function EmoteSoundsPanel({ sourceUrl }: { sourceUrl: string }) {
           <audio ref={preview} controls hidden={!previewUrl} preload="none" />
         </section>
       </div>
-      <aside className={styles.source} aria-label="Fuente de audio">
-        <h2>Fuente de audio</h2>
-        <p className={styles.hint}>
-          Pega el enlace en LIVE Studio y activa el sonido de la fuente. En OBS, añádelo
-          como fuente de navegador.
-        </p>
-        <p className={styles.hint}>
-          Elige quién activa cada sonido al editar el sticker. La opción Público permite
-          que lo active cualquiera.
-        </p>
-        <p data-ready={ready} className={styles.state} role="status">
-          {ready ? 'Fuente de audio conectada' : 'En espera de una fuente de audio'}
-        </p>
-        <label className={styles.select}>
-          Enlace privado
-          <input
-            readOnly
-            value={sourceUrl}
-            className={styles.url}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </label>
-        <div className={styles.actions}>
-          <button className="secondary-link" type="button" onClick={copySource}>
-            Copiar enlace
-          </button>
-          <a
-            className="secondary-link"
-            href={debugUrl(sourceUrl)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Abrir prueba en navegador
-          </a>
-          {settings && !ready && (
-            <button
-              className="secondary-link"
-              type="button"
-              disabled={busy}
-              onClick={() => setRevision((value) => value + 1)}
-            >
-              Actualizar estado
-            </button>
-          )}
-        </div>
-        <hr />
-        <p className={styles.hint}>
-          Asigna un MP3 al sticker de prueba y abre la fuente para simular un envío sin
-          estar en TikTok.
-        </p>
-        <button
-          className="secondary-link"
-          type="button"
-          disabled={!ready || busy || !rules.get('demo:demo')?.enabled}
-          onClick={() => void run('simulate')}
-        >
-          Simular sticker de prueba
-        </button>
-      </aside>
       <div className={styles.feedback} aria-live="polite">
         {notice && <p>{notice}</p>}
         {error && (
