@@ -560,8 +560,9 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
   assert.equal(page.intervals.size, 0);
   assert.equal(page.document.getElementById('spotlight').hidden, true);
   assert.equal(example.document.getElementById('mods').children.length, 12);
-  assert.doesNotMatch(
+  assert.match(
     example.document.getElementById('mods').children[0].querySelector('img').src,
     /default-profile/,
   );
+  assert.equal(example.document.getElementById('spotlight').hidden, true);
 });

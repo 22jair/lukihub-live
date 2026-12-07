@@ -1,20 +1,12 @@
 // Todos permanecen visibles. Cambia SPOTLIGHT_MS para ajustar el turno.
 const SPOTLIGHT_MS = 3000;
-// Filas de arriba hacia abajo; cada fila se lee de izquierda a derecha.
-const originalProfiles = OverlayProfiles.place([
-  ['jair', 141, 161],
-  ['justin', 219, 161],
-  ['enrique', 108, 245],
-  ['fer', 180, 245],
-  ['puntito', 252, 245],
-  ['otito', 80, 331],
-  ['astronauta', 180, 331],
-  ['andre', 280, 331],
-  ['erick', 57, 420],
-  ['will', 139, 420],
-  ['aldair', 221, 420],
-  ['giovanny', 303, 420],
-]);
+// La muestra pública usa adornos genéricos; las fotos se añaden desde el estudio.
+const originalProfiles = [
+  [141, 161], [219, 161],
+  [108, 245], [180, 245], [252, 245],
+  [80, 331], [180, 331], [280, 331],
+  [57, 420], [139, 420], [221, 420], [303, 420],
+].map(([x, y]) => ({ x, y, image: null, label: '', name: 'Adorno' }));
 const defaultPhoto = new URL('img/default-profile.webp', document.currentScript.src).href;
 const params = new URLSearchParams(location.search);
 const custom = params.has('tree') || params.get('custom') === '1';
@@ -59,7 +51,7 @@ function renderProfiles(profiles) {
   clearTimeout(textTimer);
   const cards = profiles.map(createCard);
   container.replaceChildren(...cards);
-  spotlight.hidden = profiles.length === 0 || (custom && !profiles[0].label);
+  spotlight.hidden = profiles.length === 0 || !profiles[0].label;
   spotlight.classList.remove('changing');
   activeName.textContent = profiles[0]?.label ? profiles[0].name : '';
   rotation = OverlayCore.createRotation({
@@ -71,7 +63,7 @@ function renderProfiles(profiles) {
       clearTimeout(textTimer);
       textTimer = setTimeout(() => {
         const profile = profiles[index];
-        spotlight.hidden = custom && !profile.label;
+        spotlight.hidden = !profile.label;
         activeName.textContent = profile.label ? profile.name : '';
         spotlight.classList.remove('changing');
       }, 280);

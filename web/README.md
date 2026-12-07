@@ -8,6 +8,10 @@ La [guía de integración de voces](../docs/voice-integration.md) explica el cat
 
 La [guía de Audio del estudio](../docs/audio-workspace.md) explica la fuente compartida y las cuatro vistas de configuración.
 
+En la portada pública, “Sonidos de emotes” explica el recorrido: subir un MP3, asociarlo a un sticker y reproducirlo cuando llegue al chat de LIVE. Su botón lleva a la configuración del estudio. El ejemplo visual de la portada no reproduce audio ni necesita una sesión.
+
+La muestra pública del árbol usa adornos con la foto genérica `overlays/arbol-navideno/img/default-profile.webp`. Las fotos y nombres reales se agregan desde el estudio; no se incluyen perfiles personales en los archivos públicos de la muestra.
+
 ## Login y control
 
 Google usa Supabase con PKCE, cookies HttpOnly y validación getUser en el servidor. El callback activa un login de Live; un login posterior de la misma cuenta reemplaza el anterior. Cerrar sesión detiene primero Node y después termina esta sesión de Supabase con scope local. No cierra Google ni las sesiones del producto principal.
