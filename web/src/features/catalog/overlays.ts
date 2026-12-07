@@ -19,7 +19,7 @@ export const modTree = {
   id: 'mod-tree',
   name: 'El árbol de los mods',
   category: 'Navidad',
-  description: 'Un árbol perlado con las fotos de tu comunidad y luces champán.',
+  description: 'Un árbol perlado listo para llenar con las fotos de tu comunidad.',
   features: ['Fondo transparente', 'Fotos y colores personalizables'],
   size: MOD_TREE_SIZE,
   studioName: 'Árbol de la comunidad',

@@ -24,14 +24,37 @@ export default function Home() {
       </section>
       <OverlayCollection />
       <section className="landing-section" id="sonidos" aria-labelledby="sounds-title">
-        <h2 id="sounds-title">Sonidos de emotes</h2>
-        <p>
-          Sube tus MP3 y elige qué sonido se reproduce cuando alguien envía un sticker en
-          el chat.
-        </p>
-        <Link className="secondary-link" href={studioAudioStickers} prefetch={false}>
-          Configurar sonidos
-        </Link>
+        <div className="sounds-copy">
+          <p className="eyebrow">AUDIO PARA TU LIVE</p>
+          <h2 id="sounds-title">Cada sticker puede tener su propio sonido.</h2>
+          <p>
+            Sube un MP3, asígnalo a un sticker y escúchalo cuando aparezca en el chat de
+            tu transmisión.
+          </p>
+          <Link className="primary-link" href={studioAudioStickers} prefetch={false}>
+            Preparar mis sonidos
+          </Link>
+        </div>
+        <div className="sounds-preview" aria-label="Ejemplo de sticker con sonido">
+          <span className="sounds-preview-label">EN TU LIVE</span>
+          <div className="sounds-preview-card">
+            <span className="sounds-sticker" aria-hidden="true">
+              ✦
+            </span>
+            <div>
+              <strong>Sticker recibido</strong>
+              <span>Se reproduce tu MP3</span>
+            </div>
+            <span className="sounds-wave" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+          <p>Personaliza la reacción de tu comunidad.</p>
+        </div>
       </section>
       <section className="landing-section" id="como-funciona" aria-labelledby="how-title">
         <h2 id="how-title">Cómo funciona</h2>
