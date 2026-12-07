@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { getAuthConfig } from './config';
 import { createAuthClient } from './supabase';
+import { hasBetaAccess } from './beta-access';
 
 export interface AccountUser {
   id: string;
@@ -50,6 +51,10 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
     }
 
     if (!data.user) {
+      return { status: 'anonymous', user: null };
+    }
+
+    if (!hasBetaAccess(data.user.email)) {
       return { status: 'anonymous', user: null };
     }
 
