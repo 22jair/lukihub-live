@@ -62,6 +62,21 @@ test('Sesion: notifica al servidor web cuando el usuario desconecta el LIVE', as
   assert.equal(disconnected, 1);
 });
 
+test('Sesion: cada intento LIVE cancela su propia cola al reconectar', async () => {
+  const attempts = [];
+  const session = createLiveSession({
+    createConnector: async () => new FakeConnector(),
+    onDisconnect: (attemptId) => attempts.push(attemptId),
+  });
+  await session.connect('ari');
+  await session.disconnect();
+  await session.connect('ari');
+  await session.disconnect();
+  assert.equal(attempts.length, 2);
+  assert.match(attempts[0], /^[a-f0-9-]{36}$/);
+  assert.notEqual(attempts[0], attempts[1]);
+});
+
 test('Sesion: un fallo permite reintentar y no se expone el error del proveedor', async () => {
   let fail = true;
   const connectors = [];

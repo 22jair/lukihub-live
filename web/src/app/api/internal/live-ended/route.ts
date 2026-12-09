@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { cancelVoiceSynthesis } from '../../../../features/chat-voice/synthesis-queue';
+import {
+  cancelVoiceSynthesis,
+  liveVoiceQueueKey,
+} from '../../../../features/chat-voice/synthesis-queue';
 import { isLinkId } from '../../../../features/live/links';
 
 const headers = { 'Cache-Control': 'no-store' };
@@ -21,12 +24,14 @@ export async function POST(request: Request) {
   const body = await request.text();
   if (!authorized(request, body)) return new Response(null, { status: 401, headers });
   let sessionId: unknown;
+  let attemptId: unknown;
   try {
-    sessionId = JSON.parse(body).sessionId;
+    ({ sessionId, attemptId } = JSON.parse(body));
   } catch {
     return new Response(null, { status: 400, headers });
   }
-  if (!isLinkId(sessionId)) return new Response(null, { status: 400, headers });
-  cancelVoiceSynthesis(sessionId);
+  if (!isLinkId(sessionId) || !isLinkId(attemptId))
+    return new Response(null, { status: 400, headers });
+  cancelVoiceSynthesis(liveVoiceQueueKey(sessionId, attemptId));
   return new Response(null, { status: 204, headers });
 }

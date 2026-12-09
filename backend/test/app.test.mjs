@@ -269,10 +269,11 @@ test('Chat por voz: solo un lector autenticado por cuenta recibe comentarios nue
   });
   const delivery = audio.messages.at(-1);
   assert.equal(delivery.type, 'audio-voice-live');
-  const [, traceId, text] = JSON.parse(
+  const [, traceId, text, attemptId] = JSON.parse(
     Buffer.from(delivery.ticket.split('.')[0], 'base64url'),
   );
   assert.equal(text, voiceComment.text);
+  assert.match(attemptId, /^[a-f0-9-]{36}$/);
   assert.equal(delivery.traceId, traceId);
   assert.deepEqual(
     traces

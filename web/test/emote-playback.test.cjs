@@ -316,6 +316,99 @@ test('Sonidos distingue reproducción de voz LIVE y bloqueo de la prueba manual'
   assert.equal(JSON.stringify(traces).includes(clipId), false);
 });
 
+test('La fuente canjea una ráfaga de siete voces antes de reproducirlas y conserva su orden', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  const requested = [];
+  let nextUrl = 0;
+  const source = mountSoundSource(t, {
+    createPlayback,
+    audio,
+    URL: Object.assign(class extends URL {}, {
+      createObjectURL: () => `blob:voice-${++nextUrl}`,
+      revokeObjectURL() {},
+    }),
+    fetch: async (_url, { headers }) => {
+      if (headers[voiceClipHeader]) {
+        requested.push(headers[voiceClipHeader]);
+        return new Response('mp3');
+      }
+      return Response.json({ session: 'session', token: 'token', rules: [] });
+    },
+  });
+  await settle();
+  source.emit({ type: 'audio-source', active: true });
+  await settle();
+  for (let index = 0; index < 7; index++)
+    source.emit({
+      type: 'audio-voice-live',
+      traceId: randomUUID(),
+      ticket: `ticket-${index}`,
+    });
+  await settle();
+  assert.deepEqual(
+    requested,
+    Array.from({ length: 7 }, (_, index) => `voice-live:ticket-${index}`),
+  );
+  for (let index = 0; index < 7; index++) {
+    assert.equal(played.length, index + 1);
+    audio.dispatchEvent(new Event('ended'));
+    await settle();
+  }
+  assert.deepEqual(
+    played,
+    Array.from({ length: 7 }, (_, index) => `blob:voice-${index + 1}`),
+  );
+});
+
+test('La cola compartida rechaza el evento 52 sin desplazar voces ni activar cooldown', async () => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  audio.play = async () => {};
+  const requested = [];
+  const outcomes = [];
+  const playback = createPlayback({
+    audio,
+    prepareVoice: (path) => {
+      requested.push(path);
+      return Promise.resolve(path);
+    },
+    releaseVoice() {},
+    resolveClip: async (path) => path,
+    onState() {},
+    onTrace: (_trace, stage, outcome) => outcomes.push([stage, outcome]),
+  });
+  playback.setRules([
+    {
+      creatorId: 'creator',
+      emoteId: 'sticker',
+      path: 'sticker.mp3',
+      enabled: true,
+      audience: 'public',
+      volume: 100,
+      cooldown: 30,
+    },
+  ]);
+  for (let index = 0; index < 51; index++)
+    assert.equal(
+      playback.enqueuePreview(`voice-${index}`, { traceId: `${index}` }),
+      true,
+    );
+  assert.equal(playback.enqueuePreview('voice-51', { traceId: '51' }), false);
+  assert.equal(requested.length, 51);
+  assert.deepEqual(outcomes.at(-1), ['queue', 'full']);
+  assert.equal(playback.enqueue({ creatorId: 'creator', ids: ['sticker'] }), 'full');
+  await settle();
+  audio.dispatchEvent(new Event('ended'));
+  await settle();
+  assert.equal(playback.enqueue({ creatorId: 'creator', ids: ['sticker'] }), 'queued');
+  playback.stop();
+});
+
 test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', async () => {
   const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
   const requests = [];
@@ -357,16 +450,16 @@ test('Emotes: aplica volumen, cooldown y cola acotada sin mezclar creadores', as
     audio.dispatchEvent(new Event('ended'));
     await Promise.resolve();
   }
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 6);
   time += 4000;
   playback.setRules([{ ...rule, enabled: false }]);
   assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'paused');
-  assert.equal(requests.length, 5);
-  playback.enqueue({ creatorId: '1', ids: ['2'], test: true });
   assert.equal(requests.length, 6);
+  playback.enqueue({ creatorId: '1', ids: ['2'], test: true });
+  assert.equal(requests.length, 7);
   playback.stop();
   await Promise.resolve();
-  assert.equal(played.length, 5);
+  assert.equal(played.length, 6);
 });
 
 test('El reintento manual reproduce incluso tras vencer el intento automático', async () => {

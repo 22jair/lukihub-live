@@ -1,11 +1,19 @@
 import { allowsAudience } from '../../shared/live-audience.mjs';
 
-const MAX_PENDING = 4;
-const MAX_WAIT_MS = 8000;
+const MAX_PENDING = 50;
+const MAX_LOAD_MS = 30000;
 const MAX_CLIP_MS = 8000;
 const MAX_RECENT_DELIVERIES = 512;
 
-export function createPlayback({ audio, resolveClip, onState, onTrace, now = Date.now }) {
+export function createPlayback({
+  audio,
+  resolveClip,
+  prepareVoice,
+  releaseVoice,
+  onState,
+  onTrace,
+  now = Date.now,
+}) {
   let rules = new Map();
   const lastPlayed = new Map();
   const recentDeliveries = new Set();
@@ -18,13 +26,26 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
   }
 
   function discardPending(outcome) {
-    for (const clip of queue) track(clip, 'queue', outcome);
+    for (const clip of queue) {
+      clip.controller?.abort();
+      if (clip.prepared)
+        void clip.prepared.then(
+          (url) => releaseVoice?.(url),
+          () => {},
+        );
+      track(clip, 'queue', outcome);
+    }
     queue.length = 0;
   }
 
   function stop() {
     discardPending('cancelled');
     track(retry?.clip, 'playback', 'cancelled');
+    if (retry?.clip.prepared)
+      void retry.clip.prepared.then(
+        (url) => releaseVoice?.(url),
+        () => {},
+      );
     retry = undefined;
     track(playing?.clip, 'playback', 'cancelled');
     playing?.finish(false);
@@ -55,42 +76,53 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
     const started = now();
     if (!test && started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000)
       return 'cooldown';
+    if (!add({ rule })) return 'full';
     if (!test) lastPlayed.set(key, started);
     if (delivery) {
       recentDeliveries.add(delivery);
       if (recentDeliveries.size > MAX_RECENT_DELIVERIES)
         recentDeliveries.delete(recentDeliveries.values().next().value);
     }
-    add({ rule, expires: started + MAX_WAIT_MS });
     return 'queued';
   }
 
   function next() {
-    if (retry?.clip.expires <= now()) {
-      track(retry.clip, 'playback', 'expired');
-      retry = undefined;
-    }
     if (playing || retry) return;
-    while (queue[0]?.expires <= now()) track(queue.shift(), 'queue', 'expired');
     const clip = queue.shift();
     if (clip) void play(clip);
   }
 
   function add(clip) {
-    if (queue.length === MAX_PENDING) track(queue.shift(), 'queue', 'replaced');
+    if (queue.length >= MAX_PENDING) {
+      track(clip, 'queue', 'full');
+      return false;
+    }
     queue.push(clip);
     track(clip, 'queue', 'queued');
     next();
+    return true;
   }
 
   function enqueuePreview(path, trace) {
-    add({ rule: { path, volume: 100 }, expires: now() + MAX_WAIT_MS, trace });
+    if (queue.length >= MAX_PENDING) {
+      track({ trace }, 'queue', 'full');
+      return false;
+    }
+    const controller = new AbortController();
+    const clip = { rule: { path, volume: 100 }, trace, controller };
+    if (prepareVoice) {
+      clip.prepared = prepareVoice(path, controller.signal);
+      // A failed request is handled when this clip reaches the player.
+      void clip.prepared.catch(() => {});
+    }
+    return add(clip);
   }
 
   async function play(clip, existingUrl) {
     const controller = new AbortController();
-    let timer = setTimeout(() => fail(), MAX_WAIT_MS);
+    let timer = clip.prepared ? undefined : setTimeout(() => fail(), MAX_LOAD_MS);
     let url = existingUrl;
+    let retainVoice = false;
     const state = { finish, clip };
     playing = state;
 
@@ -99,6 +131,12 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
       playing = undefined;
       clearTimeout(timer);
       controller.abort();
+      clip.controller?.abort();
+      if (clip.prepared && !retainVoice)
+        void clip.prepared.then(
+          (preparedUrl) => releaseVoice?.(preparedUrl),
+          () => {},
+        );
       audio.removeEventListener('ended', finish);
       audio.removeEventListener('error', fail);
       audio.pause();
@@ -109,9 +147,9 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
 
     function fail(error) {
       if (playing !== state) return;
-      if (error?.name === 'NotAllowedError' && clip.expires > now()) {
+      if (error?.name === 'NotAllowedError') {
+        retainVoice = true;
         retry = { clip, url };
-        discardPending('blocked');
         track(clip, 'playback', 'blocked');
         onState('blocked');
         finish(false);
@@ -126,13 +164,10 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
     audio.addEventListener('ended', finish);
     audio.addEventListener('error', fail);
     try {
-      url ??= await resolveClip(clip.rule.path, controller.signal);
+      url ??= clip.prepared
+        ? await clip.prepared
+        : await resolveClip(clip.rule.path, controller.signal);
       if (playing !== state) return;
-      if (clip.expires <= now()) {
-        track(clip, 'playback', 'expired');
-        finish();
-        return;
-      }
       audio.src = url;
       audio.volume = clip.rule.volume / 100;
       await audio.play();
@@ -150,7 +185,7 @@ export function createPlayback({ audio, resolveClip, onState, onTrace, now = Dat
     if (!retry) return false;
     const { clip, url } = retry;
     retry = undefined;
-    void play({ ...clip, expires: now() + MAX_WAIT_MS }, url);
+    void play(clip, url);
     return true;
   }
 

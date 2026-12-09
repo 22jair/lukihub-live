@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createModuleLoader } = require('./load-typescript.cjs');
+const { createHmac, randomUUID } = require('node:crypto');
 
 const voice = { key: 'test', provider: 'fish', voiceId: 'voice' };
 
@@ -212,4 +213,73 @@ test('Chat por voz: permite sintetizar al reconectar el mismo login', async () =
     { flow: 'live', traceId: 'b'.repeat(36) },
   );
   assert.equal(await response.text(), 'nuevo live');
+});
+
+test('Un cierre tardío del LIVE anterior no cancela la cola del nuevo intento', async () => {
+  const queue = loadQueue(async (text) => new Response(text));
+  const sessionId = randomUUID();
+  const previousAttempt = randomUUID();
+  const currentAttempt = randomUUID();
+  const secret = 'a'.repeat(64);
+  const queueApi = {
+    cancelVoiceSynthesis: queue.cancelVoiceSynthesis,
+    resumeVoiceSynthesis: queue.resumeVoiceSynthesis,
+    liveVoiceQueueKey: queue.liveVoiceQueueKey,
+  };
+  const { load } = createModuleLoader(
+    { Response, Buffer, process: { env: { LIVE_CONTROL_SECRET: secret } } },
+    {
+      '../../../../features/chat-voice/synthesis-queue': queueApi,
+      '../../../../features/live/links': {
+        isLinkId: (value) => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value),
+      },
+      '../../../../features/auth/config': { getAppOrigin: () => 'https://live.test' },
+      '../../../../features/live/lifecycle': {
+        getLiveAccess: async () => ({ status: 'active', account: { sessionId } }),
+      },
+      '../../../../features/chat-voice/settings-repository': {},
+      '../../../../features/live/backend-control': {},
+    },
+  );
+  const { PATCH } = load('../src/app/api/chat-voice/session/route.ts');
+  const { POST } = load('../src/app/api/internal/live-ended/route.ts');
+  const timestamp = String(Date.now());
+  const body = JSON.stringify({ sessionId, attemptId: previousAttempt });
+  const signature = createHmac('sha256', secret)
+    .update(timestamp + '\nPOST /api/internal/live-ended\n' + body)
+    .digest('hex');
+  const reopened = await PATCH(
+    new Request('https://live.test/api/chat-voice/session', {
+      method: 'PATCH',
+      headers: { origin: 'https://live.test' },
+    }),
+  );
+  assert.equal(reopened.status, 204);
+  const closed = await POST(
+    new Request('https://live.test/api/internal/live-ended', {
+      method: 'POST',
+      headers: { 'x-live-timestamp': timestamp, 'x-live-signature': signature },
+      body,
+    }),
+  );
+  assert.equal(closed.status, 204);
+  assert.throws(
+    () =>
+      queue.enqueueVoiceSynthesis(
+        queue.liveVoiceQueueKey(sessionId, previousAttempt),
+        'anterior',
+        voice,
+        new AbortController().signal,
+        { flow: 'live', traceId: randomUUID() },
+      ),
+    /Live ended/,
+  );
+  const response = await queue.enqueueVoiceSynthesis(
+    queue.liveVoiceQueueKey(sessionId, currentAttempt),
+    'nuevo',
+    voice,
+    new AbortController().signal,
+    { flow: 'live', traceId: randomUUID() },
+  );
+  assert.equal(await response.text(), 'nuevo');
 });
