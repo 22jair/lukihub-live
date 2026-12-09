@@ -45,6 +45,7 @@ class LiveSession {
   #hasAudioSource;
   #hasChatSource;
   #onEnded;
+  #onDisconnect;
   #chatAudience = null;
   #now;
   #status = {
@@ -58,12 +59,14 @@ class LiveSession {
     hasAudioSource = () => false,
     hasChatSource = () => false,
     onEnded = () => undefined,
+    onDisconnect = () => undefined,
     now = Date.now,
   }) {
     this.#createConnector = createConnector;
     this.#hasAudioSource = hasAudioSource;
     this.#hasChatSource = hasChatSource;
     this.#onEnded = onEnded;
+    this.#onDisconnect = onDisconnect;
     this.#now = now;
   }
 
@@ -192,6 +195,9 @@ class LiveSession {
     const previousAttempt = this.#currentAttempt;
     this.#currentAttempt = null;
     this.#setStatus('disconnected', '');
+    Promise.resolve(this.#onDisconnect()).catch((error) =>
+      console.error('No se pudo cancelar la cola de voz al desconectar el LIVE.', error),
+    );
 
     await this.#releaseAttempt(previousAttempt);
   }

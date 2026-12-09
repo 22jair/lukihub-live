@@ -48,6 +48,20 @@ test('Sesion: notifica al servidor web cuando TikTok termina el LIVE', async () 
   assert.equal(ended, 1);
 });
 
+test('Sesion: notifica al servidor web cuando el usuario desconecta el LIVE', async () => {
+  let disconnected = 0;
+  const connector = new FakeConnector();
+  const session = createLiveSession({
+    createConnector: async () => connector,
+    onDisconnect: () => {
+      disconnected++;
+    },
+  });
+  await session.connect('ari');
+  await session.disconnect();
+  assert.equal(disconnected, 1);
+});
+
 test('Sesion: un fallo permite reintentar y no se expone el error del proveedor', async () => {
   let fail = true;
   const connectors = [];
