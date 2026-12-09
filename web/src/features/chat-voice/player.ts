@@ -18,7 +18,6 @@ export interface VoiceSettings {
 interface PendingSpeech {
   text: string;
   settings: VoiceSettings;
-  queuedAt: number;
   username?: string;
   voiceKey?: string;
 }
@@ -30,13 +29,11 @@ export function createVoicePlayer({
   onRead,
   onPreviewEnd,
   onError,
-  now = Date.now,
 }: {
   synthesis: Pick<SpeechSynthesis, 'speak' | 'cancel'>;
   onRead: (speech: { text: string; username: string }) => void;
   onPreviewEnd: () => void;
   onError: (error: string) => void;
-  now?: () => number;
 }) {
   let pending: PendingSpeech[] = [];
   let current: SpeechSynthesisUtterance | null = null;
@@ -176,7 +173,6 @@ export function createVoicePlayer({
       ? getSpokenText(comment.text.replace(remoteCommand, '!voz '), 'command')
       : getSpokenText(comment.text, mode);
     if (!text) return;
-    const time = now();
     if (pending.length >= maxPending) {
       console.warn('[chat-voice] local speech queue full', { limit: maxPending });
       return;
@@ -184,7 +180,6 @@ export function createVoicePlayer({
     const speech = {
       text,
       settings,
-      queuedAt: time,
       username: comment.username,
       voiceKey,
     };
@@ -197,7 +192,6 @@ export function createVoicePlayer({
     play({
       text: 'Hola, así se escuchará el chat de tu directo.',
       settings,
-      queuedAt: now(),
     });
   }
 
@@ -209,7 +203,7 @@ export function createVoicePlayer({
     const spoken = getSpokenText(`!voz ${text}`, 'command');
     if (!spoken || !getChatVoice(voiceKey)) return false;
     clear();
-    play({ text: spoken, settings, queuedAt: now(), voiceKey });
+    play({ text: spoken, settings, voiceKey });
     return true;
   }
 
