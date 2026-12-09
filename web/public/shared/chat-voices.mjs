@@ -169,6 +169,13 @@ export const chatVoices = Object.freeze(
       provider: 'fish',
       voiceId: 'f5a97f9b5a3f4a2f8b8c1f6fefe410ad',
     },
+    {
+      key: 'wendy_guevara',
+      command: 'vwg',
+      label: 'Wendy Guevara',
+      provider: 'fish',
+      voiceId: '5a48b199c5af4b6c87d34a536c4813f0',
+    },
   ].map((voice) => Object.freeze(voice)),
 );
 const keys = new Map();
