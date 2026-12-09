@@ -73,7 +73,6 @@ export function createVoicePlayer({
         return;
       }
       if (!speech.username) onPreviewEnd();
-      prunePending(now());
       const next = pending.shift();
       if (next) play(next);
     };
@@ -116,7 +115,6 @@ export function createVoicePlayer({
         if (error) onError(error);
         else onPreviewEnd();
       }
-      prunePending(now());
       const next = pending.shift();
       if (next) play(next);
     }
