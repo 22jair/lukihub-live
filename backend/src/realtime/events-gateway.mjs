@@ -62,12 +62,12 @@ class EventsGateway {
 
     let message;
     if (event.type === 'audio-voice-live') {
-      const { traceId } = event;
-      if (!isVoiceTraceId(traceId)) {
+      const { traceId, attemptId } = event;
+      if (!isVoiceTraceId(traceId) || !isVoiceTraceId(attemptId)) {
         return;
       }
       const payload = Buffer.from(
-        JSON.stringify([Date.now(), traceId, event.text]),
+        JSON.stringify([Date.now(), traceId, event.text, attemptId]),
       ).toString('base64url');
       const signature = createHmac('sha256', this.#controlSecret)
         .update(`${liveVoiceClipPrefix}\n${sessionId}\n${payload}`)

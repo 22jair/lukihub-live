@@ -10,7 +10,7 @@ flowchart LR
   Catalog --> Live["Backend LIVE: resolver voz y autorizar audiencia"]
   Catalog --> API["Next.js: resolver voz registrada"]
   Panel --> API
-  Live --> Ticket["Ticket firmado por sesión"]
+  Live --> Ticket["Ticket firmado por sesión e intento LIVE"]
   Ticket --> Source["Fuente de Sonidos"]
   Source --> API
   API --> Service["Servicio común de síntesis"]
@@ -87,10 +87,10 @@ sequenceDiagram
   alt Audiencia denegada o sin configuración
     Live->>Live: Descartar síntesis y registrar resultado
   else Audiencia permitida y fuente de Sonidos abierta
-    Live-->>Source: Ticket firmado con comentario y sesión
-    Source->>API: Canjear ticket con credencial de la fuente
+    Live-->>Source: Ticket firmado con comentario, sesión e intento LIVE
+    Source->>API: Canjear ticket al recibirlo con credencial de la fuente
     API->>API: Validar sesión, firma, caducidad, repetición y pausa entre voces
-    API->>TTS: Resolver voz y sintetizar texto filtrado
+    API->>TTS: Encolar síntesis del intento LIVE y resolver voz
     TTS-->>API: Audio validado
     API-->>Source: Audio
     Source->>Source: Reproducir
@@ -192,9 +192,9 @@ La clave permanece en el servidor. El modelo se puede cambiar por entorno; si no
 
 `POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y coloca la síntesis en una cola independiente por live. Cada cola procesa un audio a la vez y admite hasta 50 mensajes pendientes. El audio se devuelve con el `Content-Type` validado por el adaptador, o 204 cuando se envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 cola llena, 503 configuración ausente, 502 fallo de síntesis o entrega.
 
-La cola evita perder mensajes por ráfagas: ya no existe un cooldown artificial de 8 segundos por cuenta. El lector local conserva una cola de hasta 50 mensajes y tampoco descarta mensajes por usuario o por texto repetido. El panel y la fuente LIVE usan el mismo `sessionId`, por lo que una transmisión tiene una sola cola y una sola capacidad compartida. Si una cola alcanza su límite, el servidor registra únicamente el evento `synthesis queue full` y rechaza esa solicitud. Los errores temporales del proveedor se liberan mediante el flujo normal de error; no se mezclan las colas de distintos lives.
+La fuente canjea cada ticket al recibirlo, antes de reproducirlo, para que la espera de audio no venza el ticket de 30 segundos. Voces y stickers comparten una cola de reproducción FIFO de 50 pendientes, además del clip activo. No se reemplaza un pendiente ni se descarta por esperar ocho segundos; cuando la cola está llena se rechaza el evento nuevo y el sticker rechazado no activa su cooldown. El audio de voz preparado se libera al reproducirlo o cancelar la fuente. La síntesis LIVE usa una cola independiente por `sessionId` e intento de TikTok, también con 50 pendientes. El panel conserva su cola por sesión de login. El lector local conserva hasta 50 mensajes sin descartar por usuario o texto repetido. Si la cola de síntesis alcanza su límite, el servidor registra `synthesis queue full` y rechaza la solicitud.
 
-Cuando TikTok publica el estado `ended`, el backend notifica directamente al servidor web mediante `POST /api/internal/live-ended`, firmado con `LIVE_CONTROL_SECRET`; así la cancelación no depende de una pestaña del panel. El endpoint cancela la cola por `sessionId`. Al recibir el siguiente estado `connected`, el cliente solicita una reapertura explícita (`PATCH /api/chat-voice/session`) para que el mismo login pueda iniciar otro LIVE sin reutilizar trabajo del anterior. `stopLiveSession` cubre además el cierre manual de la cuenta. Si el login es reemplazado, el cierre del socket de eventos (`4401`) activa el endpoint de sesión y el servidor obtiene de Supabase la sesión retirada que debe cancelar; el cliente no puede elegir una sesión arbitraria. Ambos caminos eliminan los pendientes y abortan la síntesis activa, por lo que no se inicia trabajo nuevo ni se consumen créditos por mensajes que llegaron después del cierre. Una síntesis que ya fue aceptada por Fish Audio solo puede detenerse mediante su señal de cancelación y queda registrada como cancelada.
+Cada conexión a TikTok crea un UUID de intento. El ticket firmado contiene ese UUID y el backend lo incluye en `POST /api/internal/live-ended`, firmado con `LIVE_CONTROL_SECRET`, al terminar o desconectar. El endpoint cancela solo la cola de `sessionId:intento`; una cancelación tardía del intento anterior no alcanza la cola del LIVE nuevo aunque llegue después de `PATCH /api/chat-voice/session`. Esa reapertura del navegador sigue habilitando la cola del panel ligada al login. `stopLiveSession` cubre además el cierre de la cuenta. Si el login es reemplazado, el cierre del socket (`4401`) activa el endpoint de sesión para cancelar su cola. Los pendientes del intento cerrado se rechazan y se aborta su síntesis activa. Una síntesis ya aceptada por Fish Audio solo puede detenerse mediante su señal de cancelación.
 
 ```mermaid
 flowchart LR
@@ -208,7 +208,7 @@ flowchart LR
 
 La API exige una clave explícita en `voice`: una clave ausente o desconocida devuelve 400. El único endpoint de síntesis es `/api/chat-voice/synthesize`.
 
-El protocolo usa `X-Lukihub-Voice-Trace` para correlación, `X-Lukihub-Voice-Clip` para solicitar clips, y los eventos `audio-voice-live`, `audio-voice-preview` y `audio-voice-diagnostic`. El control firmado `voice-preview` comprueba o envía una prueba a la fuente. Los prefijos `voice-live:` y `voice-preview:` se declaran en el módulo compartido para que la fuente y el servidor usen la misma definición. La firma de tickets usa el prefijo LIVE como dominio y liga el comentario a la sesión.
+El protocolo usa `X-Lukihub-Voice-Trace` para correlación, `X-Lukihub-Voice-Clip` para solicitar clips, y los eventos `audio-voice-live`, `audio-voice-preview` y `audio-voice-diagnostic`. El control firmado `voice-preview` comprueba o envía una prueba a la fuente. Los prefijos `voice-live:` y `voice-preview:` se declaran en el módulo compartido para que la fuente y el servidor usen la misma definición. La firma de tickets usa el prefijo LIVE como dominio y liga el comentario a la sesión y al intento LIVE.
 
 No hay alias para el protocolo anterior. Desplegar web y backend juntos y recargar todas las fuentes abiertas; tickets y clientes de la versión anterior no son compatibles. Los enlaces privados de las fuentes conservan su URL.
 

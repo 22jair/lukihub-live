@@ -7,8 +7,8 @@ import { createEventsGateway } from './realtime/events-gateway.mjs';
 import { createTikTokConnectorFactory } from './tiktok/connector.mjs';
 import { createHmac } from 'node:crypto';
 
-function notifyLiveEnded(webOrigin, secret, sessionId) {
-  const body = JSON.stringify({ sessionId });
+function notifyLiveEnded(webOrigin, secret, sessionId, attemptId) {
+  const body = JSON.stringify({ sessionId, attemptId });
   const timestamp = String(Date.now());
   const signature = createHmac('sha256', secret)
     .update(timestamp + '\nPOST /api/internal/live-ended\n' + body)
@@ -120,8 +120,10 @@ export function createApplication({
         createConnector,
         hasAudioSource: () => hasAudioSource(id),
         hasChatSource: () => gateway.hasChatSource(id),
-        onEnded: () => notifyLiveEnded(config.webOrigin, config.controlSecret, id),
-        onDisconnect: () => notifyLiveEnded(config.webOrigin, config.controlSecret, id),
+        onEnded: (attemptId) =>
+          notifyLiveEnded(config.webOrigin, config.controlSecret, id, attemptId),
+        onDisconnect: (attemptId) =>
+          notifyLiveEnded(config.webOrigin, config.controlSecret, id, attemptId),
       }),
   });
   const accounts = createAccountController({

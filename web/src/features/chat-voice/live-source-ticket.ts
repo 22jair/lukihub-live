@@ -10,7 +10,7 @@ import { getSpokenText } from './comments';
 const used = new Map<string, number>();
 
 type TicketResult =
-  | { traceId: string; text: string; voiceKey: string }
+  | { traceId: string; text: string; voiceKey: string; attemptId: string }
   | {
       traceId: string;
       reason: 'expired' | 'invalid-text' | 'replayed' | 'busy';
@@ -38,8 +38,13 @@ export function redeemLiveVoiceTicket(
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!Array.isArray(data)) return null;
-    const [issued, traceId, comment] = data;
-    if (!isVoiceTraceId(traceId) || !Number.isSafeInteger(issued) || issued > now)
+    const [issued, traceId, comment, attemptId] = data;
+    if (
+      !isVoiceTraceId(traceId) ||
+      !isVoiceTraceId(attemptId) ||
+      !Number.isSafeInteger(issued) ||
+      issued > now
+    )
       return null;
     if (now - issued >= 30_000) return { traceId, reason: 'expired' };
     const match = typeof comment === 'string' && voiceCommandPrefix.exec(comment);
@@ -52,7 +57,7 @@ export function redeemLiveVoiceTicket(
     used.set(signature, issued + 30_000);
     const voice = getVoiceByCommand(match[1]);
     if (!voice) return { traceId, reason: 'invalid-text' };
-    return { traceId, text: spoken, voiceKey: voice.key };
+    return { traceId, text: spoken, voiceKey: voice.key, attemptId };
   } catch {
     return null;
   }

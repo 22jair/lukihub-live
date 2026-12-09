@@ -76,7 +76,12 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
     await assertAudio(await post());
 
     const payload = Buffer.from(
-      JSON.stringify([Date.now(), randomUUID(), `!${defaultChatVoice.command} Hola`]),
+      JSON.stringify([
+        Date.now(),
+        randomUUID(),
+        `!${defaultChatVoice.command} Hola`,
+        randomUUID(),
+      ]),
     ).toString('base64url');
     const signature = createHmac('sha256', secret)
       .update(`voice-live:\n${session}\n${payload}`)

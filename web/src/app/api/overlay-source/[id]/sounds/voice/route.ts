@@ -6,7 +6,10 @@ import {
   traceVoice,
 } from '../../../../../../../public/shared/chat-voices.mjs';
 import { VoiceQueueFullError } from '../../../../../../features/chat-voice/synthesis-queue';
-import { enqueueVoiceSynthesis } from '../../../../../../features/chat-voice/synthesis-queue';
+import {
+  enqueueVoiceSynthesis,
+  liveVoiceQueueKey,
+} from '../../../../../../features/chat-voice/synthesis-queue';
 import { redeemLiveVoiceTicket } from '../../../../../../features/chat-voice/live-source-ticket';
 import { takeSourcePreview } from '../../../../../../features/chat-voice/source-preview';
 import { resolveAudioCapability } from '../../../../../../features/emote-sounds/source';
@@ -48,7 +51,7 @@ export async function GET(
       const voice = getChatVoice(ticket.voiceKey);
       if (!voice) return unavailable(404);
       const audio = await enqueueVoiceSynthesis(
-        capability.session,
+        liveVoiceQueueKey(capability.session, ticket.attemptId),
         ticket.text,
         voice,
         request.signal,

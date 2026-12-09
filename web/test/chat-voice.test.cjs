@@ -11,9 +11,9 @@ function signTicket(
   issued = Date.now(),
   comment = '!vpj Hola Ari',
 ) {
-  const payload = Buffer.from(JSON.stringify([issued, traceId, comment])).toString(
-    'base64url',
-  );
+  const payload = Buffer.from(
+    JSON.stringify([issued, traceId, comment, randomUUID()]),
+  ).toString('base64url');
   const signature = createHmac('sha256', secret)
     .update(`voice-live:\n${session}\n${payload}`)
     .digest('hex');
@@ -43,6 +43,11 @@ test('Sonidos solo sintetiza un comando de voz firmado, reciente y de su propia 
   const ticket = signTicket(secret, 'session-a', traceId);
   assert.equal(redeemLiveVoiceTicket('session-b', ticket), null);
   assert.equal(redeemLiveVoiceTicket('session-a', ticket).text, 'Hola Ari');
+  assert.match(
+    redeemLiveVoiceTicket('session-a', signTicket(secret, 'session-a', randomUUID()))
+      .attemptId,
+    /^[a-f0-9-]{36}$/,
+  );
   assert.equal(redeemLiveVoiceTicket('session-a', ticket).reason, 'replayed');
   const homero = signTicket(secret, 'session-c', traceId, Date.now(), '!VHS Hola Ari');
   assert.equal(redeemLiveVoiceTicket('session-c', homero).voiceKey, 'homero_simpson');

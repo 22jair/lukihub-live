@@ -15,6 +15,10 @@ type LiveQueue = {
 const queues = new Map<string, LiveQueue>();
 const cancelledKeys = new Set<string>();
 
+export function liveVoiceQueueKey(sessionId: string, attemptId: string) {
+  return `${sessionId}:${attemptId}`;
+}
+
 export class VoiceQueueFullError extends Error {
   constructor() {
     super('Voice synthesis queue is full');
