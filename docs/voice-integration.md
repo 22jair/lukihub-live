@@ -194,6 +194,8 @@ La clave permanece en el servidor. El modelo se puede cambiar por entorno; si no
 
 La cola evita perder mensajes por ráfagas: ya no existe un cooldown artificial de 8 segundos por cuenta. El lector local conserva una cola de hasta 50 mensajes y tampoco descarta mensajes por usuario o por texto repetido. Si una cola alcanza su límite, el servidor registra únicamente el evento `synthesis queue full` y rechaza esa solicitud. Los errores temporales del proveedor se liberan mediante el flujo normal de error; no se mezclan las colas de distintos lives.
 
+Al cerrar o reemplazar un live, `stopLiveSession` cancela su cola por `userId` y `sessionId`: elimina los pendientes y aborta la síntesis activa. De este modo no se inicia trabajo nuevo ni se consumen créditos por mensajes que llegaron después del cierre. Una síntesis que ya fue aceptada por Fish Audio solo puede detenerse mediante su señal de cancelación y queda registrada como cancelada.
+
 ```mermaid
 flowchart LR
   A[Live A] --> QA[Cola A · 50 pendientes]

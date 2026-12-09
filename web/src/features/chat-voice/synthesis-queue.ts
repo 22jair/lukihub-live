@@ -4,7 +4,11 @@ import type { ChatVoice } from '../../../public/shared/chat-voices.mjs';
 const maxPendingPerLive = 50;
 
 type QueueTask = () => Promise<void>;
-type LiveQueue = { active: boolean; pending: QueueTask[] };
+type LiveQueue = {
+  active: boolean;
+  pending: Array<{ task: QueueTask; reject: (error: unknown) => void }>;
+  activeController?: AbortController;
+};
 
 const queues = new Map<string, LiveQueue>();
 
@@ -14,15 +18,21 @@ export class VoiceQueueFullError extends Error {
   }
 }
 
+export class VoiceQueueCancelledError extends Error {
+  constructor() {
+    super('Live ended before voice synthesis');
+  }
+}
+
 async function drain(key: string, queue: LiveQueue) {
   if (queue.active) return;
   queue.active = true;
   try {
     while (queue.pending.length) {
-      const task = queue.pending.shift();
-      if (!task) continue;
+      const entry = queue.pending.shift();
+      if (!entry) continue;
       try {
-        await task();
+        await entry.task();
       } catch {
         // The request awaiting this task receives the error through its promise.
       }
@@ -31,6 +41,15 @@ async function drain(key: string, queue: LiveQueue) {
     queue.active = false;
     if (!queue.pending.length) queues.delete(key);
   }
+}
+
+export function cancelVoiceSynthesis(key: string) {
+  const queue = queues.get(key);
+  if (!queue) return;
+  queue.activeController?.abort();
+  for (const entry of queue.pending) entry.reject(new VoiceQueueCancelledError());
+  queue.pending = [];
+  if (!queue.active) queues.delete(key);
 }
 
 export function enqueueVoiceSynthesis(
@@ -57,12 +76,26 @@ export function enqueueVoiceSynthesis(
     resolve = promiseResolve;
     reject = promiseReject;
   });
-  queue.pending.push(async () => {
-    try {
-      resolve(await synthesizeVoice(text, voice, signal, trace));
-    } catch (error) {
-      reject(error);
-    }
+  const controller = new AbortController();
+  queue.pending.push({
+    reject,
+    task: async () => {
+      queue.activeController = controller;
+      try {
+        resolve(
+          await synthesizeVoice(
+            text,
+            voice,
+            AbortSignal.any([signal, controller.signal]),
+            trace,
+          ),
+        );
+      } catch (error) {
+        reject(error);
+      } finally {
+        queue.activeController = undefined;
+      }
+    },
   });
   void drain(key, queue);
   return result;

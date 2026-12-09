@@ -5,6 +5,7 @@ import type { AccountUser } from '../auth/server';
 import { controlBackend } from './backend-control';
 import type { LiveAccount } from './backend-control';
 import { isLinkId } from './links';
+import { cancelVoiceSynthesis } from '../chat-voice/synthesis-queue';
 
 type LiveAccess =
   | { status: 'active'; user: AccountUser; account: LiveAccount }
@@ -68,5 +69,8 @@ export async function stopLiveSession() {
   if (error) throw new Error('No se pudo cerrar tu sesión de Live.');
   if (['none', 'superseded'].includes(data?.status)) return;
   if (data?.status !== 'inactive') throw new Error('Respuesta de cierre inválida.');
-  await controlBackend('deactivate', readAccount(data));
+  const account = readAccount(data);
+  cancelVoiceSynthesis(account.userId);
+  if (account.sessionId) cancelVoiceSynthesis(account.sessionId);
+  await controlBackend('deactivate', account);
 }
