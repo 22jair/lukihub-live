@@ -185,3 +185,31 @@ test('Chat por voz: aborta la síntesis activa al cerrar un live', async () => {
   assert.equal(receivedSignal.aborted, true);
   await assert.rejects(active, /aborted/);
 });
+
+test('Chat por voz: permite sintetizar al reconectar el mismo login', async () => {
+  const queue = loadQueue(async (text) => new Response(text));
+  queue.cancelVoiceSynthesis('live-a');
+  assert.throws(
+    () =>
+      queue.enqueueVoiceSynthesis(
+        'live-a',
+        'bloqueado',
+        voice,
+        new AbortController().signal,
+        {
+          flow: 'live',
+          traceId: 'a'.repeat(36),
+        },
+      ),
+    /Live ended/,
+  );
+  queue.resumeVoiceSynthesis('live-a');
+  const response = await queue.enqueueVoiceSynthesis(
+    'live-a',
+    'nuevo live',
+    voice,
+    new AbortController().signal,
+    { flow: 'live', traceId: 'b'.repeat(36) },
+  );
+  assert.equal(await response.text(), 'nuevo live');
+});
