@@ -31,6 +31,10 @@ function lifecycle(data, options = {}) {
           if (options.backendError) throw options.backendError;
         },
       },
+      '../chat-voice/synthesis-queue': {
+        cancelVoiceSynthesis: (sessionId) =>
+          calls.push({ cancelVoiceSynthesis: sessionId }),
+      },
     },
   );
   return { ...load('../src/features/live/lifecycle.ts'), calls, current };
@@ -73,13 +77,21 @@ test('Live: cerrar un login sustituido no detiene la conexion del login nuevo', 
     status: 'inactive',
     ...current,
     sessionId: null,
+    previousSessionId: current.sessionId,
     version: 2,
   });
   await active.stopLiveSession();
-  assert.equal(active.calls[1].action, 'deactivate');
-  assert.equal(active.calls[1].account.sessionId, null);
+  assert.equal(active.calls[2].action, 'deactivate');
+  assert.equal(active.calls[2].account.sessionId, null);
+  assert.equal(active.calls[1].cancelVoiceSynthesis, current.sessionId);
   const failing = lifecycle(
-    { status: 'inactive', ...current, sessionId: null, version: 2 },
+    {
+      status: 'inactive',
+      ...current,
+      sessionId: null,
+      previousSessionId: current.sessionId,
+      version: 2,
+    },
     {
       backendError: new Error('offline'),
     },
