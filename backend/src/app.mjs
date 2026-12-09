@@ -5,6 +5,27 @@ import { createAccountController } from './live/account-controller.mjs';
 import { createRequestHandler } from './http/request-handler.mjs';
 import { createEventsGateway } from './realtime/events-gateway.mjs';
 import { createTikTokConnectorFactory } from './tiktok/connector.mjs';
+import { createHmac } from 'node:crypto';
+
+function notifyLiveEnded(webOrigin, secret, sessionId) {
+  const body = JSON.stringify({ sessionId });
+  const timestamp = String(Date.now());
+  const signature = createHmac('sha256', secret)
+    .update(timestamp + '\nPOST /api/internal/live-ended\n' + body)
+    .digest('hex');
+  return fetch(new URL('/api/internal/live-ended', webOrigin), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-live-timestamp': timestamp,
+      'x-live-signature': signature,
+    },
+    body,
+    signal: AbortSignal.timeout(5_000),
+  }).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  });
+}
 
 function startHttpServer(server, config) {
   return new Promise((resolve, reject) => {
@@ -99,6 +120,7 @@ export function createApplication({
         createConnector,
         hasAudioSource: () => hasAudioSource(id),
         hasChatSource: () => gateway.hasChatSource(id),
+        onEnded: () => notifyLiveEnded(config.webOrigin, config.controlSecret, id),
       }),
   });
   const accounts = createAccountController({
