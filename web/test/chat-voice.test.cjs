@@ -129,8 +129,10 @@ test('el adaptador Fish solicita el modelo gratuito y solo el texto de la frase'
   const response = await POST(request());
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'test');
-  assert.equal((await POST(request())).status, 429);
-  assert.equal(calls, 1);
+  const queuedResponse = await POST(request());
+  assert.equal(queuedResponse.status, 200);
+  assert.equal(await queuedResponse.text(), 'test');
+  assert.equal(calls, 2);
 });
 
 test('las voces correlacionan el canje LIVE y el envío manual a Sonidos con Fish simulado', async (t) => {
@@ -318,7 +320,7 @@ test('Chat por voz: el comando es explícito y los enlaces no se leen', () => {
   assert.equal(Array.from(getSpokenText('ñ'.repeat(151), 'all')).length, 140);
 });
 
-test('Chat por voz: limita la cola, el ritmo por usuario y los mensajes repetidos', (t) => {
+test('Chat por voz: conserva una cola local amplia sin filtros por usuario', (t) => {
   const spoken = [];
   const read = [];
   let time = 1000;
