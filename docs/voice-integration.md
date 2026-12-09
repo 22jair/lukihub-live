@@ -221,3 +221,9 @@ Para verificar la conversión de permisos, ejecutar `supabase/tests/live_voice_s
 `web/test/voice-delivery-types.test.cjs` comprueba con proveedores simulados MP3 y WAV que el panel, la fuente LIVE y la prueba manual en Sonidos conservan tanto el MIME declarado por el adaptador como los bytes del clip. La validación del servicio sigue rechazando formatos distintos del declarado.
 
 Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Las pruebas cubren catálogo, adaptador alternativo, credenciales ausentes, selección explícita de voz, errores HTTP, formato, tamaño, cancelación, generación del panel y reglas nuevas con datos anteriores. Ejecutar además `supabase/tests/live_voice_rules.sql` y `supabase/tests/live_chat_voice_settings.sql` en una base de pruebas con las migraciones aplicadas. Para comprobar voces reales, probar cada voz en el panel y después en la fuente de Sonidos con las credenciales del entorno.
+
+### Wendy Guevara
+
+- Comando: `!vwg`
+- Proveedor: Fish Audio
+- Voice ID: `5a48b199c5af4b6c87d34a536c4813f0`
