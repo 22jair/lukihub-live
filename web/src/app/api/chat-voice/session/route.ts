@@ -6,6 +6,7 @@ import {
 } from '../../../../features/live/backend-control';
 import { getLiveAccess } from '../../../../features/live/lifecycle';
 import { parseChatVoiceSession } from '../../../../features/live/protocol';
+import { cancelVoiceSynthesis } from '../../../../features/chat-voice/synthesis-queue';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -55,4 +56,16 @@ export async function POST(request: Request) {
     }
     return unavailable();
   }
+}
+
+export async function DELETE(request: Request) {
+  if (request.headers.get('origin') !== getAppOrigin()) {
+    return new Response(null, { status: 403, headers });
+  }
+  const access = await getLiveAccess();
+  if (access.status !== 'active' || !access.account.sessionId) {
+    return new Response(null, { status: 204, headers });
+  }
+  cancelVoiceSynthesis(access.account.sessionId);
+  return new Response(null, { status: 204, headers });
 }
