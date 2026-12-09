@@ -42,6 +42,12 @@ export function useLiveSession() {
           {
             onStatus: (nextStatus) => {
               setStatus(nextStatus);
+              if (nextStatus.state === 'connected') {
+                void fetch('/api/chat-voice/session', {
+                  method: 'PATCH',
+                  keepalive: true,
+                }).catch(() => undefined);
+              }
             },
             onSessionExpired: () => {
               void fetch('/api/chat-voice/session', {

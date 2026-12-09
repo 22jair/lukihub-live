@@ -61,6 +61,10 @@ export function cancelVoiceSynthesis(key: string) {
   if (!queue.active) queues.delete(key);
 }
 
+export function resumeVoiceSynthesis(key: string) {
+  cancelledKeys.delete(key);
+}
+
 export function enqueueVoiceSynthesis(
   key: string,
   text: string,
