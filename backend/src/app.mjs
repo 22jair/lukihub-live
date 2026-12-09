@@ -121,6 +121,7 @@ export function createApplication({
         hasAudioSource: () => hasAudioSource(id),
         hasChatSource: () => gateway.hasChatSource(id),
         onEnded: () => notifyLiveEnded(config.webOrigin, config.controlSecret, id),
+        onDisconnect: () => notifyLiveEnded(config.webOrigin, config.controlSecret, id),
       }),
   });
   const accounts = createAccountController({
