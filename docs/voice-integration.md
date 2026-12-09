@@ -117,28 +117,29 @@ Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su págin
 
 Las voces disponibles actualmente son:
 
-| Voz | Comando |
-| --- | --- |
-| Stitch | `!vst` |
-| Goku | `!vgk` |
-| Mickey Mouse | `!vmm` |
-| Barney | `!vbn` |
-| Keiko Fujimori | `!vkf` |
-| Alberto Fujimori | `!vaf` |
-| El Chavo | `!vchavo` |
-| Kiko | `!vkiko` |
-| Bart Simpson | `!vbs` |
-| Bob Esponja | `!vbe` |
-| Porky | `!vporky` |
-| Pablo de Backyardigans | `!vpb` |
-| Bad Bunny | `!vbb` |
-| Bad Bunny Música | `!vbbm` |
-| Minions | `!vmn` |
-| Colombiana | `!vmc` |
-| Bebé | `!vbebe` |
-| Susy Díaz | `!vsd` |
-| Melcochita | `!vmel` |
-| Wendy Guevara | `!vwg` |
+| Voz | Comando | Referencia Fish Audio |
+| --- | --- | --- |
+| Goku | `!vgk` | [Abrir perfil](https://fish.audio/es/app/m/9f850ee9ada24b20a6866825eaefd3f8/) |
+| Mickey Mouse | `!vmm` | [Abrir perfil](https://fish.audio/es/app/m/a73c21076a8b47b7a17883ccb8a3e3a4/) |
+| Barney | `!vbn` | [Abrir perfil](https://fish.audio/es/app/m/3c7dc89e37cc4907a7262df3cda01686/) |
+| Keiko Fujimori | `!vkf` | [Abrir perfil](https://fish.audio/es/app/m/6def7fecbc9b49da95364466ae696879/) |
+| Alberto Fujimori | `!vaf` | [Abrir perfil](https://fish.audio/es/app/m/1c16c9b955c64fd2821d83b35614abd3/) |
+| El Chavo | `!vchavo` | [Abrir perfil](https://fish.audio/es/app/m/2b16da21d37b4398add33a2a6d8e420e/) |
+| Kiko | `!vkiko` | [Abrir perfil](https://fish.audio/es/app/m/b6c810ebace844ada275e90cf1aab35c/) |
+| Bart Simpson | `!vbs` | [Abrir perfil](https://fish.audio/es/app/m/8c367f956a4c426c8382cf1517d9dea4/) |
+| Bob Esponja | `!vbe` | [Abrir perfil](https://fish.audio/es/app/m/d7a0824746854b5f894014f1fee7c83f/) |
+| Porky | `!vporky` | [Abrir perfil](https://fish.audio/es/app/m/322311dc351c41a098731cd3466dc994/) |
+| Pablo · Backyardigans | `!vpb` | [Abrir perfil](https://fish.audio/es/app/m/d4d6eb46bce24ae58d247739d01f609a/) |
+| Bad Bunny | `!vbb` | [Abrir perfil](https://fish.audio/es/app/m/157fdeace1564ef59edfdceea2529e7d/) |
+| Bad Bunny Música | `!vbbm` | [Abrir perfil](https://fish.audio/es/app/m/6b95e07214b745f68086b82f1a817315/) |
+| Minions | `!vmn` | [Abrir perfil](https://fish.audio/es/app/m/1869128dc05a4e238980400fbdc6dbfb/) |
+| Colombiana | `!vmc` | [Abrir perfil](https://fish.audio/es/app/m/36aa57efa60844bbaacb3e71ce322640/) |
+| Susy Díaz | `!vsd` | [Abrir perfil](https://fish.audio/es/app/m/bbd4e6b4f3af48bd9297c0f9cb0559ae/) |
+| Bebé | `!vbebe` | [Abrir perfil](https://fish.audio/es/app/m/3c6210107c2b4c2c82c7b236253a96e5/) |
+| Melcochita | `!vmel` | [Abrir perfil](https://fish.audio/es/app/m/f5a97f9b5a3f4a2f8b8c1f6fefe410ad/) |
+| Wendy Guevara | `!vwg` | [Abrir perfil](https://fish.audio/es/app/m/5a48b199c5af4b6c87d34a536c4813f0/) |
+
+Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
 Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
