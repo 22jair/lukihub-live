@@ -55,7 +55,8 @@ export async function POST(request: Request) {
   }
   traceVoice(flow, traceId, 'request', 'accepted');
 
-  const id = access.account.userId;
+  const sessionId = access.account.sessionId;
+  if (!sessionId) return reply(401, 'request', 'session-unavailable');
 
   try {
     let runtime = null;
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
     if (toSource && !isLinkId(runtime?.id)) {
       return reply(502, 'delivery', 'invalid-runtime');
     }
-    const audio = await enqueueVoiceSynthesis(id, text, voice, request.signal, {
+    const audio = await enqueueVoiceSynthesis(sessionId, text, voice, request.signal, {
       flow,
       traceId,
     });
