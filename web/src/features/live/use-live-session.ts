@@ -51,6 +51,10 @@ export function useLiveSession() {
               }
             },
             onSessionExpired: () => {
+              void fetch('/api/chat-voice/session', {
+                method: 'DELETE',
+                keepalive: true,
+              }).catch(() => undefined);
               setReady(null);
               setStatus(null);
               setAttempt((value) => value + 1);

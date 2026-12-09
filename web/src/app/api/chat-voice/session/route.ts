@@ -63,9 +63,12 @@ export async function DELETE(request: Request) {
     return new Response(null, { status: 403, headers });
   }
   const access = await getLiveAccess();
-  if (access.status !== 'active' || !access.account.sessionId) {
-    return new Response(null, { status: 204, headers });
-  }
-  cancelVoiceSynthesis(access.account.sessionId);
+  const sessionId =
+    access.status === 'active'
+      ? access.account.sessionId
+      : access.status === 'replaced'
+        ? access.account?.previousSessionId
+        : null;
+  if (sessionId) cancelVoiceSynthesis(sessionId);
   return new Response(null, { status: 204, headers });
 }

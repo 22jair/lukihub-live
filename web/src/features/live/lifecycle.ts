@@ -9,7 +9,12 @@ import { cancelVoiceSynthesis } from '../chat-voice/synthesis-queue';
 
 type LiveAccess =
   | { status: 'active'; user: AccountUser; account: LiveAccount }
-  | { status: 'anonymous' | 'unavailable' | 'replaced'; user: null; account: null };
+  | {
+      status: 'anonymous' | 'unavailable';
+      user: null;
+      account: null;
+    }
+  | { status: 'replaced'; user: null; account: LiveAccount | null };
 
 function readAccount(data: Record<string, unknown>): LiveAccount {
   if (
@@ -55,8 +60,18 @@ export const getLiveAccess = cache(async (): Promise<LiveAccess> => {
         : data?.status === 'active'
           ? readAccount(data)
           : null;
-    if (!account || account.userId !== auth.user.id || !account.sessionId)
-      return { status: 'replaced', user: null, account: null };
+    if (!account || account.userId !== auth.user.id || !account.sessionId) {
+      const previous =
+        data?.status === 'replaced' && data?.previousSessionId
+          ? readAccount({
+              userId: auth.user.id,
+              sessionId: null,
+              version: data.version,
+              previousSessionId: data.previousSessionId,
+            })
+          : null;
+      return { status: 'replaced', user: null, account: previous };
+    }
     return { status: 'active', user: auth.user, account };
   } catch {
     return { status: 'unavailable', user: null, account: null };
