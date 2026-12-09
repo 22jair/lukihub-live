@@ -70,7 +70,6 @@ export async function stopLiveSession() {
   if (['none', 'superseded'].includes(data?.status)) return;
   if (data?.status !== 'inactive') throw new Error('Respuesta de cierre inválida.');
   const account = readAccount(data);
-  cancelVoiceSynthesis(account.userId);
   if (account.sessionId) cancelVoiceSynthesis(account.sessionId);
   await controlBackend('deactivate', account);
 }
