@@ -115,7 +115,32 @@ En **Audio → Voces del chat**, las voces se buscan por nombre o comando y cada
 
 Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su página de Fish Audio):
 
-La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`), Barney (`!vbn`), Keiko Fujimori (`!vkf`), Alberto Fujimori (`!vaf`), El Chavo (`!vchavo`), Kiko (`!vkiko`), Bart Simpson (`!vbs`), Bob Esponja (`!vbe`), Porky (`!vporky`), Pablo de Backyardigans (`!vpb`), Bad Bunny (`!vbb`), Bad Bunny Música (`!vbbm`), Minions (`!vmn`), Colombiana (`!vmc`), Bebé (`!vbebe`), Susy Díaz (`!vsd`) y Melcochita (`!vmel`) y Wendy Guevara (`!vwg`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
+Las voces disponibles actualmente son:
+
+| Voz | Comando |
+| --- | --- |
+| Stitch | `!vst` |
+| Goku | `!vgk` |
+| Mickey Mouse | `!vmm` |
+| Barney | `!vbn` |
+| Keiko Fujimori | `!vkf` |
+| Alberto Fujimori | `!vaf` |
+| El Chavo | `!vchavo` |
+| Kiko | `!vkiko` |
+| Bart Simpson | `!vbs` |
+| Bob Esponja | `!vbe` |
+| Porky | `!vporky` |
+| Pablo de Backyardigans | `!vpb` |
+| Bad Bunny | `!vbb` |
+| Bad Bunny Música | `!vbbm` |
+| Minions | `!vmn` |
+| Colombiana | `!vmc` |
+| Bebé | `!vbebe` |
+| Susy Díaz | `!vsd` |
+| Melcochita | `!vmel` |
+| Wendy Guevara | `!vwg` |
+
+Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
 ```js
 { key: 'nueva_voz', command: 'vnueva', label: 'Nueva voz', provider: 'fish', voiceId: 'ID_O_HASH_DEL_PROVEEDOR' },
