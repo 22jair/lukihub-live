@@ -44,6 +44,7 @@ class LiveSession {
   #emoteSync = null;
   #hasAudioSource;
   #hasChatSource;
+  #onEnded;
   #chatAudience = null;
   #now;
   #status = {
@@ -56,11 +57,13 @@ class LiveSession {
     createConnector,
     hasAudioSource = () => false,
     hasChatSource = () => false,
+    onEnded = () => undefined,
     now = Date.now,
   }) {
     this.#createConnector = createConnector;
     this.#hasAudioSource = hasAudioSource;
     this.#hasChatSource = hasChatSource;
+    this.#onEnded = onEnded;
     this.#now = now;
   }
 
@@ -341,6 +344,11 @@ class LiveSession {
 
     attempt.finished = true;
     this.#setStatus(state, attempt.username);
+    if (state === 'ended') {
+      Promise.resolve(this.#onEnded()).catch((error) =>
+        console.error('No se pudo cancelar la cola de voz al terminar el LIVE.', error),
+      );
+    }
   }
 
   #reportConnectionError(attempt) {

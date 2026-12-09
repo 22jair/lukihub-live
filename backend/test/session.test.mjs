@@ -33,6 +33,21 @@ test('Sesion: escucha antes de conectar y libera la conexion anterior', async ()
   assert.equal(events.length, count);
 });
 
+test('Sesion: notifica al servidor web cuando TikTok termina el LIVE', async () => {
+  let ended = 0;
+  const connector = new FakeConnector();
+  const session = createLiveSession({
+    createConnector: async () => connector,
+    onEnded: () => {
+      ended++;
+    },
+  });
+  await session.connect('ari');
+  connector.emit('ended');
+  await new Promise(setImmediate);
+  assert.equal(ended, 1);
+});
+
 test('Sesion: un fallo permite reintentar y no se expone el error del proveedor', async () => {
   let fail = true;
   const connectors = [];

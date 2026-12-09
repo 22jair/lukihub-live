@@ -42,13 +42,6 @@ export function useLiveSession() {
           {
             onStatus: (nextStatus) => {
               setStatus(nextStatus);
-              if (nextStatus.state === 'ended') {
-                void fetch('/api/chat-voice/session', {
-                  method: 'DELETE',
-                  headers: { 'Cache-Control': 'no-cache' },
-                  keepalive: true,
-                }).catch(() => undefined);
-              }
             },
             onSessionExpired: () => {
               void fetch('/api/chat-voice/session', {
