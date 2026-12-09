@@ -119,6 +119,9 @@ Las voces disponibles actualmente son:
 
 | Voz | Comando | Referencia Fish Audio |
 | --- | --- | --- |
+| Paisana Jacinta | `!vpj` | [Abrir perfil](https://fish.audio/es/app/m/61e907797ce848be99652566fe145125/) |
+| Homero Simpson | `!vhs` | [Abrir perfil](https://fish.audio/es/app/m/134d19eda4c64cb0b2a84d93e327be3b/) |
+| Stitch | `!vst` | [Abrir perfil](https://fish.audio/es/app/m/b7bf6ab569ee48b4ba9d1e98c3767ab9/) |
 | Goku | `!vgk` | [Abrir perfil](https://fish.audio/es/app/m/9f850ee9ada24b20a6866825eaefd3f8/) |
 | Mickey Mouse | `!vmm` | [Abrir perfil](https://fish.audio/es/app/m/a73c21076a8b47b7a17883ccb8a3e3a4/) |
 | Barney | `!vbn` | [Abrir perfil](https://fish.audio/es/app/m/3c7dc89e37cc4907a7262df3cda01686/) |
@@ -138,6 +141,8 @@ Las voces disponibles actualmente son:
 | Bebé | `!vbebe` | [Abrir perfil](https://fish.audio/es/app/m/3c6210107c2b4c2c82c7b236253a96e5/) |
 | Melcochita | `!vmel` | [Abrir perfil](https://fish.audio/es/app/m/f5a97f9b5a3f4a2f8b8c1f6fefe410ad/) |
 | Wendy Guevara | `!vwg` | [Abrir perfil](https://fish.audio/es/app/m/5a48b199c5af4b6c87d34a536c4813f0/) |
+
+Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
 Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requiere una ruta, adaptador ni variable de entorno nuevos.
 
