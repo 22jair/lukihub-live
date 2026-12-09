@@ -23,11 +23,7 @@ interface PendingSpeech {
   voiceKey?: string;
 }
 
-const maxPending = 4;
-const maxWaitMs = 10_000;
-const speakerCooldownMs = 8_000;
-const repeatCooldownMs = 12_000;
-const maxRemembered = 128;
+const maxPending = 50;
 
 export function createVoicePlayer({
   synthesis,
@@ -46,26 +42,8 @@ export function createVoicePlayer({
   let current: SpeechSynthesisUtterance | null = null;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let stopRemoteAudio: (() => void) | undefined;
-  const speakers = new Map<string, number>();
-  const messages = new Map<string, number>();
-
-  function prunePending(time: number) {
-    pending = pending.filter((speech) => time - speech.queuedAt < maxWaitMs);
-  }
-
-  function remember(history: Map<string, number>, key: string, time: number) {
-    history.delete(key);
-    history.set(key, time);
-    if (history.size > maxRemembered) {
-      const oldest = history.keys().next();
-      if (!oldest.done) history.delete(oldest.value);
-    }
-  }
-
   function clear() {
     pending = [];
-    speakers.clear();
-    messages.clear();
     clearTimeout(watchdog);
     stopRemoteAudio?.();
     if (current) {
@@ -201,17 +179,10 @@ export function createVoicePlayer({
       : getSpokenText(comment.text, mode);
     if (!text) return;
     const time = now();
-    prunePending(time);
-    const messageKey = text.toLowerCase();
-    if (
-      pending.length >= maxPending ||
-      time - (speakers.get(comment.username) ?? -Infinity) < speakerCooldownMs ||
-      time - (messages.get(messageKey) ?? -Infinity) < repeatCooldownMs
-    ) {
+    if (pending.length >= maxPending) {
+      console.warn('[chat-voice] local speech queue full', { limit: maxPending });
       return;
     }
-    remember(speakers, comment.username, time);
-    remember(messages, messageKey, time);
     const speech = {
       text,
       settings,

@@ -190,7 +190,19 @@ La clave permanece en el servidor. El modelo se puede cambiar por entorno; si no
 
 ## API y entrega
 
-`POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y limita solicitudes por cuenta. Devuelve audio con el `Content-Type` validado por el adaptador, o 204 cuando lo envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 límite local, 503 configuración ausente, 502 fallo de síntesis o entrega.
+`POST /api/chat-voice/synthesize` recibe `{ text, voice: 'nueva_voz', source?: true }`. Requiere origen permitido y una sesión activa. Valida el texto (máximo 140 caracteres Unicode, sin enlaces) y coloca la síntesis en una cola independiente por live. Cada cola procesa un audio a la vez y admite hasta 50 mensajes pendientes. El audio se devuelve con el `Content-Type` validado por el adaptador, o 204 cuando se envía a Sonidos. Respuestas: 400 entrada inválida, 401 sesión ausente, 403 origen inválido, 409 fuente no disponible, 429 cola llena, 503 configuración ausente, 502 fallo de síntesis o entrega.
+
+La cola evita perder mensajes por ráfagas: ya no existe un cooldown artificial de 8 segundos por cuenta. El lector local conserva una cola de hasta 50 mensajes y tampoco descarta mensajes por usuario o por texto repetido. Si una cola alcanza su límite, el servidor registra únicamente el evento `synthesis queue full` y rechaza esa solicitud. Los errores temporales del proveedor se liberan mediante el flujo normal de error; no se mezclan las colas de distintos lives.
+
+```mermaid
+flowchart LR
+  A[Live A] --> QA[Cola A · 50 pendientes]
+  B[Live B] --> QB[Cola B · 50 pendientes]
+  C[Live C] --> QC[Cola C · 50 pendientes]
+  QA --> FA[Fish Audio]
+  QB --> FB[Fish Audio]
+  QC --> FC[Fish Audio]
+```
 
 La API exige una clave explícita en `voice`: una clave ausente o desconocida devuelve 400. El único endpoint de síntesis es `/api/chat-voice/synthesize`.
 
