@@ -46,6 +46,16 @@ test('Live: una sesion cerrada, sustituida o expirada no se reactiva al recargar
     assert.equal((await env.getLiveAccess()).status, 'replaced');
     assert.deepEqual(env.calls, ['live_session_status']);
   }
+  const replacedSession = randomUUID();
+  const replaced = lifecycle({
+    status: 'replaced',
+    userId: identity().userId,
+    previousSessionId: replacedSession,
+    version: 2,
+  });
+  const replacedAccess = await replaced.getLiveAccess();
+  assert.equal(replacedAccess.status, 'replaced');
+  assert.equal(replacedAccess.account.previousSessionId, replacedSession);
   const anonymous = lifecycle(null, { auth: { status: 'anonymous' } });
   assert.equal((await anonymous.getLiveAccess()).status, 'anonymous');
   assert.equal(anonymous.calls.length, 0);
