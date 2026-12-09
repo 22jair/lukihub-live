@@ -115,7 +115,7 @@ En **Audio → Voces del chat**, las voces se buscan por nombre o comando y cada
 
 Agregar una entrada a `chatVoices`, por ejemplo (Stitch usa el hash de su página de Fish Audio):
 
-La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`), Barney (`!vbn`), Keiko Fujimori (`!vkf`), Alberto Fujimori (`!vaf`), El Chavo (`!vchavo`), Kiko (`!vkiko`), Bart Simpson (`!vbs`), Bob Esponja (`!vbe`), Porky (`!vporky`), Pablo de Backyardigans (`!vpb`), Bad Bunny (`!vbb`), Bad Bunny Música (`!vbbm`), Minions (`!vmn`), Colombiana (`!vmc`), Bebé (`!vbebe`), Susy Díaz (`!vsd`) y Melcochita (`!vmel`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
+La integración ya incluye Stitch (`!vst`), Goku (`!vgk`), Mickey Mouse (`!vmm`), Barney (`!vbn`), Keiko Fujimori (`!vkf`), Alberto Fujimori (`!vaf`), El Chavo (`!vchavo`), Kiko (`!vkiko`), Bart Simpson (`!vbs`), Bob Esponja (`!vbe`), Porky (`!vporky`), Pablo de Backyardigans (`!vpb`), Bad Bunny (`!vbb`), Bad Bunny Música (`!vbbm`), Minions (`!vmn`), Colombiana (`!vmc`), Bebé (`!vbebe`), Susy Díaz (`!vsd`) y Melcochita (`!vmel`) y Wendy Guevara (`!vwg`). Cada voz usa el hash de su página de Fish Audio como `voiceId`. No requieren una ruta, adaptador ni variable de entorno nuevos.
 
 ```js
 { key: 'nueva_voz', command: 'vnueva', label: 'Nueva voz', provider: 'fish', voiceId: 'ID_O_HASH_DEL_PROVEEDOR' },
@@ -221,9 +221,3 @@ Para verificar la conversión de permisos, ejecutar `supabase/tests/live_voice_s
 `web/test/voice-delivery-types.test.cjs` comprueba con proveedores simulados MP3 y WAV que el panel, la fuente LIVE y la prueba manual en Sonidos conservan tanto el MIME declarado por el adaptador como los bytes del clip. La validación del servicio sigue rechazando formatos distintos del declarado.
 
 Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Las pruebas cubren catálogo, adaptador alternativo, credenciales ausentes, selección explícita de voz, errores HTTP, formato, tamaño, cancelación, generación del panel y reglas nuevas con datos anteriores. Ejecutar además `supabase/tests/live_voice_rules.sql` y `supabase/tests/live_chat_voice_settings.sql` en una base de pruebas con las migraciones aplicadas. Para comprobar voces reales, probar cada voz en el panel y después en la fuente de Sonidos con las credenciales del entorno.
-
-### Wendy Guevara
-
-- Comando: `!vwg`
-- Proveedor: Fish Audio
-- Voice ID: `5a48b199c5af4b6c87d34a536c4813f0`
