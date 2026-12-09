@@ -24,14 +24,26 @@ test('Chat por voz: procesa cada live en orden FIFO', async () => {
     if (text === 'uno') await first.promise;
     return new Response(text);
   });
-  const a = queue.enqueueVoiceSynthesis('live-a', 'uno', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'a'.repeat(36),
-  });
-  const b = queue.enqueueVoiceSynthesis('live-a', 'dos', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'b'.repeat(36),
-  });
+  const a = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'uno',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'a'.repeat(36),
+    },
+  );
+  const b = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'dos',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'b'.repeat(36),
+    },
+  );
   await Promise.resolve();
   assert.deepEqual(calls, ['uno']);
   first.resolve();
@@ -46,14 +58,26 @@ test('Chat por voz: mantiene colas aisladas entre lives', async () => {
     calls.push(text);
     return new Response(text);
   });
-  const a = queue.enqueueVoiceSynthesis('live-a', 'a', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'a'.repeat(36),
-  });
-  const b = queue.enqueueVoiceSynthesis('live-b', 'b', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'b'.repeat(36),
-  });
+  const a = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'a',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'a'.repeat(36),
+    },
+  );
+  const b = queue.enqueueVoiceSynthesis(
+    'live-b',
+    'b',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'b'.repeat(36),
+    },
+  );
   await Promise.all([a, b]);
   assert.deepEqual(calls.sort(), ['a', 'b']);
 });
@@ -64,10 +88,16 @@ test('Chat por voz: rechaza solo el mensaje 51 de un live', async () => {
   const requests = [];
   for (let index = 0; index < 51; index++) {
     requests.push(
-      queue.enqueueVoiceSynthesis('live-a', String(index), voice, new AbortController().signal, {
-        flow: 'live',
-        traceId: String(index).padStart(36, '0'),
-      }),
+      queue.enqueueVoiceSynthesis(
+        'live-a',
+        String(index),
+        voice,
+        new AbortController().signal,
+        {
+          flow: 'live',
+          traceId: String(index).padStart(36, '0'),
+        },
+      ),
     );
   }
   assert.throws(
@@ -87,19 +117,47 @@ test('Chat por voz: cancela pendientes al cerrar un live', async () => {
   const queue = loadQueue(async (_text, _voice, signal) =>
     Promise.race([
       gate.promise.then(() => new Response('ok')),
-      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))),
+      new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(new Error('aborted'))),
+      ),
     ]),
   );
-  const active = queue.enqueueVoiceSynthesis('live-a', 'activo', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'a'.repeat(36),
-  });
-  const pending = queue.enqueueVoiceSynthesis('live-a', 'pendiente', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'b'.repeat(36),
-  });
+  const active = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'activo',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'a'.repeat(36),
+    },
+  );
+  const pending = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'pendiente',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'b'.repeat(36),
+    },
+  );
   queue.cancelVoiceSynthesis('live-a');
   await assert.rejects(pending, /Live ended/);
+  assert.throws(
+    () =>
+      queue.enqueueVoiceSynthesis(
+        'live-a',
+        'nuevo',
+        voice,
+        new AbortController().signal,
+        {
+          flow: 'live',
+          traceId: 'c'.repeat(36),
+        },
+      ),
+    /Live ended/,
+  );
   gate.resolve();
   await assert.rejects(active);
 });
@@ -108,12 +166,20 @@ test('Chat por voz: aborta la síntesis activa al cerrar un live', async () => {
   let receivedSignal;
   const queue = loadQueue((_text, _voice, signal) => {
     receivedSignal = signal;
-    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+    return new Promise((_, reject) =>
+      signal.addEventListener('abort', () => reject(new Error('aborted'))),
+    );
   });
-  const active = queue.enqueueVoiceSynthesis('live-a', 'activo', voice, new AbortController().signal, {
-    flow: 'live',
-    traceId: 'a'.repeat(36),
-  });
+  const active = queue.enqueueVoiceSynthesis(
+    'live-a',
+    'activo',
+    voice,
+    new AbortController().signal,
+    {
+      flow: 'live',
+      traceId: 'a'.repeat(36),
+    },
+  );
   await Promise.resolve();
   queue.cancelVoiceSynthesis('live-a');
   assert.equal(receivedSignal.aborted, true);
