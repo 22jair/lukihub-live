@@ -1,0 +1,3 @@
+web/public/shared/chat-voices.d.mts whitespace=cr-at-eol
+web/src/features/chat-voice/chat-voice-panel.tsx whitespace=cr-at-eol
+web/test/voice-settings.test.cjs whitespace=cr-at-eol
