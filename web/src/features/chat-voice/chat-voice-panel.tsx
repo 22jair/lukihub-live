@@ -48,7 +48,7 @@ export function ChatVoicePanel({
   const [mode, setMode] = useState<ReadingMode>('command');
   const [error, setError] = useState('');
   const [previewStatus, setPreviewStatus] = useState('');
-  const [previewPhrase, setPreviewPhrase] = useState('hola ari');
+  const [previewPhrase, setPreviewPhrase] = useState('Esta es una prueba de voz.');
   const [voiceSearch, setVoiceSearch] = useState('');
   const [sendingToSource, setSendingToSource] = useState(false);
   const [savedAudience, setSavedAudience] = useState(initialAudience);
