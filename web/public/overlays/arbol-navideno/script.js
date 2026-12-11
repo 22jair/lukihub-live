@@ -7,7 +7,10 @@ const originalProfiles = [
   [80, 331], [180, 331], [280, 331],
   [57, 420], [139, 420], [221, 420], [303, 420],
 ].map(([x, y]) => ({ x, y, image: null, label: '', name: 'Adorno' }));
-const defaultPhoto = new URL('img/default-profile.webp', document.currentScript.src).href;
+const defaultPhoto = new URL(
+  '../../images/default-avatar.webp',
+  document.currentScript.src,
+).href;
 const params = new URLSearchParams(location.search);
 const custom = params.has('tree') || params.get('custom') === '1';
 const scene = document.querySelector('.tree-scene');

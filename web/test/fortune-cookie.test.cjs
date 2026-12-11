@@ -23,7 +23,13 @@ test('La demo y el panel muestran las 180 predicciones y su configuración sin s
     const html = renderToStaticMarkup(page());
     assert.equal((html.match(/<li(?:\s|>)/g) || []).length, 180);
     assert.equal((html.match(/type="checkbox"/g) || []).length, 6);
-    assert.equal((html.match(/checked=""/g) || []).length, 6);
+    assert.equal((html.match(/checked=""/g) || []).length, 7);
+    assert.equal((html.match(/type="radio"/g) || []).length, 2);
+    assert.match(html, /Estilo de la galleta/);
+    assert.match(html, /Clásico/);
+    assert.match(html, /Navideño/);
+    assert.match(html, /data-theme="classic"/);
+    assert.match(html, /src="\/images\/default-avatar\.webp"/);
     assert.match(html, /180 predicciones habilitadas/);
     assert.match(html, /Simular donita de 30 puntos/);
     assert.match(html, /Donita · 30 puntos/);

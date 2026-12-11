@@ -7,9 +7,11 @@ import styles from './fortune-panel.module.css';
 export function FortuneDemo() {
   return (
     <div className={styles.page}>
-      <header className={studio.heading}>
+      <header className={styles.heading}>
         <h1>Galleta de la suerte</h1>
-        <p>Simula un regalo y descubre qué tiene preparado el destino para ti.</p>
+        <p>
+          Una pequeña sorpresa para tu comunidad. Elige un estilo y descubre tu fortuna.
+        </p>
       </header>
       <div className={styles.layout}>
         <FortunePanel />

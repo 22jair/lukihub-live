@@ -535,7 +535,11 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
   const xPosition = (card) => Number(card.style.cssText.match(/--x:(\d+)px/)[1]);
   assert.equal(xPosition(ornaments.children[0]), 180);
   assert.deepEqual(ornaments.children.slice(4, 8).map(xPosition), [72, 144, 216, 288]);
-  assert.match(ornaments.children[0].querySelector('img').src, /default-profile\.webp$/);
+  assert.match(
+    ornaments.children[0].querySelector('img').src,
+    /images\/default-avatar\.webp$/,
+  );
+  assert.ok(fs.existsSync(fileURLToPath(ornaments.children[0].querySelector('img').src)));
   assert.equal(
     page.document
       .getElementById('silk')
@@ -562,7 +566,7 @@ test('Árbol personalizable: permite 13 bolas, centra filas y usa la foto predet
   assert.equal(example.document.getElementById('mods').children.length, 12);
   assert.match(
     example.document.getElementById('mods').children[0].querySelector('img').src,
-    /default-profile/,
+    /default-avatar/,
   );
   assert.equal(example.document.getElementById('spotlight').hidden, true);
 });

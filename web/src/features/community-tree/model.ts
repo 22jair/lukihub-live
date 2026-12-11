@@ -1,6 +1,6 @@
 export const TREE_ROW_LIMITS = [2, 3, 4, 4] as const;
 export const TREE_NAME_LIMIT = 24;
-export const DEFAULT_TREE_PHOTO = '/overlays/arbol-navideno/img/default-profile.webp';
+export const DEFAULT_TREE_PHOTO = '/images/default-avatar.webp';
 export const TREE_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_ORIGINAL_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_TREE_PHOTO_BYTES = 64 * 1024;

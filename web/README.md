@@ -10,7 +10,7 @@ La [guía de Audio del estudio](../docs/audio-workspace.md) explica la fuente co
 
 En la portada pública, “Sonidos de emotes” explica el recorrido: subir un MP3, asociarlo a un sticker y reproducirlo cuando llegue al chat de LIVE. Su botón lleva a la configuración del estudio. El ejemplo visual de la portada no reproduce audio ni necesita una sesión.
 
-La muestra pública del árbol usa adornos con la foto genérica `overlays/arbol-navideno/img/default-profile.webp`. Las fotos y nombres reales se agregan desde el estudio; no se incluyen perfiles personales en los archivos públicos de la muestra.
+El avatar genérico compartido vive en `images/default-avatar.webp` y se usa en la muestra del árbol y en la demo de la galleta. Las fotos y nombres reales del árbol se agregan desde el estudio; no se incluyen perfiles personales en los archivos públicos de la muestra.
 
 ## Login y control
 
