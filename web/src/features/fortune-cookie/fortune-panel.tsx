@@ -10,6 +10,7 @@ import studio from '../studio/studio.module.css';
 import styles from './fortune-panel.module.css';
 
 const SNOWFLAKE_COUNT = 12;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 export function FortunePanel() {
   const [selected, setSelected] = useState<CategoryId[]>(() =>
@@ -35,13 +36,24 @@ export function FortunePanel() {
     return () => clearTimeout(timer);
   }, [opening]);
 
+  useEffect(() => {
+    if (!snowing) return;
+    const preference = window.matchMedia(REDUCED_MOTION_QUERY);
+    const stopIfReduced = () => {
+      if (preference.matches) setSnowing(false);
+    };
+    stopIfReduced();
+    preference.addEventListener('change', stopIfReduced);
+    return () => preference.removeEventListener('change', stopIfReduced);
+  }, [snowing]);
+
   function simulate() {
     if (opening) return;
     if (!bag.current) bag.current = createPhraseBag();
     const phrase = bag.current.next(selected);
     if (!phrase) return;
     setResult({ user: name.trim() || 'Participante', phrase });
-    setSnowing(isChristmas);
+    setSnowing(isChristmas && !window.matchMedia(REDUCED_MOTION_QUERY).matches);
     setPhase('opening');
   }
 

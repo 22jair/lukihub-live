@@ -4,6 +4,157 @@ const { createModuleLoader } = require('./load-typescript.cjs');
 const { renderToStaticMarkup } = require('react-dom/server');
 const base = '../public/overlays/fortune-cookie/';
 
+// Ejecuta el componente real: los hooks solo mantienen estado y efectos entre
+// renders; matchMedia y el reloj son los límites del navegador simulados.
+function createFortunePanelHarness(reducedMotion) {
+  const slots = [];
+  const listeners = new Set();
+  const timers = new Map();
+  const preference = {
+    matches: reducedMotion,
+    addEventListener(name, listener) {
+      assert.equal(name, 'change');
+      listeners.add(listener);
+    },
+    removeEventListener(name, listener) {
+      assert.equal(name, 'change');
+      listeners.delete(listener);
+    },
+  };
+  let cursor;
+  let pending;
+  let tree;
+  let timerId = 0;
+  const { load } = createModuleLoader(
+    {
+      window: {
+        matchMedia(query) {
+          assert.equal(query, '(prefers-reduced-motion: reduce)');
+          return preference;
+        },
+      },
+      setTimeout: (callback) => {
+        timers.set(++timerId, callback);
+        return timerId;
+      },
+      clearTimeout: (id) => timers.delete(id),
+    },
+    {
+      react: {
+        useState(initial) {
+          const index = cursor++;
+          if (!(index in slots)) {
+            slots[index] = typeof initial === 'function' ? initial() : initial;
+          }
+          return [
+            slots[index],
+            (next) => {
+              slots[index] = typeof next === 'function' ? next(slots[index]) : next;
+            },
+          ];
+        },
+        useRef(initial) {
+          const index = cursor++;
+          return (slots[index] ??= { current: initial });
+        },
+        useEffect(effect, dependencies) {
+          const index = cursor++;
+          const previous = slots[index];
+          if (!previous || dependencies.some((value, i) => value !== previous.deps[i])) {
+            pending.push(() => {
+              previous?.cleanup?.();
+              slots[index] = { deps: dependencies, cleanup: effect() };
+            });
+          }
+        },
+      },
+    },
+  );
+  const { FortunePanel } = load('../src/features/fortune-cookie/fortune-panel.tsx');
+  function render() {
+    cursor = 0;
+    pending = [];
+    tree = FortunePanel();
+    pending.forEach((effect) => effect());
+  }
+  function find(node, predicate) {
+    if (Array.isArray(node)) return node.flatMap((child) => find(child, predicate));
+    if (!node || typeof node !== 'object') return [];
+    return [...(predicate(node) ? [node] : []), ...find(node.props?.children, predicate)];
+  }
+  render();
+  return {
+    chooseTheme(value) {
+      find(
+        tree,
+        (node) => node.type === 'input' && node.props.value === value,
+      )[0].props.onChange();
+      render();
+    },
+    click(label) {
+      find(
+        tree,
+        (node) => node.type === 'button' && node.props.children === label,
+      )[0].props.onClick();
+      render();
+    },
+    reveal() {
+      const callbacks = [...timers.values()];
+      timers.clear();
+      callbacks.forEach((callback) => callback());
+      render();
+    },
+    setReducedMotion(value) {
+      preference.matches = value;
+      [...listeners].forEach((listener) => listener({ matches: value }));
+      render();
+    },
+    snowflakes: () => find(tree, (node) => node.props?.className === 'fortune-snowflake'),
+    listenerCount: () => listeners.size,
+    finishSnow() {
+      this.snowflakes().at(-1).props.onAnimationEnd();
+      render();
+    },
+  };
+}
+
+test('Movimiento reducido: no monta nieve; desactivarlo requiere otra simulación', () => {
+  const panel = createFortunePanelHarness(true);
+  panel.chooseTheme('christmas');
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.snowflakes().length, 0);
+  assert.equal(panel.listenerCount(), 0);
+  panel.reveal();
+  panel.setReducedMotion(false);
+  assert.equal(panel.snowflakes().length, 0);
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.snowflakes().length, 12);
+  assert.equal(panel.listenerCount(), 1);
+  panel.reveal();
+  assert.equal(panel.snowflakes().length, 12);
+  panel.finishSnow();
+  assert.equal(panel.snowflakes().length, 0);
+  assert.equal(panel.listenerCount(), 0);
+});
+
+test('Activar movimiento reducido durante la nevada retira los copos y su listener', () => {
+  const panel = createFortunePanelHarness(false);
+  panel.chooseTheme('christmas');
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.snowflakes().length, 12);
+  panel.setReducedMotion(true);
+  assert.equal(panel.snowflakes().length, 0);
+  assert.equal(panel.listenerCount(), 0);
+  panel.reveal();
+  panel.setReducedMotion(false);
+  assert.equal(panel.snowflakes().length, 0);
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.snowflakes().length, 12);
+  panel.click('Reiniciar vista');
+  assert.equal(panel.snowflakes().length, 0);
+  assert.equal(panel.listenerCount(), 0);
+});
+
 test('La demo y el panel muestran las 180 predicciones y su configuración sin servicios externos', () => {
   const { load } = createModuleLoader({
     fetch() {

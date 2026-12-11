@@ -39,9 +39,12 @@ retira los nodos; una simulación consecutiva reinicia los copos sin acumularlos
 Elegir Navideño con una predicción visible no inicia ni reinicia la nieve,
 incluso después de alternar entre ambos estilos.
 La nieve se dibuja detrás de la tarjeta para conservar la lectura. Reiniciar
-la vista o cambiar al estilo clásico detiene el efecto. Con movimiento reducido
-los copos quedan ocultos sin animarse. El estilo sigue siendo independiente de
-las categorías.
+la vista o cambiar al estilo clásico detiene el efecto. Cada simulación consulta
+`prefers-reduced-motion`: si está activo, los copos no se montan. Mientras nieva,
+un listener de esa preferencia cancela y retira los copos si se activa el movimiento
+reducido; se elimina al terminar, cancelar o desmontar la demo. Desactivarlo no
+reinicia la nevada: es necesaria otra simulación. No añade temporizadores ni
+sondeo. El estilo sigue siendo independiente de las categorías.
 
 Recursos locales de la escena (tamaño de archivo, sin medir tráfico ni CPU):
 
@@ -134,14 +137,19 @@ Revelar en Clásico y elegir Navideño no debe montar copos. Tras una simulació
 navideña, alternar Clásico/Navideño tampoco debe reiniciarlos; comprobarlo
 durante la nevada y después de terminar. Una nueva simulación navideña sí debe
 activar otra pasada, conservándola al aparecer la tarjeta.
+Con movimiento reducido activo, una simulación navideña debe revelar el mensaje
+sin montar copos. Activarlo durante una nevada debe retirarlos; desactivarlo no
+debe iniciar otra pasada hasta la siguiente simulación.
 Comprobar que el árbol sigue resolviendo su avatar genérico desde la ubicación
 compartida. La revisión visual se hizo en navegador; quedan pendientes pruebas
 en OBS y LIVE Studio y mediciones de CPU/GPU y memoria.
 
 Las pruebas automatizadas comprueban las dos rutas al renderizar sin servicios
 externos, las 180 frases únicas con 30 por categoría y el filtrado y agotamiento
-de la bolsa antes de repetir. OBS, LIVE Studio y regalos reales pertenecen a la
-integración posterior.
+de la bolsa antes de repetir. Las pruebas del componente usan `matchMedia` y
+reloj simulados para comprobar el montaje de copos con y sin movimiento reducido,
+los cambios de preferencia durante la nevada y la retirada de sus listeners.
+OBS, LIVE Studio y regalos reales pertenecen a la integración posterior.
 
 ## Origen de las ilustraciones
 
