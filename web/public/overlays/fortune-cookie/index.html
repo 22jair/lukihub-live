@@ -7,21 +7,58 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="fortune-preview">
-    <main class="fortune-scene" data-phase="revealed" aria-label="Galleta de la suerte">
+    <main
+      class="fortune-scene"
+      data-phase="revealed"
+      data-theme="classic"
+      aria-label="Galleta de la suerte"
+    >
       <header class="fortune-heading">
         <span>✧</span>
         <p>UN PEDACITO DE DESTINO</p>
       </header>
       <div class="fortune-cookie" aria-hidden="true">
-        <div class="fortune-half fortune-left"></div>
-        <div class="fortune-half fortune-right"></div>
-        <div class="fortune-fold"></div>
+        <div class="fortune-half fortune-left">
+          <img
+            src="cookie-classic.webp"
+            width="640"
+            height="427"
+            alt=""
+            decoding="async"
+            draggable="false"
+          />
+        </div>
+        <div class="fortune-half fortune-right">
+          <img
+            src="cookie-classic.webp"
+            width="640"
+            height="427"
+            alt=""
+            decoding="async"
+            draggable="false"
+          />
+        </div>
       </div>
       <article class="fortune-paper">
         <p class="fortune-category">Buena suerte</p>
-        <h1 class="fortune-recipient">Una sorpresa para ti</h1>
+        <div class="fortune-person">
+          <span class="fortune-avatar" aria-hidden="true"
+            ><img
+              src="../../images/default-avatar.webp"
+              width="36"
+              height="36"
+              alt=""
+              decoding="async"
+          /></span>
+          <div class="fortune-person-name">
+            <p class="fortune-for">Una predicción para</p>
+            <h1 class="fortune-recipient">Tu comunidad</h1>
+          </div>
+        </div>
         <p class="fortune-message"></p>
-        <span class="fortune-seal" aria-hidden="true">✧</span>
+        <div class="fortune-signature">
+          <span aria-hidden="true">✧</span><span>Lo mejor está por venir</span>
+        </div>
       </article>
       <footer class="fortune-footer">
         <p>Una galletita, una nueva posibilidad</p>

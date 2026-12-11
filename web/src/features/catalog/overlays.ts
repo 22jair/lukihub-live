@@ -49,7 +49,7 @@ export const fortuneCookie = {
   description:
     'Prueba una galletita que revela una pequeña predicción con un regalo de muestra.',
   features: ['Demo interactiva', '180 predicciones', '6 categorías'],
-  size: { width: 480, height: 560 },
+  size: { width: 360, height: 400 },
   studioName: 'Galleta de la suerte',
   studioPath: '/panel/overlays/galleta',
   source: null,

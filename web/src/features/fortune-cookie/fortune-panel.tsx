@@ -9,11 +9,17 @@ import '../../../public/overlays/fortune-cookie/style.css';
 import studio from '../studio/studio.module.css';
 import styles from './fortune-panel.module.css';
 
+const SNOWFLAKE_COUNT = 12;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 export function FortunePanel() {
   const [selected, setSelected] = useState<CategoryId[]>(() =>
     categories.map(({ id }) => id),
   );
   const [name, setName] = useState('María');
+  const [theme, setTheme] = useState<'classic' | 'christmas'>('classic');
+  const [snowing, setSnowing] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'opening' | 'revealed'>('idle');
   const [result, setResult] = useState<{ user: string; phrase: FortunePhrase } | null>(
     null,
@@ -21,12 +27,25 @@ export function FortunePanel() {
   const bag = useRef<ReturnType<typeof createPhraseBag> | null>(null);
   const preview = useRef<HTMLElement>(null);
   const opening = phase === 'opening';
+  const isChristmas = theme === 'christmas';
 
   useEffect(() => {
     if (!opening) return;
+    preview.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     const timer = setTimeout(() => setPhase('revealed'), 1300);
     return () => clearTimeout(timer);
   }, [opening]);
+
+  useEffect(() => {
+    if (!snowing) return;
+    const preference = window.matchMedia(REDUCED_MOTION_QUERY);
+    const stopIfReduced = () => {
+      if (preference.matches) setSnowing(false);
+    };
+    stopIfReduced();
+    preference.addEventListener('change', stopIfReduced);
+    return () => preference.removeEventListener('change', stopIfReduced);
+  }, [snowing]);
 
   function simulate() {
     if (opening) return;
@@ -34,13 +53,19 @@ export function FortunePanel() {
     const phrase = bag.current.next(selected);
     if (!phrase) return;
     setResult({ user: name.trim() || 'Participante', phrase });
+    setSnowing(isChristmas && !window.matchMedia(REDUCED_MOTION_QUERY).matches);
     setPhase('opening');
-    preview.current?.scrollIntoView({ block: 'center' });
   }
 
   function reset() {
     setPhase('idle');
     setResult(null);
+    setSnowing(false);
+  }
+
+  function changeTheme(nextTheme: typeof theme) {
+    setSnowing(false);
+    setTheme(nextTheme);
   }
 
   return (
@@ -48,21 +73,61 @@ export function FortunePanel() {
       <section
         ref={preview}
         className={styles.preview}
+        data-theme={theme}
         aria-label="Vista de prueba de la galleta"
       >
         <div className={styles.previewHeading}>
           <span>VISTA PREVIA</span>
-          <span>🥠</span>
+          <span className={styles.previewSize}>360 × 400</span>
         </div>
-        <div className="fortune-scene" data-phase={phase}>
+        <div className="fortune-scene" data-phase={phase} data-theme={theme}>
+          {isChristmas && (
+            <div className="fortune-christmas-decor" aria-hidden="true">
+              <img
+                className="fortune-christmas-trim"
+                src="/overlays/fortune-cookie/christmas-trim.svg"
+                width={360}
+                height={400}
+                alt=""
+                decoding="async"
+              />
+              {snowing &&
+                Array.from({ length: SNOWFLAKE_COUNT }, (_, i) => (
+                  <span
+                    key={`${result?.phrase.id ?? 'idle'}-${i}`}
+                    className="fortune-snowflake"
+                    onAnimationEnd={
+                      i === SNOWFLAKE_COUNT - 1 ? () => setSnowing(false) : undefined
+                    }
+                    style={{
+                      left: `${4 + i * 8}%`,
+                      animationDelay: `${i * 40}ms`,
+                      fontSize: `${2 + (i % 3)}cqw`,
+                    }}
+                  >
+                    ❄
+                  </span>
+                ))}
+            </div>
+          )}
           <header className="fortune-heading">
-            <span aria-hidden="true">✧</span>
-            <p>UN PEDACITO DE DESTINO</p>
+            <span aria-hidden="true">{isChristmas ? '❄' : '✧'}</span>
+            <p>{isChristmas ? 'UNA SORPRESA DE NAVIDAD' : 'UN PEDACITO DE DESTINO'}</p>
           </header>
           <div className="fortune-cookie" aria-hidden="true">
-            <div className="fortune-half fortune-left" />
-            <div className="fortune-half fortune-right" />
-            <div className="fortune-fold" />
+            <div className="fortune-slip" />
+            {(['left', 'right'] as const).map((side) => (
+              <div key={side} className={`fortune-half fortune-${side}`}>
+                <img
+                  src={`/overlays/fortune-cookie/cookie-${theme}.webp`}
+                  width={640}
+                  height={427}
+                  alt=""
+                  decoding="async"
+                  draggable={false}
+                />
+              </div>
+            ))}
           </div>
           <article
             className="fortune-paper"
@@ -72,11 +137,33 @@ export function FortunePanel() {
             <p className="fortune-category">
               {categories.find(({ id }) => id === result?.phrase.category)?.label}
             </p>
-            <h2 className="fortune-recipient">{result?.user}</h2>
+            <div className="fortune-person">
+              <span className="fortune-avatar" aria-hidden="true">
+                {avatarFailed ? (
+                  result?.user.slice(0, 1).toLocaleUpperCase()
+                ) : (
+                  <img
+                    src="/images/default-avatar.webp"
+                    width={36}
+                    height={36}
+                    alt=""
+                    decoding="async"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                )}
+              </span>
+              <div className="fortune-person-name">
+                <p className="fortune-for">Una predicción para</p>
+                <h2 className="fortune-recipient">{result?.user}</h2>
+              </div>
+            </div>
             <p className="fortune-message">{result?.phrase.text}</p>
-            <span className="fortune-seal" aria-hidden="true">
-              ✧
-            </span>
+            <div className="fortune-signature">
+              <span aria-hidden="true">{isChristmas ? '❄' : '✧'}</span>
+              <span>
+                {isChristmas ? 'La magia está por llegar' : 'Lo mejor está por venir'}
+              </span>
+            </div>
           </article>
           <footer className="fortune-footer">
             <p>
@@ -84,7 +171,9 @@ export function FortunePanel() {
                 ? 'Tu próxima sorpresa está por abrirse'
                 : 'Una galletita, una nueva posibilidad'}
             </p>
-            <span>GALLETITA DE LA SUERTE</span>
+            <span>
+              {isChristmas ? 'GALLETITA · EDICIÓN NAVIDAD' : 'GALLETITA DE LA SUERTE'}
+            </span>
           </footer>
         </div>
         <p className={styles.previewStatus} role="status">
@@ -97,7 +186,46 @@ export function FortunePanel() {
       </section>
       <section className={studio.card} aria-labelledby="fortune-preferences">
         <h2 id="fortune-preferences">Configura tu prueba</h2>
-        <p>Combina las categorías que quieras. Cada una contiene 30 predicciones.</p>
+        <p>Elige el estilo de tu galleta y las sorpresas que quieres revelar.</p>
+        <fieldset className={styles.themes} disabled={opening}>
+          <legend>Estilo de la galleta</legend>
+          <label className={styles.themeChoice}>
+            <input
+              type="radio"
+              name="fortune-theme"
+              value="classic"
+              checked={theme === 'classic'}
+              onChange={() => changeTheme('classic')}
+            />
+            <span className={styles.themeSwatch} data-theme="classic" aria-hidden="true">
+              ✧
+            </span>
+            <span>
+              <strong>Clásico</strong>
+              <small>Dorado y vainilla</small>
+            </span>
+          </label>
+          <label className={styles.themeChoice}>
+            <input
+              type="radio"
+              name="fortune-theme"
+              value="christmas"
+              checked={theme === 'christmas'}
+              onChange={() => changeTheme('christmas')}
+            />
+            <span
+              className={styles.themeSwatch}
+              data-theme="christmas"
+              aria-hidden="true"
+            >
+              ❄
+            </span>
+            <span>
+              <strong>Navideño</strong>
+              <small>Lazo, esferas y nieve</small>
+            </span>
+          </label>
+        </fieldset>
         <fieldset className={styles.categories} disabled={opening}>
           <legend>Categorías del juego</legend>
           {categories.map((category) => (
