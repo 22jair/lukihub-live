@@ -36,7 +36,8 @@ begin
   if not public.bind_live_runtime(link_a,runtime_new,repeat('c',64),repeat('d',64),2) then raise exception 'No se pudo preparar la sesion nueva'; end if;
 
   perform set_config('request.jwt.claims',json_build_object('sub',user_a,'session_id',old_a,'role','authenticated')::text,true);
-  if public.live_session_status()->>'status'<>'replaced' then raise exception 'El navegador antiguo sigue vigente'; end if;
+  state := public.live_session_status();
+  if state->>'status'<>'replaced' or (state->>'previousSessionId')::uuid<>old_a or (state->>'version')::integer<>2 then raise exception 'No se identifico la sesion reemplazada'; end if;
   begin
     perform public.activate_live_session();
     raise exception 'Un login anterior pudo reactivarse';

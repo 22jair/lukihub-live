@@ -40,8 +40,20 @@ export function useLiveSession() {
         unsubscribe = subscribeToLiveStatus(
           getSessionEventsUrl(window.location.origin, credentials),
           {
-            onStatus: setStatus,
+            onStatus: (nextStatus) => {
+              setStatus(nextStatus);
+              if (nextStatus.state === 'connected') {
+                void fetch('/api/chat-voice/session', {
+                  method: 'PATCH',
+                  keepalive: true,
+                }).catch(() => undefined);
+              }
+            },
             onSessionExpired: () => {
+              void fetch('/api/chat-voice/session', {
+                method: 'DELETE',
+                keepalive: true,
+              }).catch(() => undefined);
               setReady(null);
               setStatus(null);
               setAttempt((value) => value + 1);

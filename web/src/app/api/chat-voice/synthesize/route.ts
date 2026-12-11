@@ -4,10 +4,11 @@ import {
   voiceTraceHeader,
   traceVoice,
 } from '../../../../../public/shared/chat-voices.mjs';
+import { VoiceSynthesisError } from '../../../../features/chat-voice/synthesis';
 import {
-  synthesizeVoice,
-  VoiceSynthesisError,
-} from '../../../../features/chat-voice/synthesis';
+  enqueueVoiceSynthesis,
+  VoiceQueueFullError,
+} from '../../../../features/chat-voice/synthesis-queue';
 import { getAppOrigin } from '../../../../features/auth/config';
 import { getSpokenText } from '../../../../features/chat-voice/comments';
 import { getLiveAccess } from '../../../../features/live/lifecycle';
@@ -19,7 +20,6 @@ import {
   storeSourcePreview,
 } from '../../../../features/chat-voice/source-preview';
 
-const cooldownUntil = new Map<string, number>();
 const headers = { 'Cache-Control': 'private, no-store' };
 
 export async function POST(request: Request) {
@@ -55,15 +55,8 @@ export async function POST(request: Request) {
   }
   traceVoice(flow, traceId, 'request', 'accepted');
 
-  const now = Date.now();
-  for (const [id, until] of cooldownUntil) {
-    if (until <= now) cooldownUntil.delete(id);
-  }
-  const id = access.account.userId;
-  if (cooldownUntil.has(id) || cooldownUntil.size >= 256) {
-    return reply(429, 'request', 'rate-limited');
-  }
-  cooldownUntil.set(id, now + 8_000);
+  const sessionId = access.account.sessionId;
+  if (!sessionId) return reply(401, 'request', 'session-unavailable');
 
   try {
     let runtime = null;
@@ -82,7 +75,7 @@ export async function POST(request: Request) {
     if (toSource && !isLinkId(runtime?.id)) {
       return reply(502, 'delivery', 'invalid-runtime');
     }
-    const audio = await synthesizeVoice(text, voice, request.signal, {
+    const audio = await enqueueVoiceSynthesis(sessionId, text, voice, request.signal, {
       flow,
       traceId,
     });
@@ -107,6 +100,7 @@ export async function POST(request: Request) {
       headers: { ...traceHeaders, 'Content-Type': contentType },
     });
   } catch (error) {
+    if (error instanceof VoiceQueueFullError) return reply(429, 'request', 'queue-full');
     return reply(
       error instanceof VoiceSynthesisError && error.code === 'not-configured' ? 503 : 502,
       'response',

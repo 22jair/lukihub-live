@@ -33,6 +33,7 @@ const stickerResults = {
   restricted: 'El espectador no cumple la regla de audiencia.',
   cooldown: 'Aún está en el tiempo de espera.',
   queued: 'Audio enviado al reproductor.',
+  full: 'La cola de audio está llena.',
 };
 
 const INITIAL_RETRY_MS = 1000;
@@ -89,6 +90,13 @@ const clips = createClipCache(async (path, signal) => {
 const playback = createPlayback({
   audio: document.querySelector('audio'),
   resolveClip: clips.resolve,
+  async prepareVoice(path, signal) {
+    const blob = await readSource(signal, path);
+    if (signal.aborted) throw new DOMException('Clip cancelado', 'AbortError');
+    if (blob.size > 2 * 1024 * 1024) throw new Error('Clip demasiado grande.');
+    return URL.createObjectURL(blob);
+  },
+  releaseVoice: (url) => URL.revokeObjectURL(url),
   onTrace({ flow, traceId }, stage, outcome) {
     traceVoice(flow, traceId, stage, outcome);
   },

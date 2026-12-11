@@ -18,54 +18,29 @@ export interface VoiceSettings {
 interface PendingSpeech {
   text: string;
   settings: VoiceSettings;
-  queuedAt: number;
   username?: string;
   voiceKey?: string;
 }
 
-const maxPending = 4;
-const maxWaitMs = 10_000;
-const speakerCooldownMs = 8_000;
-const repeatCooldownMs = 12_000;
-const maxRemembered = 128;
+const maxPending = 50;
 
 export function createVoicePlayer({
   synthesis,
   onRead,
   onPreviewEnd,
   onError,
-  now = Date.now,
 }: {
   synthesis: Pick<SpeechSynthesis, 'speak' | 'cancel'>;
   onRead: (speech: { text: string; username: string }) => void;
   onPreviewEnd: () => void;
   onError: (error: string) => void;
-  now?: () => number;
 }) {
   let pending: PendingSpeech[] = [];
   let current: SpeechSynthesisUtterance | null = null;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let stopRemoteAudio: (() => void) | undefined;
-  const speakers = new Map<string, number>();
-  const messages = new Map<string, number>();
-
-  function prunePending(time: number) {
-    pending = pending.filter((speech) => time - speech.queuedAt < maxWaitMs);
-  }
-
-  function remember(history: Map<string, number>, key: string, time: number) {
-    history.delete(key);
-    history.set(key, time);
-    if (history.size > maxRemembered) {
-      const oldest = history.keys().next();
-      if (!oldest.done) history.delete(oldest.value);
-    }
-  }
-
   function clear() {
     pending = [];
-    speakers.clear();
-    messages.clear();
     clearTimeout(watchdog);
     stopRemoteAudio?.();
     if (current) {
@@ -95,7 +70,6 @@ export function createVoicePlayer({
         return;
       }
       if (!speech.username) onPreviewEnd();
-      prunePending(now());
       const next = pending.shift();
       if (next) play(next);
     };
@@ -138,7 +112,6 @@ export function createVoicePlayer({
         if (error) onError(error);
         else onPreviewEnd();
       }
-      prunePending(now());
       const next = pending.shift();
       if (next) play(next);
     }
@@ -200,22 +173,13 @@ export function createVoicePlayer({
       ? getSpokenText(comment.text.replace(remoteCommand, '!voz '), 'command')
       : getSpokenText(comment.text, mode);
     if (!text) return;
-    const time = now();
-    prunePending(time);
-    const messageKey = text.toLowerCase();
-    if (
-      pending.length >= maxPending ||
-      time - (speakers.get(comment.username) ?? -Infinity) < speakerCooldownMs ||
-      time - (messages.get(messageKey) ?? -Infinity) < repeatCooldownMs
-    ) {
+    if (pending.length >= maxPending) {
+      console.warn('[chat-voice] local speech queue full', { limit: maxPending });
       return;
     }
-    remember(speakers, comment.username, time);
-    remember(messages, messageKey, time);
     const speech = {
       text,
       settings,
-      queuedAt: time,
       username: comment.username,
       voiceKey,
     };
@@ -228,7 +192,6 @@ export function createVoicePlayer({
     play({
       text: 'Hola, así se escuchará el chat de tu directo.',
       settings,
-      queuedAt: now(),
     });
   }
 
@@ -240,7 +203,7 @@ export function createVoicePlayer({
     const spoken = getSpokenText(`!voz ${text}`, 'command');
     if (!spoken || !getChatVoice(voiceKey)) return false;
     clear();
-    play({ text: spoken, settings, queuedAt: now(), voiceKey });
+    play({ text: spoken, settings, voiceKey });
     return true;
   }
 

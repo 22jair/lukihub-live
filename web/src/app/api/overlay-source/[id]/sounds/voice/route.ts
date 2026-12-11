@@ -5,7 +5,11 @@ import {
   getChatVoice,
   traceVoice,
 } from '../../../../../../../public/shared/chat-voices.mjs';
-import { synthesizeVoice } from '../../../../../../features/chat-voice/synthesis';
+import { VoiceQueueFullError } from '../../../../../../features/chat-voice/synthesis-queue';
+import {
+  enqueueVoiceSynthesis,
+  liveVoiceQueueKey,
+} from '../../../../../../features/chat-voice/synthesis-queue';
 import { redeemLiveVoiceTicket } from '../../../../../../features/chat-voice/live-source-ticket';
 import { takeSourcePreview } from '../../../../../../features/chat-voice/source-preview';
 import { resolveAudioCapability } from '../../../../../../features/emote-sounds/source';
@@ -46,10 +50,16 @@ export async function GET(
       traceVoice('live', ticket.traceId, 'redemption', 'accepted');
       const voice = getChatVoice(ticket.voiceKey);
       if (!voice) return unavailable(404);
-      const audio = await synthesizeVoice(ticket.text, voice, request.signal, {
-        flow: 'live',
-        traceId: ticket.traceId,
-      });
+      const audio = await enqueueVoiceSynthesis(
+        liveVoiceQueueKey(capability.session, ticket.attemptId),
+        ticket.text,
+        voice,
+        request.signal,
+        {
+          flow: 'live',
+          traceId: ticket.traceId,
+        },
+      );
       const contentType = audio?.headers.get('Content-Type');
       return audio?.body && contentType
         ? new Response(audio.body, {
@@ -78,7 +88,8 @@ export async function GET(
     }
 
     return unavailable(404);
-  } catch {
+  } catch (error) {
+    if (error instanceof VoiceQueueFullError) return unavailable(429);
     return unavailable(503);
   }
 }

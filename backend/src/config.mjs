@@ -46,6 +46,7 @@ export function loadConfig(env = process.env) {
   return Object.freeze({
     host: '127.0.0.1',
     port,
+    webOrigin,
     allowedOrigins: new Set([webOrigin, 'http://localhost:3000']),
     signApiKey: env.SIGN_API_KEY || '',
     controlSecret,

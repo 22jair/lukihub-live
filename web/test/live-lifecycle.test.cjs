@@ -31,6 +31,10 @@ function lifecycle(data, options = {}) {
           if (options.backendError) throw options.backendError;
         },
       },
+      '../chat-voice/synthesis-queue': {
+        cancelVoiceSynthesis: (sessionId) =>
+          calls.push({ cancelVoiceSynthesis: sessionId }),
+      },
     },
   );
   return { ...load('../src/features/live/lifecycle.ts'), calls, current };
@@ -42,6 +46,16 @@ test('Live: una sesion cerrada, sustituida o expirada no se reactiva al recargar
     assert.equal((await env.getLiveAccess()).status, 'replaced');
     assert.deepEqual(env.calls, ['live_session_status']);
   }
+  const replacedSession = randomUUID();
+  const replaced = lifecycle({
+    status: 'replaced',
+    userId: identity().userId,
+    previousSessionId: replacedSession,
+    version: 2,
+  });
+  const replacedAccess = await replaced.getLiveAccess();
+  assert.equal(replacedAccess.status, 'replaced');
+  assert.equal(replacedAccess.account.previousSessionId, replacedSession);
   const anonymous = lifecycle(null, { auth: { status: 'anonymous' } });
   assert.equal((await anonymous.getLiveAccess()).status, 'anonymous');
   assert.equal(anonymous.calls.length, 0);
@@ -73,13 +87,21 @@ test('Live: cerrar un login sustituido no detiene la conexion del login nuevo', 
     status: 'inactive',
     ...current,
     sessionId: null,
+    previousSessionId: current.sessionId,
     version: 2,
   });
   await active.stopLiveSession();
-  assert.equal(active.calls[1].action, 'deactivate');
-  assert.equal(active.calls[1].account.sessionId, null);
+  assert.equal(active.calls[2].action, 'deactivate');
+  assert.equal(active.calls[2].account.sessionId, null);
+  assert.equal(active.calls[1].cancelVoiceSynthesis, current.sessionId);
   const failing = lifecycle(
-    { status: 'inactive', ...current, sessionId: null, version: 2 },
+    {
+      status: 'inactive',
+      ...current,
+      sessionId: null,
+      previousSessionId: current.sessionId,
+      version: 2,
+    },
     {
       backendError: new Error('offline'),
     },

@@ -33,6 +33,50 @@ test('Sesion: escucha antes de conectar y libera la conexion anterior', async ()
   assert.equal(events.length, count);
 });
 
+test('Sesion: notifica al servidor web cuando TikTok termina el LIVE', async () => {
+  let ended = 0;
+  const connector = new FakeConnector();
+  const session = createLiveSession({
+    createConnector: async () => connector,
+    onEnded: () => {
+      ended++;
+    },
+  });
+  await session.connect('ari');
+  connector.emit('ended');
+  await new Promise(setImmediate);
+  assert.equal(ended, 1);
+});
+
+test('Sesion: notifica al servidor web cuando el usuario desconecta el LIVE', async () => {
+  let disconnected = 0;
+  const connector = new FakeConnector();
+  const session = createLiveSession({
+    createConnector: async () => connector,
+    onDisconnect: () => {
+      disconnected++;
+    },
+  });
+  await session.connect('ari');
+  await session.disconnect();
+  assert.equal(disconnected, 1);
+});
+
+test('Sesion: cada intento LIVE cancela su propia cola al reconectar', async () => {
+  const attempts = [];
+  const session = createLiveSession({
+    createConnector: async () => new FakeConnector(),
+    onDisconnect: (attemptId) => attempts.push(attemptId),
+  });
+  await session.connect('ari');
+  await session.disconnect();
+  await session.connect('ari');
+  await session.disconnect();
+  assert.equal(attempts.length, 2);
+  assert.match(attempts[0], /^[a-f0-9-]{36}$/);
+  assert.notEqual(attempts[0], attempts[1]);
+});
+
 test('Sesion: un fallo permite reintentar y no se expone el error del proveedor', async () => {
   let fail = true;
   const connectors = [];

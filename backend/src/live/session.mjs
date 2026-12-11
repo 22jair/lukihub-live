@@ -25,6 +25,7 @@ function parseUsername(input) {
 
 function createConnectionAttempt(username) {
   return {
+    id: randomUUID(),
     username,
     connecting: true,
     finished: false,
@@ -44,6 +45,8 @@ class LiveSession {
   #emoteSync = null;
   #hasAudioSource;
   #hasChatSource;
+  #onEnded;
+  #onDisconnect;
   #chatAudience = null;
   #now;
   #status = {
@@ -56,11 +59,15 @@ class LiveSession {
     createConnector,
     hasAudioSource = () => false,
     hasChatSource = () => false,
+    onEnded = () => undefined,
+    onDisconnect = () => undefined,
     now = Date.now,
   }) {
     this.#createConnector = createConnector;
     this.#hasAudioSource = hasAudioSource;
     this.#hasChatSource = hasChatSource;
+    this.#onEnded = onEnded;
+    this.#onDisconnect = onDisconnect;
     this.#now = now;
   }
 
@@ -176,6 +183,11 @@ class LiveSession {
     this.#setStatus('connecting', username);
 
     try {
+      if (previousAttempt) {
+        Promise.resolve(this.#onDisconnect(previousAttempt.id)).catch((error) =>
+          console.error('No se pudo cancelar la cola de voz al cambiar el LIVE.', error),
+        );
+      }
       await this.#releaseAttempt(previousAttempt);
       await this.#connectAttempt(attempt);
     } catch (error) {
@@ -189,6 +201,14 @@ class LiveSession {
     const previousAttempt = this.#currentAttempt;
     this.#currentAttempt = null;
     this.#setStatus('disconnected', '');
+    if (previousAttempt) {
+      Promise.resolve(this.#onDisconnect(previousAttempt.id)).catch((error) =>
+        console.error(
+          'No se pudo cancelar la cola de voz al desconectar el LIVE.',
+          error,
+        ),
+      );
+    }
 
     await this.#releaseAttempt(previousAttempt);
   }
@@ -303,7 +323,9 @@ class LiveSession {
       traceVoice('live', traceId, 'delivery', 'chat-reader');
     }
     this.#publish(
-      toAudio ? { type: 'audio-voice-live', text: event.text, traceId } : event,
+      toAudio
+        ? { type: 'audio-voice-live', text: event.text, traceId, attemptId: attempt.id }
+        : event,
     );
   }
 
@@ -341,6 +363,11 @@ class LiveSession {
 
     attempt.finished = true;
     this.#setStatus(state, attempt.username);
+    if (state === 'ended') {
+      Promise.resolve(this.#onEnded(attempt.id)).catch((error) =>
+        console.error('No se pudo cancelar la cola de voz al terminar el LIVE.', error),
+      );
+    }
   }
 
   #reportConnectionError(attempt) {

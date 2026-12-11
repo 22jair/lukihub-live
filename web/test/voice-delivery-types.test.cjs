@@ -36,7 +36,10 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
         },
         '../../../../features/auth/config': { getAppOrigin: () => origin },
         '../../../../features/live/lifecycle': {
-          getLiveAccess: async () => ({ status: 'active', account: { userId: owner } }),
+          getLiveAccess: async () => ({
+            status: 'active',
+            account: { userId: owner, sessionId: session },
+          }),
         },
         '../../../../features/live/backend-control': {
           controlBackend: async (_, _account, _username, _signal, payload) => {
@@ -76,7 +79,12 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
     await assertAudio(await post());
 
     const payload = Buffer.from(
-      JSON.stringify([Date.now(), randomUUID(), `!${defaultChatVoice.command} Hola`]),
+      JSON.stringify([
+        Date.now(),
+        randomUUID(),
+        `!${defaultChatVoice.command} Hola`,
+        randomUUID(),
+      ]),
     ).toString('base64url');
     const signature = createHmac('sha256', secret)
       .update(`voice-live:\n${session}\n${payload}`)

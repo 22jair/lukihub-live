@@ -5,10 +5,16 @@ import type { AccountUser } from '../auth/server';
 import { controlBackend } from './backend-control';
 import type { LiveAccount } from './backend-control';
 import { isLinkId } from './links';
+import { cancelVoiceSynthesis } from '../chat-voice/synthesis-queue';
 
 type LiveAccess =
   | { status: 'active'; user: AccountUser; account: LiveAccount }
-  | { status: 'anonymous' | 'unavailable' | 'replaced'; user: null; account: null };
+  | {
+      status: 'anonymous' | 'unavailable';
+      user: null;
+      account: null;
+    }
+  | { status: 'replaced'; user: null; account: LiveAccount | null };
 
 function readAccount(data: Record<string, unknown>): LiveAccount {
   if (
@@ -54,8 +60,18 @@ export const getLiveAccess = cache(async (): Promise<LiveAccess> => {
         : data?.status === 'active'
           ? readAccount(data)
           : null;
-    if (!account || account.userId !== auth.user.id || !account.sessionId)
-      return { status: 'replaced', user: null, account: null };
+    if (!account || account.userId !== auth.user.id || !account.sessionId) {
+      const previous =
+        data?.status === 'replaced' && data?.previousSessionId
+          ? readAccount({
+              userId: auth.user.id,
+              sessionId: null,
+              version: data.version,
+              previousSessionId: data.previousSessionId,
+            })
+          : null;
+      return { status: 'replaced', user: null, account: previous };
+    }
     return { status: 'active', user: auth.user, account };
   } catch {
     return { status: 'unavailable', user: null, account: null };
@@ -68,5 +84,7 @@ export async function stopLiveSession() {
   if (error) throw new Error('No se pudo cerrar tu sesión de Live.');
   if (['none', 'superseded'].includes(data?.status)) return;
   if (data?.status !== 'inactive') throw new Error('Respuesta de cierre inválida.');
-  await controlBackend('deactivate', readAccount(data));
+  const account = readAccount(data);
+  if (account.previousSessionId) cancelVoiceSynthesis(account.previousSessionId);
+  await controlBackend('deactivate', account);
 }
