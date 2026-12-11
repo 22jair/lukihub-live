@@ -173,6 +173,7 @@ export const chatVoices = Object.freeze(
       key: 'wendy_guevara',
       command: 'vwg',
       label: 'Wendy Guevara',
+      avatar: '/voice-avatars/wendy_guevara.webp',
       provider: 'fish',
       voiceId: '5a48b199c5af4b6c87d34a536c4813f0',
     },

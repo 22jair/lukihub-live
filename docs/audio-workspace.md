@@ -14,6 +14,7 @@ La sección **Audio** reúne la salida compartida de LIVE Studio u OBS y separa 
 El estado de la fuente aparece en las cuatro vistas. La URL privada completa se muestra únicamente en **Fuente de audio**. Las direcciones anteriores `/panel/sonidos` y `/panel/chat-voz` redirigen a **Stickers** y **Lectura en esta PC**.
 
 Cada voz del catálogo muestra un avatar pequeño en `web/public/voice-avatars/`. La ruta se declara junto a la `key`, el comando y el proveedor en `web/public/shared/chat-voices.mjs`, por lo que la imagen conserva la misma identidad que usa el sintetizador y la configuración de audiencia.
+Para añadir un avatar, guarda un archivo WebP con la clave de la voz como nombre y declara su ruta en la entrada del catálogo. Wendy Guevara usa wendy_guevara.webp.
 
 ## Recorrido durante un LIVE
 
