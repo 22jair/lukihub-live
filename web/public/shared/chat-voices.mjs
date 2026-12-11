@@ -1,4 +1,8 @@
 // Public metadata only; credentials and requests stay on the server.
+export const defaultVoiceAvatar = '/voice-avatars/default.png';
+export function getVoiceAvatar(voice) {
+  return voice.avatar ?? defaultVoiceAvatar;
+}
 export const chatVoices = Object.freeze(
   [
     {
@@ -173,10 +177,11 @@ export const chatVoices = Object.freeze(
       key: 'wendy_guevara',
       command: 'vwg',
       label: 'Wendy Guevara',
+      avatar: '/voice-avatars/wendy_guevara.webp',
       provider: 'fish',
       voiceId: '5a48b199c5af4b6c87d34a536c4813f0',
     },
-  ].map((voice) => Object.freeze(voice)),
+  ].map((voice) => Object.freeze({ ...voice, avatar: getVoiceAvatar(voice) })),
 );
 const keys = new Map();
 const commands = new Map();

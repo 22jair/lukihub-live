@@ -7,6 +7,8 @@ export interface ChatVoice {
   readonly voiceId: string;
 }
 export const chatVoices: readonly ChatVoice[];
+export const defaultVoiceAvatar: string;
+export function getVoiceAvatar(voice: { avatar?: string }): string;
 export const defaultChatVoice: ChatVoice;
 export const voiceCommandPrefix: RegExp;
 export function getChatVoice(key: unknown): ChatVoice | null;

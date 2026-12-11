@@ -9,6 +9,8 @@ const {
   voiceCommandPrefix,
   getChatVoice,
   getVoiceByCommand,
+  defaultVoiceAvatar,
+  getVoiceAvatar,
 } = require('../public/shared/chat-voices.mjs');
 
 const voice = {
@@ -71,6 +73,15 @@ test('cada voz del catálogo tiene un avatar público asociado', () => {
       item.key,
     );
   }
+});
+
+test('una voz sin avatar usa la imagen predeterminada', () => {
+  assert.equal(getVoiceAvatar({}), defaultVoiceAvatar);
+  assert.equal(defaultVoiceAvatar, '/voice-avatars/default.png');
+  assert.equal(
+    fs.existsSync(path.join(__dirname, '..', 'public', defaultVoiceAvatar.slice(1))),
+    true,
+  );
 });
 
 test('las voces nuevas conservan los IDs y comandos solicitados', () => {
