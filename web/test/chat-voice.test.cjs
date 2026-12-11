@@ -102,7 +102,10 @@ test('el adaptador Fish solicita el modelo gratuito y solo el texto de la frase'
       '../../../../features/live/backend-control': {},
       '../../../../features/auth/config': { getAppOrigin: () => origin },
       '../../../../features/live/lifecycle': {
-        getLiveAccess: async () => ({ status: 'active', account: { userId: 'owner' } }),
+        getLiveAccess: async () => ({
+          status: 'active',
+          account: { userId: 'owner', sessionId: 'session-owner' },
+        }),
       },
     },
   );
@@ -199,7 +202,10 @@ test('las voces correlacionan el canje LIVE y el envío manual a Sonidos con Fis
       },
       '../../../../features/auth/config': { getAppOrigin: () => origin },
       '../../../../features/live/lifecycle': {
-        getLiveAccess: async () => ({ status: 'active', account: { userId: owner } }),
+        getLiveAccess: async () => ({
+          status: 'active',
+          account: { userId: owner, sessionId: runtime },
+        }),
       },
       '../../../../../features/emote-sounds/source': sourceModule,
       '../../../../../../features/emote-sounds/source': sourceModule,
@@ -328,11 +334,9 @@ test('Chat por voz: el comando es explícito y los enlaces no se leen', () => {
 test('Chat por voz: conserva una cola local amplia sin filtros por usuario', (t) => {
   const spoken = [];
   const read = [];
-  let time = 1000;
   let cancels = 0;
   let previews = 0;
   const player = createVoicePlayer({
-    now: () => time,
     synthesis: {
       speak(utterance) {
         spoken.push(utterance);
@@ -364,38 +368,47 @@ test('Chat por voz: conserva una cola local amplia sin filtros por usuario', (t)
   );
   assert.equal(spoken[0].volume, 0.5);
   assert.equal(spoken[0].lang, 'es-PE');
-  for (let i = 0; i < 5; i++) spoken[i].onend();
+  for (let i = 0; i < 7; i++) spoken[i].onend();
   assert.deepEqual(
     spoken.map((utterance) => utterance.text),
-    ['Hola', 'Mensaje 1', 'Mensaje 2', 'Mensaje 3', 'Mensaje 4'],
+    [
+      'Hola',
+      'Otro de Ari',
+      'HOLA',
+      'Mensaje 1',
+      'Mensaje 2',
+      'Mensaje 3',
+      'Mensaje 4',
+      'Mensaje 5',
+    ],
   );
-
-  time += 13_000;
+  assert.deepEqual(read, ['ari', 'ari', 'fan', 'fan1', 'fan2', 'fan3', 'fan4', 'fan5']);
   enqueue('ari', 'Hola');
   enqueue('fan', 'Mensaje atrasado');
-  time += 11_000;
-  spoken[5].onend();
-  assert.equal(spoken.length, 6);
-  enqueue('ari', 'Otro de Ari');
-  assert.deepEqual(read, ['ari', 'fan1', 'fan2', 'fan3', 'fan4', 'ari', 'ari']);
+  spoken[7].onend();
+  spoken[8].onend();
+  assert.deepEqual(
+    spoken.slice(8).map((utterance) => utterance.text),
+    ['Hola', 'Mensaje atrasado'],
+  );
   player.clear();
   assert.equal(cancels, 1);
-  spoken[6].onend();
-  assert.equal(spoken.length, 7);
+  spoken[9].onend();
+  assert.equal(spoken.length, 10);
 
   player.preview({ volume: 1, rate: 1 });
   player.clear();
-  spoken[7].onend();
+  spoken[10].onend();
   assert.equal(previews, 0);
   player.preview({ volume: 1, rate: 1 });
-  spoken[8].onend();
+  spoken[11].onend();
   assert.equal(previews, 1);
 });
 
 test('Chat por voz: la API entrega solo la clave de chat al propietario autenticado', async () => {
   const id = 'c5d5291a-ab68-4c54-8f6d-171ed8de0406';
   const origin = 'https://live.example.test';
-  const account = { userId: 'owner' };
+  const account = { userId: 'owner', sessionId: id };
   const chatToken = 'a'.repeat(64);
   const savedRule = { audience: 'fan_club', minimumFanLevel: 20, revision: 3 };
   let status = 'unauthenticated';
@@ -412,6 +425,10 @@ test('Chat por voz: la API entrega solo la clave de chat al propietario autentic
           assert.equal(userId, account.userId);
           return savedRule;
         },
+      },
+      '../../../../features/chat-voice/synthesis-queue': {
+        cancelVoiceSynthesis() {},
+        resumeVoiceSynthesis() {},
       },
       '../../../../features/live/backend-control': {
         LiveControlError: class extends Error {},

@@ -36,7 +36,10 @@ for (const contentType of ['audio/mpeg', 'audio/wav']) {
         },
         '../../../../features/auth/config': { getAppOrigin: () => origin },
         '../../../../features/live/lifecycle': {
-          getLiveAccess: async () => ({ status: 'active', account: { userId: owner } }),
+          getLiveAccess: async () => ({
+            status: 'active',
+            account: { userId: owner, sessionId: session },
+          }),
         },
         '../../../../features/live/backend-control': {
           controlBackend: async (_, _account, _username, _signal, payload) => {

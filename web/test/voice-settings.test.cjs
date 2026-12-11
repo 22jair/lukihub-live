@@ -146,7 +146,7 @@ test('el panel genera selector y audiencia para una tercera voz sin formularios 
   assert.match(html, /Tercera voz/);
   assert.match(html, /Guardar audiencia de !third/);
   assert.match(html, /Buscar voz o comando/);
-  assert.match(html, /voice-avatars\/paisana_jacinta\.jpg/);
+  assert.match(html, /voice-avatars\/paisana_jacinta\.webp/);
   assert.doesNotMatch(html, /Activar lectura/);
 
   const readerHtml = renderToStaticMarkup(
