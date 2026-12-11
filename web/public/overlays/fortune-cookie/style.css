@@ -55,8 +55,6 @@
   color: #fff8e8;
   line-height: 1;
   opacity: 0;
-}
-.fortune-scene:is([data-phase='opening'], [data-phase='revealed']) .fortune-snowflake {
   animation: fortune-snowfall 1800ms linear;
 }
 .fortune-scene[data-theme='christmas'] .fortune-heading {

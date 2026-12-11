@@ -9,12 +9,15 @@ import '../../../public/overlays/fortune-cookie/style.css';
 import studio from '../studio/studio.module.css';
 import styles from './fortune-panel.module.css';
 
+const SNOWFLAKE_COUNT = 12;
+
 export function FortunePanel() {
   const [selected, setSelected] = useState<CategoryId[]>(() =>
     categories.map(({ id }) => id),
   );
   const [name, setName] = useState('María');
   const [theme, setTheme] = useState<'classic' | 'christmas'>('classic');
+  const [snowing, setSnowing] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'opening' | 'revealed'>('idle');
   const [result, setResult] = useState<{ user: string; phrase: FortunePhrase } | null>(
@@ -38,12 +41,19 @@ export function FortunePanel() {
     const phrase = bag.current.next(selected);
     if (!phrase) return;
     setResult({ user: name.trim() || 'Participante', phrase });
+    setSnowing(isChristmas);
     setPhase('opening');
   }
 
   function reset() {
     setPhase('idle');
     setResult(null);
+    setSnowing(false);
+  }
+
+  function changeTheme(nextTheme: typeof theme) {
+    setSnowing(false);
+    setTheme(nextTheme);
   }
 
   return (
@@ -69,19 +79,23 @@ export function FortunePanel() {
                 alt=""
                 decoding="async"
               />
-              {Array.from({ length: 12 }, (_, i) => (
-                <span
-                  key={`${result?.phrase.id ?? 'idle'}-${i}`}
-                  className="fortune-snowflake"
-                  style={{
-                    left: `${4 + i * 8}%`,
-                    animationDelay: `${i * 40}ms`,
-                    fontSize: `${2 + (i % 3)}cqw`,
-                  }}
-                >
-                  ❄
-                </span>
-              ))}
+              {snowing &&
+                Array.from({ length: SNOWFLAKE_COUNT }, (_, i) => (
+                  <span
+                    key={`${result?.phrase.id ?? 'idle'}-${i}`}
+                    className="fortune-snowflake"
+                    onAnimationEnd={
+                      i === SNOWFLAKE_COUNT - 1 ? () => setSnowing(false) : undefined
+                    }
+                    style={{
+                      left: `${4 + i * 8}%`,
+                      animationDelay: `${i * 40}ms`,
+                      fontSize: `${2 + (i % 3)}cqw`,
+                    }}
+                  >
+                    ❄
+                  </span>
+                ))}
             </div>
           )}
           <header className="fortune-heading">
@@ -169,7 +183,7 @@ export function FortunePanel() {
               name="fortune-theme"
               value="classic"
               checked={theme === 'classic'}
-              onChange={() => setTheme('classic')}
+              onChange={() => changeTheme('classic')}
             />
             <span className={styles.themeSwatch} data-theme="classic" aria-hidden="true">
               ✧
@@ -185,7 +199,7 @@ export function FortunePanel() {
               name="fortune-theme"
               value="christmas"
               checked={theme === 'christmas'}
-              onChange={() => setTheme('christmas')}
+              onChange={() => changeTheme('christmas')}
             />
             <span
               className={styles.themeSwatch}

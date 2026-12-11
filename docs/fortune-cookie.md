@@ -29,15 +29,19 @@ Los archivos `cookie-classic.webp` y `cookie-christmas.webp` viven en
 añade ramas de pino, esferas colgantes, luces y una base nevada. La tarjeta usa
 una franja roja y detalles dorados. No hay vídeo ni animaciones continuas.
 
-Al abrir el estilo navideño caen 12 copos decorativos durante una sola pasada
+Solo una simulación con el estilo navideño activa 12 copos decorativos durante una pasada
 de 1,8 segundos, con desfases de hasta 440 ms (2,24 segundos en total). Los
 copos se reinician al obtener otra predicción y se desvanecen completamente;
 no hay bucles, canvas, librerías de partículas ni temporizadores adicionales.
-Los 12 nodos se reutilizan durante la apertura y revelado; sus claves cambian
-con la predicción para reiniciar la animación sin otro temporizador.
+La nevada se controla por simulación, independientemente de que la escena pase
+de apertura a resultado. El último copo notifica el final con `animationend` y
+retira los nodos; una simulación consecutiva reinicia los copos sin acumularlos.
+Elegir Navideño con una predicción visible no inicia ni reinicia la nieve,
+incluso después de alternar entre ambos estilos.
 La nieve se dibuja detrás de la tarjeta para conservar la lectura. Reiniciar
 la vista o cambiar al estilo clásico detiene el efecto. Con movimiento reducido
-no se anima la nieve. El estilo sigue siendo independiente de las categorías.
+los copos quedan ocultos sin animarse. El estilo sigue siendo independiente de
+las categorías.
 
 Recursos locales de la escena (tamaño de archivo, sin medir tráfico ni CPU):
 
@@ -126,6 +130,10 @@ Revisar ambos estilos y el avatar en la vista compacta y a 375 px de ancho.
 Cambiar de estilo debe conservar la predicción; elegir Clásico debe retirar la
 decoración navideña. Comprobar la nevada durante una apertura y que termine
 tras 2,24 segundos, y repetir el regalo y el reinicio durante la animación.
+Revelar en Clásico y elegir Navideño no debe montar copos. Tras una simulación
+navideña, alternar Clásico/Navideño tampoco debe reiniciarlos; comprobarlo
+durante la nevada y después de terminar. Una nueva simulación navideña sí debe
+activar otra pasada, conservándola al aparecer la tarjeta.
 Comprobar que el árbol sigue resolviendo su avatar genérico desde la ubicación
 compartida. La revisión visual se hizo en navegador; quedan pendientes pruebas
 en OBS y LIVE Studio y mediciones de CPU/GPU y memoria.
