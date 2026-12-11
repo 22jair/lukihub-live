@@ -22,6 +22,9 @@ La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credencia
 
 ## Dónde leer
 
+La [guía de la galleta de la suerte](../docs/fortune-cookie.md) explica las 180
+predicciones estáticas, la selección de categorías y la demo local en `/galleta`.
+
 | Archivo                                      | Responsabilidad                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------- |
 | src/app/                                     | Rutas, metadatos y composición de páginas.                          |

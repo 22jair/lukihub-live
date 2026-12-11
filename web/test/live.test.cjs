@@ -243,7 +243,8 @@ test('Las páginas se renderizan en servidor sin necesitar window ni abrir socke
   assert.match(catalog, /src="\/overlays\/bombonera-navidad\/index\.html"/);
   assert.doesNotMatch(catalog, /(?:src|href)="[^"]*live=1/);
   assert.match(catalog, /La bombonera de Navidad/);
-  assert.equal((catalog.match(/<article/g) || []).length, 2);
+  assert.equal((catalog.match(/<article/g) || []).length, 3);
+  assert.match(catalog, /href="\/panel\/overlays\/galleta"/);
   assert.match(catalog, /href="\/panel\/overlays\/jarra"/);
   assert.match(catalog, /href="\/panel\/audio\/stickers"/);
   assert.match(panel, /name="username"/);

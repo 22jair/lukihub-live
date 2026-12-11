@@ -42,4 +42,18 @@ export const giftJar = {
   preview: '/overlays/bombonera-navidad/index.html',
 } as const satisfies Overlay;
 
-export const overlays = [modTree, giftJar] as const;
+export const fortuneCookie = {
+  id: 'fortune-cookie',
+  name: 'La galleta de la suerte',
+  category: 'Juegos',
+  description:
+    'Prueba una galletita que revela una pequeña predicción con un regalo de muestra.',
+  features: ['Demo interactiva', '180 predicciones', '6 categorías'],
+  size: { width: 480, height: 560 },
+  studioName: 'Galleta de la suerte',
+  studioPath: '/panel/overlays/galleta',
+  source: null,
+  preview: '/overlays/fortune-cookie/index.html',
+} as const satisfies Overlay;
+
+export const overlays = [modTree, giftJar, fortuneCookie] as const;

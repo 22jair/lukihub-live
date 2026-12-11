@@ -1,0 +1,143 @@
+.page {
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding: 28px clamp(16px, 3vw, 30px) 48px;
+}
+.layout {
+  display: grid;
+  gap: 22px;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.preview {
+  padding: 16px 20px;
+  border: 1px solid #e1d5bf;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #fffdf7, #f2e9d8);
+}
+.previewHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #9a794d;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.15em;
+}
+.previewStatus {
+  color: #806746;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.6;
+  min-height: 2.5em;
+  margin: 6px 0 0;
+}
+.categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 12px;
+  padding: 0;
+  border: 0;
+}
+.categories legend {
+  margin-bottom: 10px;
+  font-weight: 650;
+}
+.category {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 11px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.category:has(input:checked) {
+  background: #f4efdf;
+  border-color: #ad8f52;
+}
+.category input {
+  width: 16px;
+  height: 16px;
+  accent-color: #80632e;
+  margin: 0;
+}
+.category small {
+  color: var(--muted);
+  margin-left: auto;
+}
+.name {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  margin-top: 22px;
+}
+.name input {
+  padding: 12px;
+  width: 100%;
+  border: 1px solid #bbc5b7;
+  border-radius: 8px;
+  font: inherit;
+}
+.sampleGift {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  background: #f7f3e8;
+  border-radius: 9px;
+}
+.sampleGift > span {
+  font-size: 25px;
+}
+.sampleGift div {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+}
+.sampleGift div > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.localNote {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.library {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.library details {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.library summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.library ol {
+  padding-left: 24px;
+  margin-bottom: 0;
+}
+.library li {
+  padding: 7px 0;
+  line-height: 1.6;
+}
+.error {
+  color: #823823;
+}
+@media (max-width: 860px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

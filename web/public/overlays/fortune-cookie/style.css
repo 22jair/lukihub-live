@@ -1,0 +1,211 @@
+.fortune-preview {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+.fortune-preview .fortune-scene {
+  width: min(100vw, calc(100vh * 6 / 7));
+}
+.fortune-scene {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 6 / 7;
+  margin-inline: auto;
+  container-type: inline-size;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #59371e;
+}
+.fortune-scene * {
+  box-sizing: border-box;
+}
+.fortune-heading {
+  position: absolute;
+  top: 6%;
+  width: 100%;
+  text-align: center;
+}
+.fortune-heading > span {
+  font-size: 8.3cqw;
+  color: #d39a4a;
+}
+.fortune-heading p {
+  margin: 2cqw 0 0;
+  color: #b87d36;
+  font:
+    650 2.3cqw system-ui,
+    sans-serif;
+  letter-spacing: 0.18em;
+}
+.fortune-cookie {
+  position: absolute;
+  width: 52%;
+  height: 31%;
+  left: 24%;
+  top: 31%;
+  filter: drop-shadow(0 12px 10px #69411c20);
+}
+.fortune-half {
+  position: absolute;
+  top: 7%;
+  width: 57%;
+  height: 82%;
+  border: 1px solid #be782e;
+  background: radial-gradient(ellipse at 35% 25%, #ffe5a4 0, #eeb65c 50%, #ce8734 100%);
+}
+.fortune-left {
+  left: 3%;
+  border-radius: 80% 35% 30% 55%;
+  transform: rotate(-22deg);
+}
+.fortune-right {
+  right: 3%;
+  border-radius: 35% 80% 55% 30%;
+  transform: rotate(22deg);
+}
+.fortune-half::after {
+  content: '';
+  position: absolute;
+  inset: 13% 12%;
+  border-top: 1px solid #fff0c580;
+  border-radius: 50%;
+}
+.fortune-fold {
+  position: absolute;
+  left: 42%;
+  top: 50%;
+  width: 16%;
+  height: 38%;
+  background: linear-gradient(90deg, #a96327, #e5aa50 50%, #f7c671);
+  clip-path: polygon(0 0, 100% 0, 55% 100%, 40% 100%);
+}
+.fortune-paper {
+  position: absolute;
+  left: 7%;
+  top: 38%;
+  width: 86%;
+  min-height: 36%;
+  padding: 4.5cqw 6cqw;
+  background: linear-gradient(100deg, #fbefd8, #fffaf0 18%, #fffaf0 82%, #edddbc);
+  border: 1px solid #ddc8a1;
+  box-shadow: 0 12px 30px #66401f1a;
+  text-align: center;
+}
+.fortune-paper[hidden] {
+  display: none;
+}
+.fortune-category {
+  margin: 0 0 2cqw;
+  font:
+    2.3cqw system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #9a6931;
+}
+.fortune-recipient {
+  margin: 0;
+  text-align: center;
+  font-size: 4.8cqw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fortune-message {
+  margin: 2.8cqw 0;
+  font-size: 4.4cqw;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.fortune-seal {
+  font-size: 5cqw;
+  color: #b17d3d;
+}
+.fortune-footer {
+  position: absolute;
+  width: 100%;
+  bottom: 7%;
+  text-align: center;
+}
+.fortune-footer p {
+  font-size: 3.6cqw;
+  margin: 0 0 3cqw;
+}
+.fortune-footer > span {
+  font:
+    650 1.9cqw system-ui,
+    sans-serif;
+  letter-spacing: 0.18em;
+  color: #b78c54;
+}
+.fortune-scene[data-phase='opening'] .fortune-cookie {
+  animation: fortune-shake 550ms ease-in-out;
+}
+.fortune-scene[data-phase='opening'] .fortune-left {
+  animation: fortune-open-left 420ms 550ms ease-out forwards;
+}
+.fortune-scene[data-phase='opening'] .fortune-right {
+  animation: fortune-open-right 420ms 550ms ease-out forwards;
+}
+.fortune-scene[data-phase='opening'] .fortune-fold {
+  animation: fortune-hide-fold 200ms 550ms forwards;
+}
+.fortune-scene[data-phase='revealed'] .fortune-left {
+  transform: translate(-38%, -38%) rotate(-44deg);
+}
+.fortune-scene[data-phase='revealed'] .fortune-right {
+  transform: translate(38%, -38%) rotate(44deg);
+}
+.fortune-scene[data-phase='revealed'] .fortune-fold {
+  opacity: 0;
+}
+.fortune-scene[data-phase='revealed'] .fortune-paper {
+  animation: fortune-reveal 300ms ease-out;
+}
+.fortune-preview .fortune-paper {
+  animation: none !important;
+}
+@keyframes fortune-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes fortune-open-left {
+  to {
+    transform: translate(-38%, -38%) rotate(-44deg);
+  }
+}
+@keyframes fortune-open-right {
+  to {
+    transform: translate(38%, -38%) rotate(44deg);
+  }
+}
+@keyframes fortune-hide-fold {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fortune-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fortune-scene * {
+    animation: none !important;
+  }
+}
