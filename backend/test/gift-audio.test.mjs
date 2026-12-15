@@ -123,21 +123,19 @@ test('Regalos: un combo que termina durante la consulta se publica una sola vez 
   assert.equal(fixture.session.jarState.gifts[0].count, 8);
 });
 
-test('Regalos: la cola provisional limita memoria y avisa al saturarse', async (t) => {
-  const warning = t.mock.method(console, 'warn', () => {});
+test('Regalos: conserva todos los incrementos durante la conexión aunque superen cincuenta', async (t) => {
   const fixture = await connectingGiftSession(t);
-  for (let count = 1; count <= 51; count++) {
+  for (let count = 1; count <= 100; count++) {
     fixture.send(count);
   }
   fixture.finish();
   await fixture.connecting;
   const audio = fixture.events.filter((event) => event.type === 'audio-live-gift');
-  assert.equal(audio.length, 50);
+  assert.equal(audio.length, 100);
   assert.equal(
     audio.reduce((total, event) => total + event.count, 0),
-    50,
+    100,
   );
-  assert.equal(warning.mock.callCount(), 1);
 });
 
 test('Regalos: no recupera incrementos recibidos sin fuente durante la conexión', async (t) => {

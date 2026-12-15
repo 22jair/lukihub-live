@@ -11,7 +11,6 @@ import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
 import { scopeViewerAudience } from '../tiktok/viewer-audience.mjs';
 
 const EMOTE_SYNC_LEASE_MS = 25_000;
-const MAX_CONNECTING_GIFT_AUDIO = 50;
 
 function parseUsername(input) {
   const username = String(input ?? '')
@@ -329,11 +328,7 @@ class LiveSession {
     }
 
     if (this.#status.state === 'connecting') {
-      if (attempt.pendingGiftAudio.length < MAX_CONNECTING_GIFT_AUDIO) {
-        attempt.pendingGiftAudio.push({ event, audience });
-      } else {
-        console.warn('La cola provisional de audio de regalos está llena.');
-      }
+      attempt.pendingGiftAudio.push({ event, audience });
       return;
     }
 
