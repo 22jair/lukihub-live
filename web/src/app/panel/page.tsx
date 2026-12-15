@@ -26,7 +26,7 @@ export default async function StudioPage() {
         </Link>
         <Link className={styles.cardLink} href={studioGifts}>
           <h2>Regalos</h2>
-          <p>Consulta imágenes, IDs, monedas y países del catálogo de TikTok.</p>
+          <p>Consulta imágenes, IDs y monedas de los regalos globales de TikTok.</p>
         </Link>
       </div>
     </>

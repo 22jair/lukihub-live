@@ -5,7 +5,7 @@ import { getStudioAccess } from '../../../features/studio/access';
 import { studioGifts } from '../../../features/studio/routes';
 import styles from '../../../features/studio/studio.module.css';
 
-export const metadata: Metadata = { title: 'Catálogo de regalos' };
+export const metadata: Metadata = { title: 'Regalos globales' };
 
 export default async function StudioGiftsPage() {
   await getStudioAccess(studioGifts);
@@ -13,10 +13,10 @@ export default async function StudioGiftsPage() {
   return (
     <>
       <header className={styles.heading}>
-        <h1>Regalos</h1>
+        <h1>Regalos globales</h1>
         <p>
-          Explora los regalos de TikTok y encuentra sus imágenes, IDs y valores en
-          monedas.
+          Explora los regalos globales de TikTok y encuentra sus imágenes, IDs y valores
+          en monedas.
         </p>
       </header>
       <GiftCatalog gifts={catalog.gifts} />

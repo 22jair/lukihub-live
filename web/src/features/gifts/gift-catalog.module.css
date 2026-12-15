@@ -20,6 +20,9 @@
   display: grid;
   gap: 8px;
 }
+.search {
+  grid-column: 1 / -1;
+}
 .filters input,
 .filters select {
   width: 100%;
@@ -36,8 +39,7 @@
   color: #787e75;
 }
 .filters select:focus-visible,
-.catalog button:focus-visible,
-.regions summary:focus-visible {
+.catalog button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -196,25 +198,6 @@
 }
 .global {
   color: #416449;
-}
-.regions summary {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  cursor: pointer;
-}
-.regions summary::after {
-  content: '+';
-  margin-left: 2px;
-}
-.regions[open] summary::after {
-  content: '−';
-}
-.regions p {
-  margin: 8px 0 0;
-  line-height: 1.7;
 }
 .pagination {
   display: flex;

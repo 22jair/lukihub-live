@@ -47,14 +47,17 @@ app/ conserva Server Components por defecto. Los formularios interactivos son Cl
 
 ## Catálogo de regalos
 
-`/panel/regalos` permite buscar por nombre o ID, filtrar por país y rango de
-monedas, ordenar, copiar IDs y descargar imágenes. No requiere un LIVE conectado.
+`/panel/regalos` muestra únicamente regalos globales y permite buscar por nombre
+o ID, filtrar por rango de monedas, ordenar, copiar IDs y descargar imágenes.
+No requiere un LIVE conectado.
 
 La lista propia vive en `src/features/gifts/data/catalog.json` y las imágenes
 WebP en `public/gifts/`. Ambos se versionan y se sirven desde LukiHub. La página
 no consulta APIs externas ni utiliza imágenes remotas. La importación inicial
-conserva los 2.198 regalos (1.483 imágenes diferentes), sus IDs de TikTok, nombres,
-valores, regiones y disponibilidad global de la referencia facilitada el
+conserva los 655 regalos marcados con `isGlobalGift: true` de la referencia,
+con 651 imágenes diferentes (6.866.988 bytes). Solo guarda IDs de TikTok, nombres,
+valores, la marca global y rutas locales de imágenes; omite las listas por país.
+La referencia fue facilitada el
 15 de diciembre de 2026: `https://lightstream.lat/api/gifts/normalized?all=true`.
 La fecha de importación queda en `importedAt`; los datos no se sincronizan solos.
 
@@ -65,10 +68,13 @@ node scripts/import-gifts.mjs C:/ruta/regalos.json
 ```
 
 Ejecutar desde la raíz. El archivo de entrada usa los campos `id`, `giftName`,
-`pictureUrl`, `diamondCount`, `isGlobalGift` y `regions`. El importador valida la
-lista y descarga las imágenes antes de reemplazar el catálogo; reutiliza las
-imágenes ya importadas y no guarda URLs externas en los datos finales. No se
-ejecuta durante la compilación, el despliegue ni al abrir el panel.
+`pictureUrl`, `diamondCount` e `isGlobalGift`. El importador selecciona únicamente
+los globales antes de descargar imágenes, valida la lista y descarga las imágenes
+antes de reemplazar el catálogo; reutiliza las imágenes ya importadas y no guarda
+URLs externas en los datos finales. Si no hay regalos globales, rechaza el archivo
+y conserva la lista anterior. Tras publicar el catálogo elimina los WebP con nombre
+de hash que ya no están referenciados, conservando las imágenes compartidas.
+No se ejecuta durante la compilación, el despliegue ni al abrir el panel.
 
 Si falla una descarga, el importador termina con error y conserva la lista
 anterior; al reintentar reutiliza las imágenes completas. El panel muestra un
@@ -78,7 +84,8 @@ un ID. Un rango de monedas invertido muestra una indicación para corregirlo.
 Comprobar con `node --test web/test/gift-catalog.test.cjs`,
 `npm run typecheck:web`, `npm test` y `npm run build` desde la raíz. La prueba del
 catálogo verifica filtros, ordenación, acceso al estudio, paginación inicial,
-validación de la importación y existencia de todas las imágenes locales.
+validación de la importación, exclusión de regalos regionales y limpieza de
+imágenes sin uso, además de la existencia de todas las imágenes locales.
 La revisión visual con una cuenta invitada y la comprobación de copia y descarga
 en un navegador autenticado siguen siendo comprobaciones manuales.
 

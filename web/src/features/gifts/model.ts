@@ -4,12 +4,10 @@ export type Gift = {
   coins: number;
   image: string;
   global: boolean;
-  regions: string[];
 };
 
 export type GiftFilters = {
   query: string;
-  region: string;
   minCoins: string;
   maxCoins: string;
   sort: 'coins-asc' | 'coins-desc' | 'name';
@@ -17,24 +15,12 @@ export type GiftFilters = {
 
 export const defaultGiftFilters: GiftFilters = {
   query: '',
-  region: '',
   minCoins: '',
   maxCoins: '',
   sort: 'coins-asc',
 };
 
-const names = new Intl.DisplayNames(['es'], { type: 'region' });
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
-
-export function regionName(code: string) {
-  return names.of(code) ?? code;
-}
-
-export function regionFlag(code: string) {
-  return String.fromCodePoint(
-    ...[...code].map((letter) => 127397 + letter.charCodeAt(0)),
-  );
-}
 
 function searchable(value: string) {
   return value
@@ -50,11 +36,8 @@ export function filterGifts(gifts: Gift[], filters: GiftFilters) {
   return gifts
     .filter(
       (gift) =>
+        gift.global &&
         (!query || searchable(gift.name).includes(query) || gift.id.includes(query)) &&
-        (!filters.region ||
-          (filters.region === 'global'
-            ? gift.global
-            : gift.global || gift.regions.includes(filters.region))) &&
         gift.coins >= min &&
         gift.coins <= max,
     )

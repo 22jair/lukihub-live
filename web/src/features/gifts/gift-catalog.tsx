@@ -2,14 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  defaultGiftFilters,
-  filterGifts,
-  regionFlag,
-  regionName,
-  type Gift,
-  type GiftFilters,
-} from './model';
+import { defaultGiftFilters, filterGifts, type Gift, type GiftFilters } from './model';
 import styles from './gift-catalog.module.css';
 
 const pageSize = 48;
@@ -88,25 +81,7 @@ function GiftCard({ gift }: { gift: Gift }) {
         </a>
       </div>
       <div className={styles.availability}>
-        {gift.global ? (
-          <span className={styles.global}>◎ Global</span>
-        ) : gift.regions.length ? (
-          <details className={styles.regions}>
-            <summary aria-label={`Ver países de ${gift.name}`}>
-              <span aria-hidden="true">
-                {gift.regions.slice(0, 3).map(regionFlag).join(' ')}
-              </span>
-              <span>
-                {gift.regions.length === 1
-                  ? regionName(gift.regions[0])
-                  : `${gift.regions.length} países`}
-              </span>
-            </summary>
-            <p>{gift.regions.map(regionName).join(', ')}</p>
-          </details>
-        ) : (
-          <span>Sin región especificada</span>
-        )}
+        <span className={styles.global}>◎ Global</span>
       </div>
     </li>
   );
@@ -116,24 +91,13 @@ export function GiftCatalog({ gifts }: { gifts: Gift[] }) {
   const results = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState(defaultGiftFilters);
   const [page, setPage] = useState(1);
-  const regions = useMemo(
-    () =>
-      [...new Set(gifts.flatMap((gift) => gift.regions))].sort((a, b) =>
-        regionName(a).localeCompare(regionName(b), 'es'),
-      ),
-    [gifts],
-  );
   const filtered = useMemo(() => filterGifts(gifts, filters), [gifts, filters]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
   const start = (currentPage - 1) * pageSize;
   const visible = filtered.slice(start, start + pageSize);
   const hasFilters =
-    filters.query ||
-    filters.region ||
-    filters.minCoins ||
-    filters.maxCoins ||
-    filters.sort !== 'coins-asc';
+    filters.query || filters.minCoins || filters.maxCoins || filters.sort !== 'coins-asc';
   const invalidRange =
     filters.minCoins !== '' &&
     filters.maxCoins !== '' &&
@@ -155,9 +119,9 @@ export function GiftCatalog({ gifts }: { gifts: Gift[] }) {
   }
 
   return (
-    <section aria-label="Catálogo de regalos" className={styles.catalog}>
+    <section aria-label="Catálogo de regalos globales" className={styles.catalog}>
       <div className={styles.filters}>
-        <label>
+        <label className={styles.search}>
           Buscar regalo
           <input
             type="search"
@@ -165,21 +129,6 @@ export function GiftCatalog({ gifts }: { gifts: Gift[] }) {
             onChange={(event) => updateFilters({ query: event.target.value })}
             placeholder="Nombre o ID del regalo"
           />
-        </label>
-        <label>
-          País
-          <select
-            value={filters.region}
-            onChange={(event) => updateFilters({ region: event.target.value })}
-          >
-            <option value="">Todos los países</option>
-            <option value="global">Solo regalos globales</option>
-            {regions.map((region) => (
-              <option key={region} value={region}>
-                {regionName(region)} ({region})
-              </option>
-            ))}
-          </select>
         </label>
         <fieldset className={styles.price}>
           <legend>Monedas</legend>
@@ -260,7 +209,7 @@ export function GiftCatalog({ gifts }: { gifts: Gift[] }) {
         <div className={styles.empty}>
           <span aria-hidden="true">⌕</span>
           <h2>No encontramos regalos</h2>
-          <p>Prueba otro nombre, ID, país o rango de monedas.</p>
+          <p>Prueba otro nombre, ID o rango de monedas.</p>
           <button type="button" className="secondary-link" onClick={reset}>
             Ver todos los regalos
           </button>
@@ -288,8 +237,8 @@ export function GiftCatalog({ gifts }: { gifts: Gift[] }) {
         </nav>
       ) : null}
       <p className={styles.note}>
-        La disponibilidad y el valor pueden variar según la región y las actualizaciones
-        de TikTok.
+        Este catálogo incluye únicamente regalos globales. TikTok puede actualizar su
+        disponibilidad y valor.
       </p>
     </section>
   );
