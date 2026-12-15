@@ -34,6 +34,8 @@ const stickerResults = {
   cooldown: 'Aún está en el tiempo de espera.',
   queued: 'Audio enviado al reproductor.',
   full: 'La cola de audio está llena.',
+  partial: 'Solo se encoló parte del combo: la cola de audio está llena.',
+  invalid: 'Cantidad de regalos no válida.',
 };
 
 const INITIAL_RETRY_MS = 1000;

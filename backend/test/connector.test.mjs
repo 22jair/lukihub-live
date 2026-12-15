@@ -226,7 +226,7 @@ test('Conector: cinco Doughnut sin nombre y otros dos se encolan sin consultar u
   };
   const completed = [];
   connector.subscribe({
-    fortuneGift: (gift) => queue.enqueue(gift),
+    giftIncrement: (gift) => queue.enqueue(gift),
     gift: (gift) => completed.push(gift),
   });
   const combo = {

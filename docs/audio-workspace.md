@@ -28,7 +28,7 @@ Para añadir un avatar propio, guarda un archivo WebP con la clave de la voz com
 flowchart LR
   Viewer[Comentario, sticker o regalo en TikTok] --> Live[Backend LIVE]
   Live -->|Sticker permitido| Source[Fuente de audio en OBS o LIVE Studio]
-  Live -->|Regalo al terminar la racha| Source
+  Live -->|Incrementos del combo de regalos| Source
   Live -->|Comando de voz permitido| Source
   Live -->|Sin fuente y lector activo| Browser[Lectura en esta PC]
   Settings[Stickers y Voces del chat] -->|Reglas independientes| Live
@@ -53,15 +53,17 @@ El editor (`AudienceFields`), el lector de formularios (`readAudienceForm`), las
 
 La fuente evalúa la audiencia antes de deduplicar o aplicar la espera: un espectador sin permisos no consume el turno de otro que sí los tiene. Las pruebas manuales del propietario permiten escuchar una regla guardada sin simular la audiencia de un espectador, igual que en Stickers.
 
-Al recibir un regalo individual, la fuente reproduce su MP3 una vez. En una racha, reproduce una sola vez al terminar, aunque el total sea de 20 o más regalos. El normalizador existente descarta actualizaciones intermedias y duplicados. La espera se aplica por regalo para toda la cuenta, independientemente del espectador. Los eventos sin una fuente conectada no se acumulan para más tarde. Los MP3 sin asignación, las reglas pausadas, el volumen cero y los espectadores fuera de la audiencia no reproducen audio.
+Al recibir un regalo individual, la fuente reproduce su MP3 una vez. En un combo de ocho rosas, encola ocho reproducciones, una por rosa, sin superponerlas. El normalizador incremental compartido con la galleta resta el acumulado anterior: una secuencia `1 → 3 → 8` aporta `1 + 2 + 5` reproducciones. Los duplicados, retrocesos y el cierre con la misma cantidad no vuelven a sumar. Si solo llega el cierre, se utiliza toda su cantidad; sin un identificador de combo se espera ese cierre para evitar sumar acumulados sin poder distinguirlos. La jarra sigue recibiendo únicamente el total final. Este tratamiento coincide con los [contadores acumulados del conector de TikTok](https://ttlc.docs.isaackogan.com/events/gifts-and-goals/).
 
-Los regalos usan la misma cola que stickers y voces: un clip a la vez, hasta 50 pendientes y ocho segundos por clip. Si la cola se llena, se descarta la nueva reproducción. Cada regalo usa una clave diferente de las de stickers, por lo que sus esperas y eventos no se confunden.
+La espera se aplica entre combos o regalos independientes del mismo tipo para toda la cuenta, independientemente del espectador; los incrementos de un combo ya aceptado no se descartan por esa espera. Para escuchar también todos los envíos independientes consecutivos, configura la espera en cero. El identificador del combo incluye el intento de conexión para no mezclar reconexiones. Los eventos sin una fuente conectada no se acumulan para más tarde. Los MP3 sin asignación, las reglas pausadas, el volumen cero y los espectadores fuera de la audiencia no reproducen audio.
+
+Los regalos usan la misma cola que stickers y voces: un clip a la vez, hasta 50 pendientes y ocho segundos por clip. Si un incremento supera el espacio libre, se encolan las reproducciones que caben y se descarta el resto; la prueba de la fuente avisa que el combo se encoló parcialmente o que la cola está llena. El panel también indica este límite. Los identificadores recordados se limitan a 512 entregas y 512 combos en memoria. Cada regalo usa una clave diferente de las de stickers, por lo que sus esperas y eventos no se confunden. Esta corrección de transporte y reproducción no requiere migraciones.
 
 ```mermaid
 flowchart LR
   Panel[Audio: Regalos] -->|MP3 de Mis audios| Rules[Reglas por cuenta]
   Rules -->|Fuente privada y URLs temporales| Player[Reproductor compartido]
-  TikTok[Regalo de TikTok] --> Normalize[Final de racha y deduplicación]
+  TikTok[Regalo de TikTok] --> Normalize[Incrementos y deduplicación compartidos]
   Normalize -->|audio-live-gift| Player
   Test[Probar en la fuente] -->|audio-gift de prueba| Player
 ```

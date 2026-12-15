@@ -8,7 +8,7 @@ import { createAccountController } from '../src/live/account-controller.mjs';
 import { createSessionRegistry } from '../src/live/session-registry.mjs';
 import { FakeConnector } from './helpers.mjs';
 
-test('Regalos: una racha terminada publica un único audio y no conserva sonidos sin fuente', async () => {
+test('Regalos: publica solo incrementos nuevos del combo y no conserva sonidos sin fuente', async () => {
   const provider = new EventEmitter();
   provider.connect = async () => ({ roomId: '42', roomInfo: { owner: { id: '10' } } });
   provider.disconnect = async () => {};
@@ -31,24 +31,43 @@ test('Regalos: una racha terminada publica un único audio y no conserva sonidos
   await session.connect('streamer');
   const gift = { giftId: '5655', giftType: 1, groupId: '100', user: { id: '20' } };
   provider.emit('gift', { ...gift, repeatCount: 1, repeatEnd: 0 });
-  provider.emit('gift', { ...gift, repeatCount: 20, repeatEnd: 0 });
-  assert.equal(events.filter((event) => event.type === 'audio-live-gift').length, 0);
-  provider.emit('gift', { ...gift, repeatCount: 20, repeatEnd: 1 });
-  provider.emit('gift', { ...gift, repeatCount: 20, repeatEnd: 1 });
+  provider.emit('gift', { ...gift, repeatCount: 3, repeatEnd: 0 });
+  provider.emit('gift', { ...gift, repeatCount: 3, repeatEnd: 0 });
+  provider.emit('gift', { ...gift, repeatCount: 2, repeatEnd: 0 });
+  provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 0 });
+  assert.equal(events.filter((event) => event.type === 'audio-live-gift').length, 3);
+  assert.equal(events.filter((event) => event.type === 'gift').length, 0);
+  provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 1 });
+  provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 1 });
   const audios = events.filter((event) => event.type === 'audio-live-gift');
-  assert.equal(audios.length, 1);
+  assert.deepEqual(
+    audios.map((event) => event.count),
+    [1, 2, 5],
+  );
   assert.equal(audios[0].giftId, '5655');
   assert.deepEqual(audios[0].audience, {
     moderator: false,
     subscriber: false,
     fanLevel: 0,
   });
-  assert.match(audios[0].deliveryId, /streak:20:5655:100$/);
-  assert.equal(events.find((event) => event.type === 'gift').count, 20);
+  assert.match(audios[0].deliveryId, /streak:20:5655:100:1$/);
+  assert.equal(new Set(audios.map((event) => event.streakId)).size, 1);
+  assert.equal(new Set(audios.map((event) => event.deliveryId)).size, 3);
+  assert.equal(events.find((event) => event.type === 'gift').count, 8);
   audioReady = false;
   provider.emit('gift', { ...gift, groupId: '101', repeatCount: 1, repeatEnd: 1 });
   audioReady = true;
-  assert.equal(events.filter((event) => event.type === 'audio-live-gift').length, 1);
+  provider.emit('gift', { ...gift, groupId: '101', repeatCount: 1, repeatEnd: 1 });
+  assert.equal(events.filter((event) => event.type === 'audio-live-gift').length, 3);
+  await session.disconnect();
+  provider.emit('gift', { ...gift, groupId: '102', repeatCount: 8, repeatEnd: 1 });
+  assert.equal(events.filter((event) => event.type === 'audio-live-gift').length, 3);
+  await session.connect('streamer');
+  provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 1 });
+  const reconnected = events.filter((event) => event.type === 'audio-live-gift');
+  assert.equal(reconnected.length, 4);
+  assert.equal(reconnected.at(-1).count, 8);
+  assert.notEqual(reconnected.at(-1).streakId, audios[0].streakId);
   await session.disconnect();
 });
 

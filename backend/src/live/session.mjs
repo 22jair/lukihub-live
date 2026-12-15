@@ -295,12 +295,13 @@ class LiveSession {
 
   #createEventHandlers(attempt) {
     return {
-      gift: (event, audience) => this.#publishGift(attempt, event, audience),
-      fortuneGift: (event) => {
+      gift: (event) => {
         if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
-          this.#fortune.enqueue(event);
+          this.#publish(event);
         }
       },
+      giftIncrement: (event, audience) =>
+        this.#publishGiftIncrement(attempt, event, audience),
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
       wantsChat: () => this.#hasChatSource() || this.#hasAudioSource(),
@@ -311,14 +312,16 @@ class LiveSession {
     };
   }
 
-  #publishGift(attempt, event, audience) {
+  #publishGiftIncrement(attempt, event, audience) {
     if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
-      this.#publish(event);
+      this.#fortune.enqueue(event);
       if (this.#hasAudioSource() && this.#status.state === 'connected') {
         this.#publish({
           type: 'audio-live-gift',
           giftId: event.giftId,
+          count: event.count,
           deliveryId: `${attempt.id}:${event.id}`,
+          ...(event.streakId ? { streakId: `${attempt.id}:${event.streakId}` } : {}),
           audience: scopeViewerAudience(audience, attempt.creatorId),
         });
       }

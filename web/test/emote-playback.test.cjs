@@ -183,6 +183,211 @@ test('La fuente carga y reproduce reglas de regalos sin exigir reglas de sticker
   assert.deepEqual(played, ['blob:rose.mp3', 'blob:rose.mp3']);
 });
 
+test('Un combo de ocho rosas reproduce ocho sonidos desde el conector hasta la fuente', async (t) => {
+  const { EventEmitter } = require('node:events');
+  const { createTikTokConnectorFactory } =
+    await import('../../backend/src/tiktok/connector.mjs');
+  const { createLiveSession } = await import('../../backend/src/live/session.mjs');
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const cases = [
+    { name: 'cada incremento', counts: [1, 2, 3, 4, 5, 6, 7, 8] },
+    { name: 'saltos en el acumulado', counts: [1, 3, 8] },
+    { name: 'solo el cierre', counts: [] },
+    { name: 'sin identificador de combo', counts: [1, 3, 8], groupId: '0' },
+    { name: 'regalo no acumulativo con cantidad', counts: [], giftType: 2 },
+  ];
+  for (const scenario of cases) {
+    await t.test(scenario.name, async (t) => {
+      const audio = new EventTarget();
+      audio.pause = audio.load = audio.removeAttribute = () => {};
+      const played = [];
+      audio.play = async () => played.push(audio.src);
+      let settingsReads = 0;
+      const source = mountSoundSource(t, {
+        createPlayback,
+        audio,
+        fetch: async () => {
+          settingsReads++;
+          return {
+            ok: true,
+            json: async () => ({
+              session: 'runtime',
+              token: 'token',
+              rules: [],
+              giftRules: [
+                {
+                  giftId: '5655',
+                  path: 'rose.mp3',
+                  enabled: true,
+                  volume: 65,
+                  cooldown: 3,
+                  audience: 'moderators',
+                },
+              ],
+            }),
+          };
+        },
+      });
+      await settle();
+      source.emit({ type: 'audio-source', active: true });
+      await settle();
+      const provider = new EventEmitter();
+      provider.connect = async () => ({
+        roomId: '42',
+        roomInfo: { owner: { id: '10' } },
+      });
+      provider.disconnect = async () => {};
+      const session = createLiveSession({
+        hasAudioSource: () => true,
+        createConnector: createTikTokConnectorFactory({
+          loadSdk: async () => ({
+            TikTokLiveConnection: class {
+              constructor() {
+                return provider;
+              }
+            },
+          }),
+        }),
+      });
+      t.after(() => session.disconnect());
+      const jar = [];
+      session.subscribe((event) => {
+        source.emit(event);
+        if (event.type === 'gift') jar.push(event);
+      });
+      await session.connect('streamer');
+      const gift = {
+        giftId: '5655',
+        giftType: scenario.giftType ?? 1,
+        groupId: scenario.groupId ?? 'combo',
+        msgId: 'final',
+        user: { id: '20' },
+        userIdentity: { isModeratorOfAnchor: true },
+      };
+      for (const count of scenario.counts) {
+        provider.emit('gift', { ...gift, repeatCount: count, repeatEnd: 0 });
+        provider.emit('gift', { ...gift, repeatCount: count, repeatEnd: 0 });
+      }
+      provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 1 });
+      provider.emit('gift', { ...gift, repeatCount: 8, repeatEnd: 1 });
+      provider.emit('gift', { ...gift, repeatCount: 4, repeatEnd: 0 });
+      await settle();
+      for (let index = 0; index < 8; index++) {
+        assert.equal(played.length, index + 1);
+        audio.dispatchEvent(new Event('ended'));
+        await settle();
+      }
+      assert.deepEqual(played, Array(8).fill('blob:rose.mp3'));
+      assert.equal(jar.length, 1);
+      assert.equal(jar[0].count, 8);
+      assert.equal(settingsReads, 2, 'No se consulta configuración por cada rosa');
+      assert.equal(source.sockets.length, 1, 'El combo utiliza un solo WebSocket');
+    });
+  }
+});
+
+test('Regalos: el combo aceptado continúa durante la espera y los combos nuevos la respetan', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  let time = 0;
+  const playback = createPlayback({
+    audio,
+    resolveClip: async (path) => path,
+    onState() {},
+    now: () => time,
+  });
+  t.after(() => playback.stop());
+  playback.setRules(
+    [],
+    [
+      {
+        giftId: '5655',
+        path: 'rose.mp3',
+        enabled: true,
+        volume: 65,
+        cooldown: 3,
+        audience: 'moderators',
+      },
+    ],
+  );
+  const gift = { giftId: '5655', audience: { moderator: true } };
+  assert.equal(playback.enqueue({ ...gift, streakId: 'a', deliveryId: 'a:1' }), 'queued');
+  time = 100;
+  assert.equal(
+    playback.enqueue({ ...gift, streakId: 'a', deliveryId: 'a:3', count: 2 }),
+    'queued',
+  );
+  assert.equal(
+    playback.enqueue({ ...gift, streakId: 'a', deliveryId: 'a:3', count: 2 }),
+    'duplicate',
+  );
+  assert.equal(
+    playback.enqueue({ ...gift, streakId: 'b', deliveryId: 'b:1' }),
+    'cooldown',
+  );
+  assert.equal(
+    playback.enqueue({ ...gift, streakId: 'a', deliveryId: 'a:4', audience: {} }),
+    'restricted',
+  );
+  time = 3100;
+  assert.equal(playback.enqueue({ ...gift, streakId: 'b', deliveryId: 'b:1' }), 'queued');
+  playback.enqueuePreview('voice.mp3');
+  await settle();
+  for (let index = 0; index < 5; index++) {
+    audio.dispatchEvent(new Event('ended'));
+    await settle();
+  }
+  assert.deepEqual(played, ['rose.mp3', 'rose.mp3', 'rose.mp3', 'rose.mp3', 'voice.mp3']);
+});
+
+test('Regalos: una cantidad grande respeta el límite compartido sin duplicar el lote parcial', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  const playback = createPlayback({
+    audio,
+    resolveClip: async (path) => path,
+    onState() {},
+  });
+  t.after(() => playback.stop());
+  playback.setRules(
+    [],
+    [
+      {
+        giftId: '5655',
+        path: 'rose.mp3',
+        enabled: true,
+        volume: 65,
+        cooldown: 0,
+        audience: 'public',
+      },
+    ],
+  );
+  playback.enqueuePreview('voice.mp3');
+  const gift = { giftId: '5655', deliveryId: 'batch', count: 10000 };
+  assert.equal(playback.enqueue(gift), 'partial');
+  assert.equal(playback.enqueue(gift), 'duplicate');
+  assert.equal(playback.enqueue({ ...gift, deliveryId: 'next' }), 'full');
+  for (const count of [0, -1, 1.5, '8', Infinity, 10001]) {
+    assert.equal(playback.enqueue({ ...gift, deliveryId: 'invalid', count }), 'invalid');
+  }
+  await settle();
+  for (let index = 0; index < 51; index++) {
+    audio.dispatchEvent(new Event('ended'));
+    await settle();
+  }
+  assert.deepEqual(played, ['voice.mp3', ...Array(50).fill('rose.mp3')]);
+  assert.equal(playback.enqueue({ ...gift, deliveryId: 'next', count: 1 }), 'queued');
+  playback.stop();
+  await settle();
+  assert.equal(played.length, 51, 'Cancelar no reproduce el siguiente clip pendiente');
+});
+
 function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
   const elements = new Map();
   const debug = {
