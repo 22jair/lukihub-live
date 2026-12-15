@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   studioAudio,
   studioAudioReader,
+  studioAudioLibrary,
   studioAudioStickers,
   studioAudioVoices,
 } from '../studio/routes';
@@ -13,6 +14,7 @@ import styles from './audio-workspace.module.css';
 
 const sections = [
   { href: studioAudio, label: 'Fuente de audio' },
+  { href: studioAudioLibrary, label: 'Mis audios' },
   { href: studioAudioStickers, label: 'Stickers' },
   { href: studioAudioVoices, label: 'Voces del chat' },
   { href: studioAudioReader, label: 'Lectura en esta PC' },

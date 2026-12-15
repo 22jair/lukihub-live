@@ -9,6 +9,7 @@ import { AudioSourceCard } from '../../../features/audio/audio-source-card';
 import { getStudioAccess } from '../../../features/studio/access';
 import {
   studioAudio,
+  studioAudioLibrary,
   studioAudioStickers,
   studioAudioVoices,
 } from '../../../features/studio/routes';
@@ -36,6 +37,10 @@ export default async function AudioSourcePage() {
       </header>
       {link ? <AudioSourceCard sourceUrl={link} /> : <p role="alert">{message}</p>}
       <div className={styles.cards} style={{ marginTop: 20 }}>
+        <Link className={styles.cardLink} href={studioAudioLibrary}>
+          <h2>Mis audios</h2>
+          <p>Sube y escucha tus MP3 en una biblioteca compartida.</p>
+        </Link>
         <Link className={styles.cardLink} href={studioAudioStickers}>
           <h2>Configurar stickers</h2>
           <p>Asigna tus MP3 y define quién puede activar cada sonido.</p>

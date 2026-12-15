@@ -1,3 +1,5 @@
+import { getAudioAssets } from '../../../features/audio-library/repository';
+import { readAudioForm } from '../../../features/audio-library/read-form';
 import {
   isAudience,
   parseAudienceRule,
@@ -9,11 +11,7 @@ import type { LiveAccount } from '../../../features/live/backend-control';
 import { ensureLiveRuntime } from '../../../features/live/runtime';
 import { isLinkId } from '../../../features/live/links';
 import { getLiveAccess } from '../../../features/live/lifecycle';
-import {
-  MAX_AUDIO_BYTES,
-  readEmoteKey,
-  readRemovableEmotes,
-} from '../../../features/emote-sounds/model';
+import { readEmoteKey, readRemovableEmotes } from '../../../features/emote-sounds/model';
 import type { DetectedEmote } from '../../../features/emote-sounds/model';
 import {
   deleteSoundRule,
@@ -75,7 +73,6 @@ function panelSettings(
 }
 
 const headers = { 'Cache-Control': 'private, no-store' };
-const maxFormBytes = MAX_AUDIO_BYTES + 8_192;
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers });
@@ -90,33 +87,6 @@ function failure(error: unknown) {
     },
     503,
   );
-}
-
-async function readForm(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader || !request.headers.get('content-type')?.startsWith('multipart/form-data;'))
-    throw new SoundInputError('Formato de formulario inválido.');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxFormBytes) {
-        await reader.cancel();
-        throw new SoundInputError('Selecciona un MP3 de hasta 2 MB.');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return new Response(Buffer.concat(chunks), { headers: request.headers })
-    .formData()
-    .catch(() => {
-      throw new SoundInputError('Formulario inválido.');
-    });
 }
 
 function readSetting(value: FormDataEntryValue | null, max: number) {
@@ -157,9 +127,13 @@ export async function GET(request: Request) {
       createServerAuthClient(),
     ]);
     const observed = syncId ? (state.observed as DetectedEmote[]) : [];
-    const settings = await panelSettings(client, access.user.id, observed);
+    const [settings, assets] = await Promise.all([
+      panelSettings(client, access.user.id, observed),
+      getAudioAssets(client, access.user.id),
+    ]);
     return json({
       ...settings,
+      assets,
       status: state.status,
       creatorIdentified: state.creatorIdentified,
       audioReady: state.audioReady,
@@ -211,7 +185,7 @@ export async function POST(request: Request) {
   if (access.status !== 'active') return json({ error: 'Inicia sesión de nuevo.' }, 401);
 
   try {
-    const form = await readForm(request);
+    const form = await readAudioForm(request);
     const action = form.get('action');
     if (action === 'initialize') {
       await ensureLiveRuntime(access.account, request.signal);

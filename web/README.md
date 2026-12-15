@@ -6,7 +6,7 @@ Next.js App Router renderiza catálogo, login y panel. React controla formulario
 
 La [guía de integración de voces](../docs/voice-integration.md) explica el catálogo, los adaptadores de proveedores, el uso desde el panel y el LIVE, las audiencias y la migración necesaria. Incluye diagramas de arquitectura y secuencia, además de los pasos para agregar voces y proveedores.
 
-La [guía de Audio del estudio](../docs/audio-workspace.md) explica la fuente compartida y las cuatro vistas de configuración.
+La [guía de Audio del estudio](../docs/audio-workspace.md) explica la fuente compartida y las cinco vistas de configuración, incluida la biblioteca independiente Mis audios.
 
 En la portada pública, “Sonidos de emotes” explica el recorrido: subir un MP3, asociarlo a un sticker y reproducirlo cuando llegue al chat de LIVE. Su botón lleva a la configuración del estudio. El ejemplo visual de la portada no reproduce audio ni necesita una sesión.
 

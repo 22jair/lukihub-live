@@ -43,6 +43,8 @@ test('Mis stickers muestra el MP3 de cada regla y espera que el usuario abra el 
     /Asignar audio/,
   );
   assert.doesNotMatch(html, /data-selected="true"|Guardar sonido/);
+  assert.doesNotMatch(html, /Biblioteca de audios|type="file"/);
+  assert.match(html, /href="\/panel\/audio\/mis-audios"/);
 });
 
 test('El editor marca las audiencias guardadas y Público desactiva las demás', () => {

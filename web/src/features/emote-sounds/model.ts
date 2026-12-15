@@ -5,8 +5,8 @@ import {
 } from '../../../public/shared/live-audience.mjs';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
 
-export const AUDIO_BUCKET = 'live-emote-audio';
-export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+export { AUDIO_BUCKET, MAX_AUDIO_BYTES } from '../audio-library/model';
+export type { AudioAsset } from '../audio-library/model';
 export const MAX_STICKERS_PER_REMOVAL = 1500;
 export const DEMO_EMOTE = { creatorId: 'demo', id: 'demo', username: '', image: '' };
 
@@ -27,11 +27,6 @@ export interface DetectedEmote {
   id: string;
   username: string;
   image: string;
-}
-
-export interface AudioAsset {
-  path: string;
-  fileName: string;
 }
 
 export interface SoundRule extends AudienceRule {
