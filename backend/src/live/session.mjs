@@ -11,6 +11,7 @@ import { DEMO_EMOTE, EmoteSession } from '../emotes/emote-session.mjs';
 import { scopeViewerAudience } from '../tiktok/viewer-audience.mjs';
 
 const EMOTE_SYNC_LEASE_MS = 25_000;
+const MAX_CONNECTING_GIFT_AUDIO = 50;
 
 function parseUsername(input) {
   const username = String(input ?? '')
@@ -33,6 +34,7 @@ function createConnectionAttempt(username) {
     connector: null,
     unsubscribe: null,
     closing: null,
+    pendingGiftAudio: [],
   };
 }
 
@@ -290,6 +292,10 @@ class LiveSession {
       attempt.creatorId = room?.creatorId;
       attempt.roomId = room?.roomId;
       this.#setStatus('connected', attempt.username);
+      const pending = attempt.pendingGiftAudio.splice(0);
+      for (const { event, audience } of pending) {
+        this.#publishGiftAudio(attempt, event, audience);
+      }
     }
   }
 
@@ -313,19 +319,45 @@ class LiveSession {
   }
 
   #publishGiftIncrement(attempt, event, audience) {
-    if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
-      this.#fortune.enqueue(event);
-      if (this.#hasAudioSource() && this.#status.state === 'connected') {
-        this.#publish({
-          type: 'audio-live-gift',
-          giftId: event.giftId,
-          count: event.count,
-          deliveryId: `${attempt.id}:${event.id}`,
-          ...(event.streakId ? { streakId: `${attempt.id}:${event.streakId}` } : {}),
-          audience: scopeViewerAudience(audience, attempt.creatorId),
-        });
-      }
+    if (!this.#isCurrentAttempt(attempt) || attempt.finished) {
+      return;
     }
+
+    this.#fortune.enqueue(event);
+    if (!this.#hasAudioSource()) {
+      return;
+    }
+
+    if (this.#status.state === 'connecting') {
+      if (attempt.pendingGiftAudio.length < MAX_CONNECTING_GIFT_AUDIO) {
+        attempt.pendingGiftAudio.push({ event, audience });
+      } else {
+        console.warn('La cola provisional de audio de regalos está llena.');
+      }
+      return;
+    }
+
+    this.#publishGiftAudio(attempt, event, audience);
+  }
+
+  #publishGiftAudio(attempt, event, audience) {
+    if (
+      !this.#isCurrentAttempt(attempt) ||
+      attempt.finished ||
+      !this.#hasAudioSource() ||
+      this.#status.state !== 'connected'
+    ) {
+      return;
+    }
+
+    this.#publish({
+      type: 'audio-live-gift',
+      giftId: event.giftId,
+      count: event.count,
+      deliveryId: `${attempt.id}:${event.id}`,
+      ...(event.streakId ? { streakId: `${attempt.id}:${event.streakId}` } : {}),
+      audience: scopeViewerAudience(audience, attempt.creatorId),
+    });
   }
 
   #publishChat(attempt, { roomId, audience, event }) {
@@ -410,6 +442,7 @@ class LiveSession {
     }
 
     attempt.finished = true;
+    attempt.pendingGiftAudio.length = 0;
     this.#setStatus(state, attempt.username);
     if (state === 'ended') {
       Promise.resolve(this.#onEnded(attempt.id)).catch((error) =>
@@ -448,6 +481,7 @@ class LiveSession {
       return Promise.resolve();
     }
 
+    attempt.pendingGiftAudio.length = 0;
     attempt.unsubscribe?.();
     attempt.unsubscribe = null;
 
