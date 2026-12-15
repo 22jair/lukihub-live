@@ -114,11 +114,11 @@ export function GiftSoundForm({
               />
             </label>
             <label className={styles.cooldownLabel}>
-              Espera entre sonidos
+              Espera entre combos
               <span className={styles.numberInput}>
                 <input
                   type="number"
-                  aria-label="Espera entre sonidos en segundos"
+                  aria-label="Espera entre combos en segundos"
                   name="cooldown"
                   min="0"
                   max="30"
@@ -130,7 +130,10 @@ export function GiftSoundForm({
             </label>
           </div>
           <p className={styles.hint}>
-            Una reproducción al terminar la racha · Hasta 8 segundos por sonido.
+            Una reproducción por cada regalo del combo, en orden. La espera no descarta
+            regalos del mismo combo. Usa 0 segundos para escuchar también envíos
+            independientes seguidos. Hasta 8 segundos por sonido y 50 pendientes; si la
+            cola se llena, se descartan los nuevos sonidos.
           </p>
         </section>
         <section className={styles.formSection} aria-label="Audiencia del sonido">

@@ -4,6 +4,7 @@ const MAX_PENDING = 50;
 const MAX_LOAD_MS = 30000;
 const MAX_CLIP_MS = 8000;
 const MAX_RECENT_DELIVERIES = 512;
+const MAX_GIFT_COUNT = 10000;
 
 export function createPlayback({
   audio,
@@ -17,6 +18,7 @@ export function createPlayback({
   let rules = new Map();
   const lastPlayed = new Map();
   const recentDeliveries = new Set();
+  const acceptedStreaks = new Set();
   const queue = [];
   let playing;
   let retry;
@@ -39,6 +41,7 @@ export function createPlayback({
   }
 
   function stop() {
+    acceptedStreaks.clear();
     discardPending('cancelled');
     track(retry?.clip, 'playback', 'cancelled');
     if (retry?.clip.prepared)
@@ -63,9 +66,31 @@ export function createPlayback({
     }
   }
 
-  function enqueue({ creatorId, ids, giftId, test, audience, deliveryId }) {
+  function remember(set, value) {
+    set.delete(value);
+    set.add(value);
+    if (set.size > MAX_RECENT_DELIVERIES) set.delete(set.values().next().value);
+  }
+
+  function enqueue({
+    creatorId,
+    ids,
+    giftId,
+    count = 1,
+    streakId,
+    test,
+    audience,
+    deliveryId,
+  }) {
     const delivery = deliveryId && `${giftId ? 'gift' : creatorId}:${deliveryId}`;
     if (delivery && recentDeliveries.has(delivery)) return 'duplicate';
+    const repetitions = giftId && !test ? count : 1;
+    if (
+      !Number.isSafeInteger(repetitions) ||
+      repetitions < 1 ||
+      repetitions > MAX_GIFT_COUNT
+    )
+      return 'invalid';
     const keys = giftId ? [`gift:${giftId}`] : ids.map((id) => `${creatorId}:${id}`);
     const matches = keys.map((key) => rules.get(key)).filter(Boolean);
     if (!matches.length) return 'unassigned';
@@ -78,17 +103,22 @@ export function createPlayback({
     const rule = allowed.find((candidate) => candidate.volume > 0);
     if (!rule) return 'muted';
     const key = ruleKey(rule);
+    const streak = giftId && streakId && `${giftId}:${streakId}`;
+    const continuingStreak = streak && acceptedStreaks.has(streak);
     const started = now();
-    if (!test && started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000)
+    if (
+      !test &&
+      !continuingStreak &&
+      started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000
+    )
       return 'cooldown';
-    if (!add({ rule })) return 'full';
+    let queued = 0;
+    while (queued < repetitions && add({ rule })) queued++;
+    if (!queued) return 'full';
     if (!test) lastPlayed.set(key, started);
-    if (delivery) {
-      recentDeliveries.add(delivery);
-      if (recentDeliveries.size > MAX_RECENT_DELIVERIES)
-        recentDeliveries.delete(recentDeliveries.values().next().value);
-    }
-    return 'queued';
+    if (delivery) remember(recentDeliveries, delivery);
+    if (streak && !test) remember(acceptedStreaks, streak);
+    return queued < repetitions ? 'partial' : 'queued';
   }
 
   function next() {

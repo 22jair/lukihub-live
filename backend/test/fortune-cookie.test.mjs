@@ -312,14 +312,14 @@ test(
         socket.on('message', handler);
       });
     const next = wait(source.socket, (state) => state.pending === 6);
-    handlers.fortuneGift({
+    handlers.giftIncrement({
       giftId: '5879',
       name: 'Doughnut',
       user: 'Pepito',
       count: 5,
       id: 'a',
     });
-    handlers.fortuneGift({
+    handlers.giftIncrement({
       giftId: '5879',
       name: 'Doughnut',
       user: 'Ana',

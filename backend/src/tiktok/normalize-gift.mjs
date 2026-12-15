@@ -159,7 +159,7 @@ function rememberGift(seen, identity, time, count) {
   seen.set(identity, { time, count });
 }
 
-/** La jarra cuenta rachas completas; la galleta puede consumir sus incrementos. */
+/** La jarra cuenta rachas completas; audio y galleta consumen sus incrementos. */
 export function createGiftNormalizer({ now = Date.now, incremental = false } = {}) {
   const seen = new Map();
 
@@ -179,7 +179,12 @@ export function createGiftNormalizer({ now = Date.now, incremental = false } = {
         return null;
       }
       rememberGift(seen, gift.id, time, gift.count);
-      return { ...gift, id: `${gift.id}:${gift.count}`, count: delta };
+      return {
+        ...gift,
+        id: `${gift.id}:${gift.count}`,
+        streakId: gift.id,
+        count: delta,
+      };
     }
     if (seen.has(gift.id)) {
       return null;
