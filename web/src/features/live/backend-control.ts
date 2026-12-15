@@ -19,7 +19,7 @@ export class LiveControlError extends Error {
 
 export async function controlBackend(
   action: string,
-  account: LiveAccount,
+  account: LiveAccount | null,
   username?: string,
   signal?: AbortSignal,
   payload?: Record<string, unknown>,
@@ -40,11 +40,11 @@ export async function controlBackend(
   const body = {
     action,
     account: {
-      userId: account.userId,
-      sessionId: account.sessionId,
-      version: account.version,
+      userId: account?.userId,
+      sessionId: account?.sessionId,
+      version: account?.version,
     },
-    ...(account.previousSessionId
+    ...(account?.previousSessionId
       ? { previousSessionId: account.previousSessionId }
       : {}),
     ...(username !== undefined ? { username } : {}),

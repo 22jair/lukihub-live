@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createTikTokConnectorFactory } from '../src/tiktok/connector.mjs';
+import { FortuneQueue } from '../../web/public/overlays/fortune-cookie/queue.mjs';
+import catalog from '../../web/src/features/gifts/data/catalog.json' with { type: 'json' };
 
 function sdkFixture(modern, { state, webClient } = {}) {
   let provider;
@@ -14,6 +16,9 @@ function sdkFixture(modern, { state, webClient } = {}) {
       provider = this;
     }
     async connect() {
+      if (this.options.enableExtendedGiftInfo) {
+        this.availableGifts = await this.fetchAvailableGifts();
+      }
       this.emit(modern ? 'rawGift' : 'gift', {
         giftId: '5',
         giftType: 2,
@@ -66,6 +71,7 @@ for (const modern of [true, false]) {
     await connector.connect();
     assert.equal(fixture.provider.username, 'ari');
     assert.equal(fixture.provider.options.processInitialData, false);
+    assert.equal(fixture.provider.options.enableExtendedGiftInfo, false);
     assert.equal(fixture.provider.options.signApiKey, 'private');
     assert.equal(gifts[0].type, 'gift');
     assert.equal(gifts[0].count, 1);
@@ -196,5 +202,70 @@ test('Conector: omite la lectura de emotes mientras nadie los necesita', async (
   fixture.provider.emit('chat', chat);
   assert.equal(reads, 1);
   assert.deepEqual(received[0].emotes, [{ id: '12', image: '' }]);
+  await connector.disconnect();
+});
+
+test('Conector: cinco Doughnut sin nombre y otros dos se encolan sin consultar un catálogo remoto', async () => {
+  const doughnut = catalog.gifts.find((gift) => gift.name === 'Doughnut');
+  assert.equal(doughnut.id, '5879');
+  assert.equal(doughnut.coins, 30);
+  const queue = new FortuneQueue();
+  queue.configure({
+    theme: 'classic',
+    categories: ['amor'],
+    gift: { id: doughnut.id, name: doughnut.name },
+  });
+  const fixture = sdkFixture(true);
+  const connector = await createTikTokConnectorFactory({
+    loadSdk: async () => fixture.sdk,
+  })('ari');
+  let catalogCalls = 0;
+  fixture.provider.fetchAvailableGifts = async () => {
+    catalogCalls++;
+    throw new Error('El LIVE no debe consultar el catálogo remoto');
+  };
+  const completed = [];
+  connector.subscribe({
+    fortuneGift: (gift) => queue.enqueue(gift),
+    gift: (gift) => completed.push(gift),
+  });
+  const combo = {
+    giftId: Number(doughnut.id),
+    giftType: 1,
+    groupId: 'first',
+    user: { uniqueId: 'Pepito' },
+  };
+  const send = (repeatCount, repeatEnd = false) =>
+    fixture.provider.emit('rawGift', { ...combo, repeatCount, repeatEnd });
+  const connect = fixture.provider.connect.bind(fixture.provider);
+  fixture.provider.connect = async () => {
+    const state = await connect();
+    for (const count of [1, 2, 5, 5, 3]) {
+      send(count);
+    }
+    send(5, true);
+    assert.equal(
+      queue.state.pending,
+      5,
+      'Cuenta desde el primer evento, antes de completar connect',
+    );
+    return state;
+  };
+  await connector.connect();
+  send(5, true);
+  assert.equal(queue.state.pending, 5, 'El cierre repetido no vuelve a sumar');
+  fixture.provider.emit('rawGift', {
+    ...combo,
+    groupId: 'second',
+    user: { uniqueId: 'Ana' },
+    repeatCount: 2,
+    repeatEnd: true,
+  });
+  assert.equal(queue.state.pending, 7);
+  assert.deepEqual(
+    completed.filter((gift) => gift.giftId === doughnut.id).map((gift) => gift.count),
+    [5, 2],
+  );
+  assert.equal(catalogCalls, 0);
   await connector.disconnect();
 });

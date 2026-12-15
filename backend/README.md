@@ -39,12 +39,14 @@ Los errores del proveedor devuelven un mensaje genérico; sus detalles no se exp
 1. Next autoriza el login y publica su runtime mediante bind_live_runtime.
 2. Una orden connect firmada solicita al controlador conectar esa cuenta. El controlador comparte un runtime entre pestañas del mismo login.
 3. La sesión crea el adaptador, se suscribe a sus eventos y después conecta.
-4. El normalizador espera el final de una racha y evita duplicar regalos.
+4. La jarra recibe rachas completas; la galleta consume incrementos nuevos de los combos identificados. Ambos caminos deduplican eventos.
 5. El registro etiqueta el evento con el runtime; el gateway solo lo entrega a sus lectores.
 
 Si otro login reemplaza la cuenta, se elimina la suscripción anterior antes de esperar al proveedor y se cierran los lectores con 4401. Un resultado tardío no puede reactivar el runtime ni entregar regalos. Cerrar desde un login antiguo no puede detener una versión nueva.
 
-El evento interno gift contiene id, user, giftId, count, name e imageUrl opcional. Se admiten hasta 10000 regalos por paquete; las imágenes deben usar HTTPS sin credenciales y tener como máximo 4096 caracteres. Se reconocen variantes del SDK y extendedGiftInfo si ya viene incluido. enableExtendedGiftInfo sigue en false para evitar una consulta adicional al catálogo. La fuente descarga las imágenes; Node no las sirve como proxy.
+El evento interno gift contiene id, user, giftId, count, name e imageUrl opcional. Se admiten hasta 10000 regalos por paquete; las imágenes deben usar HTTPS sin credenciales y tener como máximo 4096 caracteres. La jarra valida y utiliza esas imágenes; el normalizador incremental de la galleta no las extrae. Las deduplicaciones son independientes. La fuente descarga las imágenes; Node no las sirve como proxy.
+
+`enableExtendedGiftInfo` permanece en `false`; el backend no consulta el catálogo remoto. El panel elige el regalo desde el catálogo local compartido con `/panel/regalos` y guarda ID/nombre (Doughnut: `5879`, 30 monedas). La galleta acepta ese ID aunque el evento no tenga nombre, o una coincidencia por nombre como alternativa. Los normalizadores saltan nombres vacíos o con solo espacios y conservan su orden de prioridad. Los combos sin nombre se contabilizan desde el primer evento, sin esperar metadatos ni crear otra cola. Los errores del proveedor se notifican normalmente. No hay consultas ni conexiones adicionales a TikTok por regalo.
 
 ## Memoria y transporte
 
@@ -71,3 +73,20 @@ Las variables están en .env.example. El servidor escucha en 127.0.0.1:4100; WEB
 Las reglas de formato están en AGENTS.md y .prettierrc.json. Se usan dos espacios, llaves, una sentencia por línea y separación entre validación, preparación y efectos.
 
 Las pruebas usan proveedores y transportes controlados. Verifican reemplazo, logout, resultados tardíos, aislamiento, firmas y ausencia de replay. No sustituyen Google, TikTok o LIVE Studio reales. El flujo completo y los fallos parciales están en [../docs/live-session-control.md](../docs/live-session-control.md).
+
+## Galleta de la suerte
+
+La [guía de la galleta](../docs/fortune-cookie.md) describe la activación por
+regalo del catálogo local, el canal `fortune` y la cola en memoria por cuenta.
+La galleta consume incrementos nuevos de combos identificados; la jarra sigue
+recibiendo combos completos. Ambas reutilizan el mismo proveedor de TikTok.
+
+Las acciones firmadas `fortune-settings` y `fortune-source` cargan la regla.
+El canal `fortune`
+solo recibe su estado y no entrega regalos de jarra, audio o chat. La fuente
+recibe una instantánea al abrirse y conserva 20 segundos de lectura por turno.
+
+Cerrar todas las fuentes pausa la cola. Los pendientes sobreviven a recargas
+y cambios de login mientras viva el proceso Node; reiniciarlo los elimina.
+Un runtime que captura regalos de la galleta o conserva pendientes no expira
+por ausencia de lectores. No se añaden escrituras a BD por donita.

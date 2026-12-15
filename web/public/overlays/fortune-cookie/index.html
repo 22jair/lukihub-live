@@ -4,67 +4,75 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Galleta de la suerte · LukiHub Live</title>
+    <meta name="referrer" content="no-referrer" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="fortune-preview">
-    <main
-      class="fortune-scene"
-      data-phase="revealed"
-      data-theme="classic"
-      aria-label="Galleta de la suerte"
-    >
-      <header class="fortune-heading">
-        <span>✧</span>
-        <p>UN PEDACITO DE DESTINO</p>
-      </header>
-      <div class="fortune-cookie" aria-hidden="true">
-        <div class="fortune-half fortune-left">
-          <img
-            src="cookie-classic.webp"
-            width="640"
-            height="427"
-            alt=""
-            decoding="async"
-            draggable="false"
-          />
-        </div>
-        <div class="fortune-half fortune-right">
-          <img
-            src="cookie-classic.webp"
-            width="640"
-            height="427"
-            alt=""
-            decoding="async"
-            draggable="false"
-          />
-        </div>
-      </div>
-      <article class="fortune-paper">
-        <p class="fortune-category">Buena suerte</p>
-        <div class="fortune-person">
-          <span class="fortune-avatar" aria-hidden="true"
-            ><img
-              src="../../images/default-avatar.webp"
-              width="36"
-              height="36"
+    <section class="fortune-card fortune-source-card" data-theme="classic" hidden>
+      <main
+        hidden
+        class="fortune-scene"
+        data-phase="idle"
+        data-theme="classic"
+        aria-label="Galleta de la suerte"
+      >
+        <div class="fortune-christmas-decor" aria-hidden="true" hidden></div>
+        <header class="fortune-heading">
+          <h2>Galleta de la suerte</h2>
+        </header>
+        <div class="fortune-cookie" aria-hidden="true">
+          <div class="fortune-slip"></div>
+          <div class="fortune-half fortune-left">
+            <img
+              src="cookie-classic.webp"
+              width="640"
+              height="427"
               alt=""
               decoding="async"
-          /></span>
-          <div class="fortune-person-name">
-            <p class="fortune-for">Una predicción para</p>
-            <h1 class="fortune-recipient">Tu comunidad</h1>
+              draggable="false"
+            />
+          </div>
+          <div class="fortune-half fortune-right">
+            <img
+              src="cookie-classic.webp"
+              width="640"
+              height="427"
+              alt=""
+              decoding="async"
+              draggable="false"
+            />
           </div>
         </div>
-        <p class="fortune-message"></p>
-        <div class="fortune-signature">
-          <span aria-hidden="true">✧</span><span>Lo mejor está por venir</span>
-        </div>
-      </article>
-      <footer class="fortune-footer">
-        <p>Una galletita, una nueva posibilidad</p>
-        <span>GALLETITA DE LA SUERTE</span>
-      </footer>
-    </main>
+        <article class="fortune-paper" hidden>
+          <p class="fortune-category">Buena suerte</p>
+          <div class="fortune-person">
+            <span class="fortune-avatar" aria-hidden="true"
+              ><img
+                src="../../images/default-avatar.webp"
+                width="36"
+                height="36"
+                alt=""
+                decoding="async"
+            /></span>
+            <div class="fortune-person-name">
+              <h1 class="fortune-recipient">Tu comunidad</h1>
+            </div>
+          </div>
+          <p class="fortune-message"></p>
+          <div
+            class="fortune-timer"
+            role="progressbar"
+            aria-label="Tiempo de la predicción"
+            aria-valuemin="0"
+            aria-valuemax="20"
+            hidden
+          >
+            <span></span>
+          </div>
+        </article>
+      </main>
+    </section>
+    <p id="fortune-error" role="alert" hidden></p>
     <script type="module" src="source.mjs"></script>
   </body>
 </html>

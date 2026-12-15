@@ -20,6 +20,8 @@ const actions = new Set([
   'emote-simulate',
   'emote-test',
   'voice-preview',
+  'fortune-source',
+  'fortune-settings',
 ]);
 
 function expired() {
@@ -59,6 +61,11 @@ class AccountController {
   async execute({ action, account, username, previousSessionId, payload }) {
     if (!actions.has(action)) {
       throw new RequestError('Accion no encontrada.', 404);
+    }
+    if (action === 'fortune-source') {
+      const { session } = this.#sessions.authorizeView(payload?.session, payload?.token);
+      session.fortune.configure(payload.settings, payload.revision);
+      return { ready: true };
     }
     validateAccount(account);
     if (previousSessionId != null && !uuid.test(previousSessionId)) {
@@ -108,6 +115,10 @@ class AccountController {
       }
       session.setChatAudience(rule, revision, voiceRules);
       return { id: credentials.id, chatToken };
+    }
+    if (action === 'fortune-settings') {
+      session.fortune.configure(payload?.settings, payload?.revision);
+      return { ready: true };
     }
     if (action === 'connect') {
       await session.connect(username);
@@ -210,6 +221,7 @@ class AccountController {
       sessionId: account.sessionId,
       version: account.version,
       credentials: null,
+      fortune: previous?.fortune ?? null,
     };
     this.#accounts.set(account.userId, current);
     const retired = new Set(
@@ -249,6 +261,15 @@ class AccountController {
       }
     }
     current.credentials = this.#sessions.create();
+    const { session } = this.#sessions.authorizeControl(
+      current.credentials.id,
+      current.credentials.controlToken,
+    );
+    if (current.fortune) {
+      session.attachFortune(current.fortune);
+    } else {
+      current.fortune = session.fortune;
+    }
     return current.credentials;
   }
 }

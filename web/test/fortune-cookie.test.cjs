@@ -6,7 +6,7 @@ const base = '../public/overlays/fortune-cookie/';
 
 // Ejecuta el componente real: los hooks solo mantienen estado y efectos entre
 // renders; matchMedia y el reloj son los límites del navegador simulados.
-function createFortunePanelHarness(reducedMotion) {
+function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
   const slots = [];
   const listeners = new Set();
   const timers = new Map();
@@ -25,19 +25,27 @@ function createFortunePanelHarness(reducedMotion) {
   let pending;
   let tree;
   let timerId = 0;
+  const browserWindow = {
+    matchMedia(query) {
+      assert.equal(query, '(prefers-reduced-motion: reduce)');
+      return preference;
+    },
+    setTimeout(callback) {
+      if (this !== browserWindow) throw new TypeError('Illegal invocation');
+      timers.set(++timerId, callback);
+      return timerId;
+    },
+    clearTimeout(id) {
+      if (this !== browserWindow) throw new TypeError('Illegal invocation');
+      timers.delete(id);
+    },
+  };
   const { load } = createModuleLoader(
     {
-      window: {
-        matchMedia(query) {
-          assert.equal(query, '(prefers-reduced-motion: reduce)');
-          return preference;
-        },
-      },
-      setTimeout: (callback) => {
-        timers.set(++timerId, callback);
-        return timerId;
-      },
-      clearTimeout: (id) => timers.delete(id),
+      fetch,
+      window: browserWindow,
+      setTimeout: browserWindow.setTimeout,
+      clearTimeout: browserWindow.clearTimeout,
     },
     {
       react: {
@@ -63,7 +71,7 @@ function createFortunePanelHarness(reducedMotion) {
           if (!previous || dependencies.some((value, i) => value !== previous.deps[i])) {
             pending.push(() => {
               previous?.cleanup?.();
-              slots[index] = { deps: dependencies, cleanup: effect() };
+              slots[index] = { deps: dependencies, effect, cleanup: effect() };
             });
           }
         },
@@ -74,7 +82,7 @@ function createFortunePanelHarness(reducedMotion) {
   function render() {
     cursor = 0;
     pending = [];
-    tree = FortunePanel();
+    tree = FortunePanel(props);
     pending.forEach((effect) => effect());
   }
   function find(node, predicate) {
@@ -84,6 +92,13 @@ function createFortunePanelHarness(reducedMotion) {
   }
   render();
   return {
+    inputProps(id) {
+      return find(tree, (node) => node.type === 'input' && node.props.id === id)[0].props;
+    },
+    changeInput(id, target) {
+      this.inputProps(id).onChange({ target });
+      render();
+    },
     chooseTheme(value) {
       find(
         tree,
@@ -97,6 +112,18 @@ function createFortunePanelHarness(reducedMotion) {
         (node) => node.type === 'button' && node.props.children === label,
       )[0].props.onClick();
       render();
+    },
+    async clickAsync(label) {
+      const action = find(
+        tree,
+        (node) => node.type === 'button' && node.props.children === label,
+      )[0].props.onClick();
+      render();
+      await action;
+      render();
+    },
+    giftOptions() {
+      return find(tree, (node) => node.type === 'select')[0].props.children;
     },
     reveal() {
       const callbacks = [...timers.values()];
@@ -115,8 +142,80 @@ function createFortunePanelHarness(reducedMotion) {
       this.snowflakes().at(-1).props.onAnimationEnd();
       render();
     },
+    replayEffects() {
+      const effects = slots.filter((slot) => slot?.effect);
+      effects.forEach((slot) => slot.cleanup?.());
+      effects.forEach((slot) => {
+        slot.cleanup = slot.effect();
+      });
+      render();
+    },
+    unmount() {
+      slots.forEach((slot) => slot?.cleanup?.());
+    },
+    timerCount: () => timers.size,
   };
 }
+
+test('Temporizadores del navegador: montar, limpiar y volver a montar conserva el contexto Window', () => {
+  const panel = createFortunePanelHarness(false);
+  assert.doesNotThrow(
+    () => panel.replayEffects(),
+    'La limpieza inicial de Strict Mode no lanza Illegal invocation',
+  );
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.timerCount(), 1);
+  panel.click('Reiniciar vista');
+  assert.equal(panel.timerCount(), 0);
+  panel.click('Simular donita de 30 puntos');
+  panel.reveal();
+  assert.equal(panel.timerCount(), 1);
+  panel.unmount();
+  assert.equal(panel.timerCount(), 0);
+});
+
+test('Catálogo: actualiza el nombre del regalo seleccionado antes de guardar sin otra selección', async () => {
+  for (const available of [true, false]) {
+    let saved;
+    const panel = createFortunePanelHarness(false, {
+      props: {
+        sourceUrl: 'https://live.test/source',
+        gifts: available ? [{ id: '5879', name: 'Doughnut' }] : [],
+        initialSettings: {
+          theme: 'classic',
+          background: 'theme',
+          categories: ['amor'],
+          gift: { id: '5879', name: 'Donita' },
+        },
+      },
+      fetch: async (url, options) => {
+        assert.equal(url, '/api/fortune-cookie');
+        saved = JSON.parse(options.body);
+        return { ok: true, json: async () => ({}) };
+      },
+    });
+    const expected = available ? 'Doughnut' : 'Donita';
+    assert.ok(JSON.stringify(panel.giftOptions()).includes(expected));
+    await panel.clickAsync('Guardar configuración');
+    assert.deepEqual(saved.gift, { id: '5879', name: expected });
+  }
+});
+
+test('Fondo: checkbox transparente deshabilita el color y recupera la elección anterior', () => {
+  const panel = createFortunePanelHarness(false);
+  const color = () => panel.inputProps('fortune-background-color');
+  assert.equal(color().value, '#463929');
+  assert.equal(color().disabled, false);
+  panel.chooseTheme('christmas');
+  assert.equal(color().value, '#2d5140');
+  panel.changeInput('fortune-background-color', { value: '#123456' });
+  panel.changeInput('fortune-transparent', { checked: true });
+  assert.equal(color().disabled, true);
+  assert.equal(panel.inputProps('fortune-transparent').checked, true);
+  panel.changeInput('fortune-transparent', { checked: false });
+  assert.equal(color().value, '#123456');
+  assert.equal(color().disabled, false);
+});
 
 test('Movimiento reducido: no monta nieve; desactivarlo requiere otra simulación', () => {
   const panel = createFortunePanelHarness(true);
@@ -127,6 +226,7 @@ test('Movimiento reducido: no monta nieve; desactivarlo requiere otra simulació
   panel.reveal();
   panel.setReducedMotion(false);
   assert.equal(panel.snowflakes().length, 0);
+  panel.reveal();
   panel.click('Simular donita de 30 puntos');
   assert.equal(panel.snowflakes().length, 12);
   assert.equal(panel.listenerCount(), 1);
@@ -148,6 +248,7 @@ test('Activar movimiento reducido durante la nevada retira los copos y su listen
   panel.reveal();
   panel.setReducedMotion(false);
   assert.equal(panel.snowflakes().length, 0);
+  panel.reveal();
   panel.click('Simular donita de 30 puntos');
   assert.equal(panel.snowflakes().length, 12);
   panel.click('Reiniciar vista');
@@ -155,7 +256,7 @@ test('Activar movimiento reducido durante la nevada retira los copos y su listen
   assert.equal(panel.listenerCount(), 0);
 });
 
-test('La demo y el panel muestran las 180 predicciones y su configuración sin servicios externos', () => {
+test('La demo pública muestra las 180 predicciones y su configuración sin servicios externos', () => {
   const { load } = createModuleLoader({
     fetch() {
       throw new Error('La demo no debe hacer peticiones');
@@ -166,17 +267,19 @@ test('La demo y el panel muestran las 180 predicciones y su configuración sin s
       }
     },
   });
-  for (const path of [
-    '../src/app/galleta/page.tsx',
-    '../src/app/panel/overlays/galleta/page.tsx',
-  ]) {
+  for (const path of ['../src/app/galleta/page.tsx']) {
     const page = load(path).default;
     const html = renderToStaticMarkup(page());
     assert.equal((html.match(/<li(?:\s|>)/g) || []).length, 180);
-    assert.equal((html.match(/type="checkbox"/g) || []).length, 6);
+    assert.equal((html.match(/type="checkbox"/g) || []).length, 7);
     assert.equal((html.match(/checked=""/g) || []).length, 7);
     assert.equal((html.match(/type="radio"/g) || []).length, 2);
     assert.match(html, /Estilo de la galleta/);
+    assert.match(
+      html,
+      /class="fortune-heading"><h2>Galleta de la suerte<\/h2><\/header>/,
+    );
+    assert.doesNotMatch(html, /fortune-footer|fortune-signature|fortune-for[" ]/);
     assert.match(html, /Clásico/);
     assert.match(html, /Navideño/);
     assert.match(html, /data-theme="classic"/);
@@ -185,7 +288,7 @@ test('La demo y el panel muestran las 180 predicciones y su configuración sin s
     assert.match(html, /Simular donita de 30 puntos/);
     assert.match(html, /Donita · 30 puntos/);
     assert.match(html, /Nombre del participante/);
-    assert.match(html, /value="María"/);
+    assert.match(html, /value="Pepito"/);
     assert.match(html, /contenido es predefinido y no se edita/);
     assert.doesNotMatch(
       html,

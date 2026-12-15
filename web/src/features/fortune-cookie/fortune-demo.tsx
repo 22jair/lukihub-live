@@ -1,10 +1,11 @@
 import { categories } from '../../../public/overlays/fortune-cookie/model.mjs';
 import { phrases } from '../../../public/overlays/fortune-cookie/phrases.mjs';
 import { FortunePanel } from './fortune-panel';
+import type { FortunePanelProps } from './fortune-panel';
 import studio from '../studio/studio.module.css';
 import styles from './fortune-panel.module.css';
 
-export function FortuneDemo() {
+export function FortuneDemo(props: FortunePanelProps = {}) {
   return (
     <div className={styles.page}>
       <header className={styles.heading}>
@@ -14,7 +15,7 @@ export function FortuneDemo() {
         </p>
       </header>
       <div className={styles.layout}>
-        <FortunePanel />
+        <FortunePanel {...props} />
         <section className={studio.card} aria-labelledby="fortune-library">
           <h2 id="fortune-library">Explora las 180 predicciones</h2>
           <p>

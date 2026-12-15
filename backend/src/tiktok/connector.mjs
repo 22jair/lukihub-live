@@ -40,6 +40,7 @@ class TikTokConnector {
   #username;
   #subscribers = new Set();
   #normalizeGift = createGiftNormalizer();
+  #normalizeFortuneGift = createGiftNormalizer({ incremental: true });
   #listeners;
 
   constructor(provider, events, username) {
@@ -111,6 +112,10 @@ class TikTokConnector {
   }
 
   #handleGift(event) {
+    const fortuneGift = this.#normalizeFortuneGift(event);
+    if (fortuneGift) {
+      this.#notify('fortuneGift', fortuneGift);
+    }
     const gift = this.#normalizeGift(event);
 
     if (gift) {

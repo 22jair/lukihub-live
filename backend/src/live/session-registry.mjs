@@ -141,7 +141,11 @@ class SessionRegistry {
   }
 
   #isExpired(entry) {
-    return entry.clients === 0 && this.#now() - entry.lastActive >= this.#idleTtlMs;
+    return (
+      entry.clients === 0 &&
+      !entry.session.keepsFortuneLive &&
+      this.#now() - entry.lastActive >= this.#idleTtlMs
+    );
   }
 
   #publish(id, event) {
@@ -155,6 +159,7 @@ class SessionRegistry {
     for (const entry of entries) {
       this.#entries.delete(entry.id);
       entry.unsubscribe();
+      entry.session.releaseFortune?.();
     }
 
     const results = await Promise.allSettled(
