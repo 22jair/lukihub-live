@@ -25,20 +25,27 @@ function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
   let pending;
   let tree;
   let timerId = 0;
+  const browserWindow = {
+    matchMedia(query) {
+      assert.equal(query, '(prefers-reduced-motion: reduce)');
+      return preference;
+    },
+    setTimeout(callback) {
+      if (this !== browserWindow) throw new TypeError('Illegal invocation');
+      timers.set(++timerId, callback);
+      return timerId;
+    },
+    clearTimeout(id) {
+      if (this !== browserWindow) throw new TypeError('Illegal invocation');
+      timers.delete(id);
+    },
+  };
   const { load } = createModuleLoader(
     {
       fetch,
-      window: {
-        matchMedia(query) {
-          assert.equal(query, '(prefers-reduced-motion: reduce)');
-          return preference;
-        },
-      },
-      setTimeout: (callback) => {
-        timers.set(++timerId, callback);
-        return timerId;
-      },
-      clearTimeout: (id) => timers.delete(id),
+      window: browserWindow,
+      setTimeout: browserWindow.setTimeout,
+      clearTimeout: browserWindow.clearTimeout,
     },
     {
       react: {
@@ -64,7 +71,7 @@ function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
           if (!previous || dependencies.some((value, i) => value !== previous.deps[i])) {
             pending.push(() => {
               previous?.cleanup?.();
-              slots[index] = { deps: dependencies, cleanup: effect() };
+              slots[index] = { deps: dependencies, effect, cleanup: effect() };
             });
           }
         },
@@ -135,8 +142,37 @@ function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
       this.snowflakes().at(-1).props.onAnimationEnd();
       render();
     },
+    replayEffects() {
+      const effects = slots.filter((slot) => slot?.effect);
+      effects.forEach((slot) => slot.cleanup?.());
+      effects.forEach((slot) => {
+        slot.cleanup = slot.effect();
+      });
+      render();
+    },
+    unmount() {
+      slots.forEach((slot) => slot?.cleanup?.());
+    },
+    timerCount: () => timers.size,
   };
 }
+
+test('Temporizadores del navegador: montar, limpiar y volver a montar conserva el contexto Window', () => {
+  const panel = createFortunePanelHarness(false);
+  assert.doesNotThrow(
+    () => panel.replayEffects(),
+    'La limpieza inicial de Strict Mode no lanza Illegal invocation',
+  );
+  panel.click('Simular donita de 30 puntos');
+  assert.equal(panel.timerCount(), 1);
+  panel.click('Reiniciar vista');
+  assert.equal(panel.timerCount(), 0);
+  panel.click('Simular donita de 30 puntos');
+  panel.reveal();
+  assert.equal(panel.timerCount(), 1);
+  panel.unmount();
+  assert.equal(panel.timerCount(), 0);
+});
 
 test('Catálogo: actualiza el nombre del regalo seleccionado antes de guardar sin otra selección', async () => {
   for (const available of [true, false]) {

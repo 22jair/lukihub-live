@@ -240,6 +240,12 @@ apertura. Un temporizador corto revela el mensaje; se cancela al reiniciar o
 desmontar. La demo utiliza la misma cola compacta, sin iframe ni bucles
 de animación en reposo.
 
+El panel entrega `window` como proveedor de temporizadores para conservar el
+contexto de `setTimeout` y `clearTimeout`. Copiarlos a otro objeto provoca
+`Illegal invocation` en el navegador, incluso durante la limpieza inicial de
+efectos de Strict Mode. La prueba de ciclo de vida comprueba montaje, limpieza,
+segundo montaje, simulación, reinicio y desmontaje con ese requisito de contexto.
+
 La ficha del catálogo conserva una muestra estática autónoma en
 `public/overlays/fortune-cookie/index.html`, reutilizando el banco y los estilos.
 Sin parámetros muestra el ejemplo del catálogo; con el enlace privado carga

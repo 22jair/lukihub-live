@@ -74,7 +74,7 @@ export function FortunePanel({
   );
 
   useEffect(() => {
-    const local = new FortuneQueue({ timers: { setTimeout, clearTimeout } });
+    const local = new FortuneQueue({ timers: window });
     queue.current = local;
     let lastId: string | undefined;
     const unsubscribe = local.subscribe((state) => {
