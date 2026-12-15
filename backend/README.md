@@ -44,7 +44,7 @@ Los errores del proveedor devuelven un mensaje genérico; sus detalles no se exp
 
 Si otro login reemplaza la cuenta, se elimina la suscripción anterior antes de esperar al proveedor y se cierran los lectores con 4401. Un resultado tardío no puede reactivar el runtime ni entregar regalos. Cerrar desde un login antiguo no puede detener una versión nueva.
 
-El evento interno gift contiene id, user, giftId, count, name e imageUrl opcional. Se admiten hasta 10000 regalos por paquete; las imágenes deben usar HTTPS sin credenciales y tener como máximo 4096 caracteres. Se reconocen variantes del SDK y extendedGiftInfo si ya viene incluido. enableExtendedGiftInfo sigue en false para evitar una consulta adicional al catálogo. La fuente descarga las imágenes; Node no las sirve como proxy.
+El evento interno gift contiene id, user, giftId, count, name e imageUrl opcional. Se admiten hasta 10000 regalos por paquete; las imágenes deben usar HTTPS sin credenciales y tener como máximo 4096 caracteres. Se reconocen variantes del SDK y extendedGiftInfo. Se activa enableExtendedGiftInfo para cargar los nombres del catálogo al conectar: la galleta compara el nombre configurado (por ejemplo, Doughnut), sin depender de su ID ni de su precio. Su evento incremental prefiere ese nombre del catálogo; la jarra conserva su prioridad anterior. El selector reutiliza availableGifts del SDK; solo consulta el catálogo si el proveedor no lo tiene disponible. No hay consultas adicionales por regalo. La fuente descarga las imágenes; Node no las sirve como proxy.
 
 ## Memoria y transporte
 

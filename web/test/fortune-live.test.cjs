@@ -62,9 +62,9 @@ test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta a
     settings: { theme: 'classic' },
     id,
     key: token,
-    live: { session: id, token },
     environment,
   });
+  await new Promise(setImmediate);
   assert.equal(new URL(sockets[0].url).searchParams.get('channel'), 'fortune');
   sockets[0].onopen();
   const send = (state) => sockets.at(-1).onmessage({ data: JSON.stringify(state) });
@@ -95,7 +95,7 @@ test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta a
     pending: 9,
   });
   assert.equal(node('span').style.animation, 'sin reiniciar');
-  assert.equal(fetches, 0, 'Los regalos no consultan HTTP');
+  assert.equal(fetches, 1, 'Los regalos no añaden consultas HTTP');
   assert.equal(timers.size, 0, 'No hay sondeo en reposo');
   const late = sockets[0].onmessage;
   sockets[0].onclose({ code: 1006 });
@@ -104,7 +104,7 @@ test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta a
   timers.delete(timer);
   reconnect();
   await new Promise(setImmediate);
-  assert.equal(fetches, 1);
+  assert.equal(fetches, 2);
   assert.equal(sockets.length, 2);
   late({ data: JSON.stringify({ type: 'fortune-state', active: null }) });
   assert.equal(root.dataset.phase, 'revealed');

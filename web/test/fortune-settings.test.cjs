@@ -177,78 +177,128 @@ test('Fuente privada entrega solo configuración, incluso sin runtime vinculado'
   assert.equal(hydrated, 1);
 });
 
+async function sourceFixture(respond) {
+  const nodes = new Map();
+  const node = (selector) => {
+    if (!nodes.has(selector))
+      nodes.set(selector, {
+        hidden: true,
+        dataset: {},
+        style: {},
+        append() {},
+        querySelector: node,
+      });
+    return nodes.get(selector);
+  };
+  const scene = node('.fortune-scene');
+  scene.querySelector = node;
+  scene.querySelectorAll = () => [];
+  scene.dataset.phase = 'revealed';
+  node('.fortune-paper').hidden = false;
+  let reads = 0,
+    nextTimer = 0;
+  const sockets = [],
+    timers = new Map(),
+    listeners = new Map();
+  const { categories, defaultFortuneSettings, fortuneCardBackground } =
+    await import('../public/overlays/fortune-cookie/model.mjs');
+  const { phrases } = await import('../public/overlays/fortune-cookie/phrases.mjs');
+  const { connectFortuneSource } =
+    await import('../public/overlays/fortune-cookie/live.mjs');
+  const environment = {
+    URLSearchParams,
+    categories,
+    defaultFortuneSettings,
+    fortuneCardBackground,
+    phrases,
+    location: {
+      origin: 'https://live.test',
+      search: '?overlay=' + id,
+      hash: '#key=' + key,
+    },
+    addEventListener: (name, callback) => listeners.set(name, callback),
+    matchMedia: () => ({ matches: true }),
+    connectFortuneSource: (options) => connectFortuneSource({ ...options, environment }),
+    document: {
+      body: { style: {}, classList: { add() {} } },
+      querySelector: node,
+      createElement: () => ({}),
+    },
+    fetch: async (url, options) => {
+      reads++;
+      assert.equal(url, `/api/overlay-source/${id}/fortune`);
+      assert.equal(options.headers.authorization, 'Bearer ' + key);
+      assert.equal(options.cache, 'no-store');
+      return respond(reads, options);
+    },
+    WebSocket: class {
+      constructor(url) {
+        this.url = url;
+        sockets.push(this);
+      }
+      close() {
+        this.closed = true;
+      }
+    },
+    setTimeout(callback, delay) {
+      timers.set(++nextTimer, { callback, delay });
+      return nextTimer;
+    },
+    clearTimeout: (timer) => timers.delete(timer),
+    setInterval() {
+      throw new Error('No sondear');
+    },
+  };
+  environment.window = environment;
+  const source = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '../public/overlays/fortune-cookie/source.mjs'),
+    'utf8',
+  );
+  require('node:vm').runInNewContext(
+    source.replace(/^import[\s\S]*?;\r?\n/gm, ''),
+    environment,
+  );
+  await new Promise(setImmediate);
+  return {
+    node,
+    scene,
+    environment,
+    sockets,
+    timers,
+    listeners,
+    get reads() {
+      return reads;
+    },
+    async retry() {
+      const [timer, { callback, delay }] = timers.entries().next().value;
+      assert.ok(delay >= 1000 && delay <= 36000);
+      timers.delete(timer);
+      callback();
+      await new Promise(setImmediate);
+    },
+    close() {
+      listeners.get('pagehide')();
+    },
+  };
+}
+
+function sourceResponse(saved = settings) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ settings: saved, live: { session: id, token: key } }),
+  };
+}
+
 test('Fuente autónoma lee una vez y espera cerrada con el estilo guardado', async () => {
   for (const background of ['theme', '#203e32', 'transparent']) {
-    const nodes = new Map();
-    const node = (selector) => {
-      if (!nodes.has(selector))
-        nodes.set(selector, { hidden: true, dataset: {}, style: {}, append() {} });
-      return nodes.get(selector);
-    };
-    const scene = node('.fortune-scene');
-    scene.querySelector = node;
-    scene.querySelectorAll = () => [];
-    scene.dataset.phase = 'revealed';
-    node('.fortune-paper').hidden = false;
-    let reads = 0;
-    const {
-      categories,
-      defaultFortuneSettings,
-      fortuneCardBackground,
-      parseFortuneSettings,
-    } = await import('../public/overlays/fortune-cookie/model.mjs');
-    const { phrases } = await import('../public/overlays/fortune-cookie/phrases.mjs');
-    const environment = {
-      URLSearchParams,
-      AbortController,
-      AbortSignal,
-      categories,
-      defaultFortuneSettings,
-      fortuneCardBackground,
-      parseFortuneSettings,
-      phrases,
-      location: { search: '?overlay=' + id, hash: '#key=' + key },
-      window: { addEventListener() {} },
-      connectFortuneSource: () => () => {},
-      document: {
-        body: { style: {}, classList: { add() {} } },
-        querySelector: node,
-        createElement: () => ({}),
-      },
-      fetch: async (url, options) => {
-        reads++;
-        assert.equal(url, `/api/overlay-source/${id}/fortune`);
-        assert.equal(options.headers.authorization, 'Bearer ' + key);
-        return {
-          ok: true,
-          json: async () => ({ settings: { ...settings, background } }),
-        };
-      },
-      WebSocket: class {
-        constructor() {
-          throw new Error('No abrir sockets');
-        }
-      },
-      setTimeout() {
-        throw new Error('No sondear ni reintentar');
-      },
-      setInterval() {
-        throw new Error('No sondear');
-      },
-    };
-    const source = require('node:fs').readFileSync(
-      require('node:path').join(
-        __dirname,
-        '../public/overlays/fortune-cookie/source.mjs',
-      ),
-      'utf8',
+    const fixture = await sourceFixture(() =>
+      sourceResponse({ ...settings, background }),
     );
-    require('node:vm').runInNewContext(
-      source.replace(/^import[\s\S]*?;\r?\n/gm, ''),
-      environment,
-    );
-    await new Promise(setImmediate);
-    assert.equal(reads, 1);
+    const { node, scene, environment } = fixture;
+    assert.equal(fixture.reads, 1);
+    assert.equal(fixture.sockets.length, 1);
+    assert.equal(fixture.timers.size, 0, 'No hay sondeo en reposo');
     assert.equal(scene.dataset.theme, 'christmas');
     assert.equal(
       node('.fortune-source-card').style.background,
@@ -265,7 +315,71 @@ test('Fuente autónoma lee una vez y espera cerrada con el estilo guardado', asy
     assert.equal(scene.dataset.phase, 'idle');
     assert.equal(node('.fortune-paper').hidden, true);
     assert.equal(node('.fortune-message').textContent, undefined);
+    fixture.close();
+    assert.equal(fixture.sockets[0].closed, true);
   }
+});
+
+test('Fuente autónoma se recupera de 503 o error de red inicial sin recargar', async () => {
+  for (const failure of ['503', 'network']) {
+    const fixture = await sourceFixture((read) => {
+      if (read > 1) return sourceResponse();
+      if (failure === 'network') throw new TypeError('Failed to fetch');
+      return { ok: false, status: 503 };
+    });
+    assert.equal(fixture.sockets.length, 0);
+    assert.equal(fixture.node('#fortune-error').hidden, false);
+    assert.equal(fixture.timers.size, 1);
+    await fixture.retry();
+    assert.equal(fixture.reads, 2);
+    assert.equal(fixture.sockets.length, 1);
+    assert.equal(fixture.node('#fortune-error').hidden, true);
+    assert.equal(fixture.node('.fortune-source-card').hidden, false);
+    assert.equal(fixture.scene.dataset.theme, 'christmas');
+    assert.equal(fixture.scene.dataset.phase, 'idle');
+    assert.equal(fixture.node('.fortune-paper').hidden, true);
+    assert.equal(fixture.timers.size, 0);
+    fixture.close();
+  }
+});
+
+test('Fuente autónoma detiene reintentos con enlace inválido y al cerrar durante el arranque', async () => {
+  for (const status of [401, 403, 404]) {
+    const fixture = await sourceFixture(() => ({ ok: false, status }));
+    assert.equal(fixture.reads, 1);
+    assert.equal(fixture.timers.size, 0);
+    assert.equal(fixture.node('#fortune-error').hidden, false);
+    fixture.close();
+  }
+  const waiting = await sourceFixture(() => ({ ok: false, status: 503 }));
+  waiting.close();
+  assert.equal(waiting.timers.size, 0);
+  let finish, signal;
+  const pending = await sourceFixture((read, options) => {
+    signal = options.signal;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  pending.close();
+  assert.equal(signal.aborted, true);
+  finish(sourceResponse());
+  await new Promise(setImmediate);
+  assert.equal(pending.sockets.length, 0);
+  assert.equal(pending.node('.fortune-source-card').hidden, true);
+  assert.equal(pending.timers.size, 0);
+});
+
+test('Reconectar la fuente conserva el diseño cargado hasta la recarga manual', async () => {
+  const fixture = await sourceFixture((read) =>
+    sourceResponse({ ...settings, theme: read === 1 ? 'classic' : 'christmas' }),
+  );
+  fixture.sockets[0].onclose({ code: 1006 });
+  await fixture.retry();
+  assert.equal(fixture.sockets.length, 2);
+  assert.equal(fixture.scene.dataset.theme, 'classic');
+  assert.equal(fixture.node('.fortune-source-card').dataset.theme, 'classic');
+  fixture.close();
 });
 
 test('Fondo: las preferencias sin fondo usan el diseño y se conservan color y transparencia', async () => {

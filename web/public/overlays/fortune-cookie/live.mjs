@@ -1,5 +1,5 @@
 import { phrases } from './phrases.mjs';
-import { categories } from './model.mjs';
+import { categories, parseFortuneSettings } from './model.mjs';
 import { FORTUNE_READ_MS } from './queue.mjs';
 
 export function connectFortuneSource({
@@ -7,7 +7,8 @@ export function connectFortuneSource({
   settings,
   id,
   key,
-  live,
+  onSettings = () => {},
+  onError = () => {},
   environment = window,
 }) {
   let socket, retryTimer, request;
@@ -180,19 +181,31 @@ export function connectFortuneSource({
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
       if (disposed || controller.signal.aborted) return;
-      if (response.status === 404) return;
+      if ([401, 403, 404].includes(response.status)) {
+        onError('El enlace de la galleta no es válido. Revisa el enlace privado.');
+        return;
+      }
       if (!response.ok) throw new Error('Fuente no disponible');
       const data = await response.json();
-      if (!disposed && !controller.signal.aborted) open(data.live);
+      if (disposed || controller.signal.aborted) return;
+      if (!settings) {
+        settings = parseFortuneSettings(data.settings);
+        if (!settings) throw new Error('Configuración no disponible');
+        onSettings(settings);
+      }
+      onError('');
+      open(data.live);
     } catch {
-      if (!disposed) later();
+      if (!disposed) {
+        onError('La galleta no está disponible. Reintentando automáticamente…');
+        later();
+      }
     } finally {
       if (request === controller) request = undefined;
     }
   }
 
-  if (live) open(live);
-  else void resolve();
+  void resolve();
   return () => {
     disposed = true;
     environment.clearTimeout(retryTimer);

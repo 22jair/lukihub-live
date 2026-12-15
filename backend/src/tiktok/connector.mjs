@@ -15,7 +15,7 @@ function createProvider(sdk, username, signApiKey) {
 
   return new Provider(username, {
     processInitialData: false,
-    enableExtendedGiftInfo: false,
+    enableExtendedGiftInfo: true,
     ...(signApiKey ? { signApiKey } : {}),
   });
 }
@@ -93,10 +93,13 @@ class TikTokConnector {
   async getGiftCatalog() {
     const fetchGifts =
       this.#provider.fetchAvailableGifts ?? this.#provider.getAvailableGifts;
-    if (typeof fetchGifts !== 'function') {
+    const available = this.#provider.availableGifts;
+    if (!Array.isArray(available) && typeof fetchGifts !== 'function') {
       throw new Error('El conector no permite consultar los regalos.');
     }
-    const result = await fetchGifts.call(this.#provider);
+    const result = Array.isArray(available)
+      ? available
+      : await fetchGifts.call(this.#provider);
     const gifts = Array.isArray(result)
       ? result
       : (result?.gifts ?? result?.data?.gifts ?? []);

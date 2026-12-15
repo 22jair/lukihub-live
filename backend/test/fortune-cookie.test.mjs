@@ -6,7 +6,7 @@ import { createGiftNormalizer } from '../src/tiktok/normalize-gift.mjs';
 
 const settings = {
   ...defaultFortuneSettings,
-  gift: { id: '5879', name: 'Donita' },
+  gift: { id: '5879', name: 'Doughnut' },
   categories: ['amor'],
 };
 function clock() {
@@ -50,9 +50,25 @@ function fixture() {
     queue,
     time,
     gift: (user, count) =>
-      queue.enqueue({ giftId: '5879', user, count, id: user + count }),
+      queue.enqueue({ giftId: '5879', name: 'Doughnut', user, count, id: user + count }),
   };
 }
+
+test('Galleta: Doughnut activa por nombre aunque cambie el ID, sin depender del precio', () => {
+  const { queue } = fixture();
+  const gift = {
+    giftId: '9999',
+    name: '  dOuGhNuT  ',
+    user: 'Pepito',
+    count: 2,
+    id: 'a',
+  };
+  assert.equal(queue.enqueue(gift), true);
+  assert.equal(queue.state.pending, 2);
+  assert.equal(queue.enqueue({ ...gift, giftId: '5879', name: 'Rose' }), false);
+  assert.equal(queue.enqueue({ ...gift, name: undefined }), false);
+  assert.equal(queue.state.pending, 2);
+});
 
 test('Galleta: 5 donitas y otras 2 conservan siete turnos alternados de 20 segundos', () => {
   const { queue, time, gift } = fixture();
@@ -114,9 +130,12 @@ test('Galleta: cerrar todas las fuentes pausa y recargar conserva la lectura y l
   assert.equal(time.count(), 0);
 });
 
-test('Galleta: espera sin lectores, filtra giftId y no borra pendientes al cambiar la regla', () => {
+test('Galleta: espera sin lectores, filtra el nombre y no borra pendientes al cambiar la regla', () => {
   const { queue, time, gift } = fixture();
-  assert.equal(queue.enqueue({ giftId: 'otro', user: 'X', count: 1, id: 'x' }), false);
+  assert.equal(
+    queue.enqueue({ giftId: '5879', name: 'Rose', user: 'X', count: 1, id: 'x' }),
+    false,
+  );
   gift('Pepito', 2);
   assert.equal(queue.state.active, null);
   assert.equal(queue.state.pending, 2);
@@ -186,7 +205,7 @@ test(
         },
         async disconnect() {},
         async getGiftCatalog() {
-          return [{ id: '5879', name: 'Donita', coins: 30 }];
+          return [{ id: '5879', name: 'Doughnut', coins: 30 }];
         },
       }),
     });
@@ -266,8 +285,20 @@ test(
         socket.on('message', handler);
       });
     const next = wait(source.socket, (state) => state.pending === 6);
-    handlers.fortuneGift({ giftId: '5879', user: 'Pepito', count: 5, id: 'a' });
-    handlers.fortuneGift({ giftId: '5879', user: 'Ana', count: 2, id: 'b' });
+    handlers.fortuneGift({
+      giftId: '5879',
+      name: 'Doughnut',
+      user: 'Pepito',
+      count: 5,
+      id: 'a',
+    });
+    handlers.fortuneGift({
+      giftId: '5879',
+      name: 'Doughnut',
+      user: 'Ana',
+      count: 2,
+      id: 'b',
+    });
     const state = await next;
     assert.equal(state.active.user, 'Pepito');
     assert.equal(
@@ -326,7 +357,13 @@ test('Galleta LIVE: sin OBS no expira la conexión mientras captura regalos o co
     registry.authorizeView(credentials.id, credentials.viewToken).session.status.state,
     'connected',
   );
-  session.fortune.enqueue({ giftId: '5879', user: 'Pepito', count: 2, id: 'pending' });
+  session.fortune.enqueue({
+    giftId: '5879',
+    name: 'Doughnut',
+    user: 'Pepito',
+    count: 2,
+    id: 'pending',
+  });
   await session.disconnect();
   now += 2000;
   await registry.prune();

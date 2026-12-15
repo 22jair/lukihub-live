@@ -70,7 +70,12 @@ export class FortuneQueue {
   }
 
   enqueue(gift) {
-    if (!this.#settings.gift || gift.giftId !== this.#settings.gift.id) return false;
+    if (
+      !this.#settings.gift ||
+      typeof gift.name !== 'string' ||
+      gift.name.trim().toLowerCase() !== this.#settings.gift.name.trim().toLowerCase()
+    )
+      return false;
     this.#add(gift.user || 'Participante', gift.count, gift.user || gift.id);
     return true;
   }

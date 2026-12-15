@@ -23,8 +23,11 @@ configuración por cuenta; el nombre y los resultados de la demo no se persisten
 1. Conecta el LIVE desde `/panel/configuracion/conexiones` usando la conexión
    existente de la cuenta.
 2. Abre `/panel/overlays/galleta`, pulsa **Cargar regalos del LIVE**, elige el
-   regalo real y pulsa **Guardar configuración**. El catálogo usa el proveedor
-   ya conectado; no se fija un ID ni se activa por precio o nombre traducido.
+   regalo real **Doughnut** y pulsa **Guardar configuración**. La activación
+   compara el nombre del regalo elegido, ignorando mayúsculas y espacios externos;
+   no depende del ID ni del precio. El ID se conserva como referencia del selector.
+   El conector carga los metadatos al conectar y el panel reutiliza ese catálogo,
+   sin consultar TikTok por cada regalo ni abrir otra conexión.
 3. Copia el enlace privado y ábrelo como fuente de navegador de 360 × 400 en
    OBS o LIVE Studio. La clave está en `#key=...`; no compartir el enlace.
 4. Recarga esa fuente después de guardar cambios de estilo, fondo, categorías
@@ -92,7 +95,11 @@ no haya entregado. Solo se conservan los turnos pendientes, sin historial ilimit
 El canal WebSocket `fortune` está aislado de jarra, audio, chat y otras cuentas.
 La fuente recibe una instantánea al conectar y eventos al cambiar la cola o fase;
 no hace sondeo HTTP. Una caída del socket reintenta con espera creciente hasta
-30 segundos más variación. Al reconectar vuelve a resolver el vínculo de cuenta,
+30 segundos más variación. La misma recuperación funciona si la carga inicial
+falla por un error de red, un timeout o un 503, incluso después de reiniciar el
+backend: cuando el runtime vuelva a estar disponible, la fuente se recupera
+sin recargarla manualmente. Los enlaces inválidos (401, 403 o 404) detienen los
+reintentos y muestran un aviso. Al reconectar vuelve a resolver el vínculo de cuenta,
 recupera el turno y no navega la página. Cerrar limpia socket, peticiones, timers,
 listeners y copos. No se consulta BD por regalo ni por cada paso de la barra.
 
@@ -260,7 +267,9 @@ con 30 por categoría y el filtrado y agotamiento de la bolsa antes de repetir.
 También cubren el caso de 5 + 2 donitas, los 20 segundos completos de lectura,
 pausa y reanudación, cambio de login, aislamiento de cuentas y canales con
 WebSockets reales, catálogo sin conexiones adicionales, incrementos de combos
-sin duplicados, reconexión sin sondeo y vuelta al diseño cerrado. Las pruebas del componente usan `matchMedia` y
+sin duplicados, activación por nombre aunque cambie el ID, recuperación de 503
+y errores de red iniciales, cancelación al cerrar, reconexión sin sondeo y vuelta
+al diseño cerrado. Las pruebas del componente usan `matchMedia` y
 reloj simulados para comprobar el montaje de copos con y sin movimiento reducido,
 los cambios de preferencia durante la nevada y la retirada de sus listeners.
 La integración está implementada. Falta validarla manualmente en OBS/LIVE Studio

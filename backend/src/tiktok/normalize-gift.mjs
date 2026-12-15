@@ -117,6 +117,7 @@ function normalizeGiftEvent(event, incremental) {
   }
 
   const name =
+    (incremental ? event.extendedGiftInfo?.name : undefined) ??
     event.gift?.name ??
     event.giftDetails?.giftName ??
     event.extendedGiftInfo?.name ??

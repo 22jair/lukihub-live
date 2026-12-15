@@ -66,6 +66,7 @@ for (const modern of [true, false]) {
     await connector.connect();
     assert.equal(fixture.provider.username, 'ari');
     assert.equal(fixture.provider.options.processInitialData, false);
+    assert.equal(fixture.provider.options.enableExtendedGiftInfo, true);
     assert.equal(fixture.provider.options.signApiKey, 'private');
     assert.equal(gifts[0].type, 'gift');
     assert.equal(gifts[0].count, 1);
@@ -207,25 +208,47 @@ test('Conector: catálogo del LIVE y combo incremental de galleta comparten prov
   let requests = 0;
   fixture.provider.fetchAvailableGifts = async () => {
     requests++;
-    return { gifts: [{ id: 5879, name: 'Donita', diamond_count: 30 }] };
+    return { gifts: [{ id: 5879, name: 'Doughnut', diamond_count: 30 }] };
   };
   assert.deepEqual(await connector.getGiftCatalog(), [
-    { id: '5879', name: 'Donita', coins: 30 },
+    { id: '5879', name: 'Doughnut', coins: 30 },
   ]);
   assert.equal(requests, 1);
+  fixture.provider.availableGifts = [{ id: 9999, name: 'Doughnut', diamond_count: 30 }];
+  assert.deepEqual(await connector.getGiftCatalog(), [
+    { id: '9999', name: 'Doughnut', coins: 30 },
+  ]);
+  assert.equal(requests, 1, 'Reutiliza el catálogo que ya cargó el SDK');
   const counts = [],
-    completed = [];
+    completed = [],
+    names = [],
+    completedNames = [];
   connector.subscribe({
-    fortuneGift: (gift) => counts.push(gift.count),
-    gift: (gift) => completed.push(gift.count),
+    fortuneGift: (gift) => {
+      counts.push(gift.count);
+      names.push(gift.name);
+    },
+    gift: (gift) => {
+      completed.push(gift.count);
+      completedNames.push(gift.name);
+    },
   });
-  const gift = { giftId: 5879, giftType: 1, groupId: 'g', user: { uniqueId: 'Pepito' } };
+  const gift = {
+    giftId: 5879,
+    giftType: 1,
+    groupId: 'g',
+    user: { uniqueId: 'Pepito' },
+    gift: { name: 'Donita' },
+    extendedGiftInfo: { name: 'Doughnut' },
+  };
   for (const count of [1, 2, 5]) {
     fixture.provider.emit('rawGift', { ...gift, repeatCount: count, repeatEnd: false });
   }
   fixture.provider.emit('rawGift', { ...gift, repeatCount: 5, repeatEnd: true });
   assert.deepEqual(counts, [1, 1, 3]);
   assert.deepEqual(completed, [5]);
+  assert.deepEqual(names, ['Doughnut', 'Doughnut', 'Doughnut']);
+  assert.deepEqual(completedNames, ['Donita'], 'Conserva los nombres del flujo de jarra');
   assert.equal(fixture.provider.listenerCount('rawGift'), 1);
   await connector.disconnect();
 });
