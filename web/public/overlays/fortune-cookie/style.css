@@ -101,7 +101,7 @@
   width: 78%;
   aspect-ratio: 3 / 2;
   left: 11%;
-  top: 22%;
+  top: calc(50% - 26cqw);
 }
 .fortune-half {
   position: absolute;
@@ -376,10 +376,12 @@
   color: #e4c17f;
 }
 .fortune-heading h2 {
+  display: block;
   margin: 0;
   font-size: 8cqw;
   font-weight: 600;
   line-height: 1.15;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 .fortune-scene[data-theme='christmas'] .fortune-heading {

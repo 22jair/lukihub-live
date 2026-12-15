@@ -158,9 +158,14 @@ reducir contenido secundario visible. Son cambios de JSX y CSS del panel: se
 reutilizan la cola, la persistencia, la fuente autónoma y las ilustraciones.
 No se incorporan dependencias, fuentes tipográficas remotas ni imágenes nuevas.
 La validación visual y la valoración de uso quedan a cargo del usuario.
+
 ## Diseño y estilos
 
 La galleta cerrada muestra únicamente el título grande **Galleta de la suerte**.
+El encabezado restablece su disposición y espaciado para no heredar el `h2`
+flexible de la web: el texto queda centrado y separado de las esferas navideñas.
+La ilustración se centra verticalmente dentro de la escena con su proporción
+3:2 y el mismo tamaño; el ajuste se comparte entre panel, demo y fuente OBS.
 Se retiran las frases decorativas pequeñas del encabezado, pie y firma. Al abrir
 la demo se conservan los datos del resultado: avatar, nombre, categoría y predicción.
 El panel conserva sus indicaciones de prueba, que no forman parte de la fuente.
