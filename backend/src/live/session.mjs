@@ -1,3 +1,4 @@
+import { FortuneQueue } from '../../../web/public/overlays/fortune-cookie/queue.mjs';
 import { randomUUID } from 'node:crypto';
 import {
   voiceCommandPrefix,
@@ -38,6 +39,8 @@ function createConnectionAttempt(username) {
 /** Una sesion posee el estado y los recursos de un solo streamer. */
 class LiveSession {
   #createConnector;
+  #fortune;
+  #fortuneSubscription;
   #subscribers = new Set();
   #currentAttempt = null;
   #jarGifts = new Map();
@@ -69,6 +72,43 @@ class LiveSession {
     this.#onEnded = onEnded;
     this.#onDisconnect = onDisconnect;
     this.#now = now;
+    this.attachFortune(new FortuneQueue({ now }));
+  }
+
+  get keepsFortuneLive() {
+    const state = this.#fortune.state;
+    return Boolean(
+      (this.#fortune.enabled && this.#status.state === 'connected') ||
+      state.active ||
+      state.pending,
+    );
+  }
+
+  get fortune() {
+    return this.#fortune;
+  }
+
+  attachFortune(queue) {
+    this.releaseFortune();
+    this.#fortune = queue;
+    this.#fortuneSubscription = queue.subscribe((state) => this.#publish(state));
+  }
+
+  releaseFortune() {
+    this.#fortuneSubscription?.();
+    this.#fortuneSubscription = null;
+  }
+
+  async getGiftCatalog() {
+    const attempt = this.#currentAttempt;
+    if (!attempt || this.#status.state !== 'connected') {
+      throw new RequestError('Conecta tu LIVE de TikTok para cargar sus regalos.', 409);
+    }
+    const gifts = await attempt.connector.getGiftCatalog();
+    if (!this.#isCurrentAttempt(attempt) || attempt.finished) {
+      throw new RequestError('La conexión cambió. Vuelve a cargar los regalos.', 409);
+    }
+    return gifts;
   }
 
   get status() {
@@ -264,6 +304,11 @@ class LiveSession {
   #createEventHandlers(attempt) {
     return {
       gift: (event) => this.#publishGift(attempt, event),
+      fortuneGift: (event) => {
+        if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
+          this.#fortune.enqueue(event);
+        }
+      },
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
       wantsChat: () => this.#hasChatSource() || this.#hasAudioSource(),

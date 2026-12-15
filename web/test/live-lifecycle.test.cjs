@@ -152,6 +152,17 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
       process: { env: { APP_URL: 'http://localhost:3000' } },
     },
     {
+      '../../../../../features/fortune-cookie/repository': {
+        getFortuneConfiguration: async () => ({
+          settings: {
+            theme: 'classic',
+            background: 'theme',
+            gift: null,
+            categories: ['amor'],
+          },
+          revision: 0,
+        }),
+      },
       '../../../../../features/live/lifecycle': { getLiveAccess: async () => access },
       '../../../../../features/chat-voice/settings-repository': {
         getChatVoiceSettings: async () => ({
@@ -195,12 +206,13 @@ test('Live: comandos exigen origen y login vigentes; ignoran identidades enviada
   );
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
-  assert.equal(calls[1].action, 'chat-session');
-  assert.equal(calls[2].account, current);
-  assert.equal(calls[2].username, 'ari.23ff');
+  assert.equal(calls[1].action, 'fortune-settings');
+  assert.equal(calls[2].action, 'chat-session');
+  assert.equal(calls[3].account, current);
+  assert.equal(calls[3].username, 'ari.23ff');
   access = { status: 'replaced' };
   const denied = await send('{"username":"ari.23ff"}');
   assert.equal(denied.status, 401);
   assert.equal((await denied.json()).code, 'LIVE_SESSION_REPLACED');
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });

@@ -40,6 +40,7 @@ class TikTokConnector {
   #username;
   #subscribers = new Set();
   #normalizeGift = createGiftNormalizer();
+  #normalizeFortuneGift = createGiftNormalizer({ incremental: true });
   #listeners;
 
   constructor(provider, events, username) {
@@ -89,6 +90,30 @@ class TikTokConnector {
     }
   }
 
+  async getGiftCatalog() {
+    const fetchGifts =
+      this.#provider.fetchAvailableGifts ?? this.#provider.getAvailableGifts;
+    if (typeof fetchGifts !== 'function') {
+      throw new Error('El conector no permite consultar los regalos.');
+    }
+    const result = await fetchGifts.call(this.#provider);
+    const gifts = Array.isArray(result)
+      ? result
+      : (result?.gifts ?? result?.data?.gifts ?? []);
+    return gifts
+      .filter((gift) => gift?.id != null && gift.name)
+      .map((gift) => ({
+        id: String(gift.id),
+        name: String(gift.name).slice(0, 80),
+        coins: Number(gift.diamond_count ?? gift.diamondCount ?? 0),
+      }))
+      .filter(
+        (gift) =>
+          /^[0-9]{1,20}$/.test(gift.id) && Number.isFinite(gift.coins) && gift.coins >= 0,
+      )
+      .sort((a, b) => a.coins - b.coins || a.name.localeCompare(b.name));
+  }
+
   async disconnect() {
     this.#subscribers.clear();
 
@@ -111,6 +136,10 @@ class TikTokConnector {
   }
 
   #handleGift(event) {
+    const fortuneGift = this.#normalizeFortuneGift(event);
+    if (fortuneGift) {
+      this.#notify('fortuneGift', fortuneGift);
+    }
     const gift = this.#normalizeGift(event);
 
     if (gift) {

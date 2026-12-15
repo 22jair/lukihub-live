@@ -23,7 +23,9 @@ La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credencia
 ## Dónde leer
 
 La [guía de la galleta de la suerte](../docs/fortune-cookie.md) explica las 180
-predicciones estáticas, la selección de categorías y la demo local en `/galleta`.
+predicciones estáticas, la configuración guardada, la demo local en `/galleta`
+y la fuente privada con regalos reales de TikTok, cola por persona y 20 segundos
+de lectura por predicción.
 
 | Archivo                                      | Responsabilidad                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------- |
@@ -33,7 +35,7 @@ predicciones estáticas, la selección de categorías y la demo local en `/galle
 | src/features/live/backend-control.ts         | Órdenes firmadas de servidor a servidor.                            |
 | src/features/live/settings-repository.ts     | Configuración guardada por cuenta mediante RLS.                     |
 | src/features/live/links-repository.ts        | Enlace permanente y publicación condicionada a login/versión.       |
-| src/features/live/runtime.ts                 | Prepara el runtime común del panel, Jarra y Sonidos.                 |
+| src/features/live/runtime.ts                 | Prepara el runtime común del panel, Jarra y Sonidos.                |
 | src/features/live/use-live-session.ts        | Estado del panel, comandos, errores y limpieza de recursos.         |
 | src/features/live/api.ts                     | Transporte autenticado a Next y URL del WebSocket de lectura.       |
 | src/features/live/browser-session.ts         | Obtiene solo id y viewToken desde Next.                             |
@@ -41,7 +43,7 @@ predicciones estáticas, la selección de categorías y la demo local en `/galle
 | src/app/api/live/commands/[command]/route.ts | Autoriza y ejecuta connect, disconnect, simulate y clear.           |
 | src/app/api/live/session/route.ts            | Prepara la lectura para el login vigente.                           |
 | src/app/api/overlay-source/[id]/route.ts     | Resuelve una fuente privada sin requerir Google.                    |
-| public/overlays/                             | Motores autónomos del árbol y de la jarra.                          |
+| public/overlays/                             | Motores autónomos del árbol, jarra y galleta.                       |
 
 app/ conserva Server Components por defecto. Los formularios interactivos son Client Components; sus efectos cancelan solicitudes, temporizadores y sockets al desmontar. Las peticiones de Supabase no se comparten entre usuarios y los errores de carga no se convierten en un formulario vacío que sobrescriba datos.
 

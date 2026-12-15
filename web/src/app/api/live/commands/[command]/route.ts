@@ -1,3 +1,4 @@
+import { getFortuneConfiguration } from '../../../../../features/fortune-cookie/repository';
 import { getAppOrigin } from '../../../../../features/auth/config';
 import {
   controlBackend,
@@ -51,6 +52,15 @@ export async function POST(
   try {
     await ensureLiveRuntime(access.account, request.signal);
     if (command === 'connect') {
+      const fortune = await getFortuneConfiguration(access.account.userId);
+      await controlBackend(
+        'fortune-settings',
+        access.account,
+        undefined,
+        request.signal,
+        fortune,
+      );
+
       const settings = await getChatVoiceSettings(access.account.userId).catch(
         () => null,
       );

@@ -81,6 +81,14 @@ class EventsGateway {
     } else {
       message = JSON.stringify(event);
     }
+    if (event.type === 'fortune-state') {
+      for (const [client, membership] of this.#clients) {
+        if (membership.sessionId === sessionId && membership.channel === 'fortune') {
+          this.#sendToClient(client, message);
+        }
+      }
+      return;
+    }
     const channel = event.type.startsWith('audio-')
       ? 'audio'
       : event.type.startsWith('chat-')
@@ -97,7 +105,8 @@ class EventsGateway {
     for (const [client, membership] of this.#clients) {
       if (
         membership.sessionId === sessionId &&
-        (membership.channel === 'view' || event.type === 'status')
+        (membership.channel === 'view' ||
+          (event.type === 'status' && membership.channel !== 'fortune'))
       ) {
         this.#sendToClient(client, message);
       }
@@ -117,6 +126,7 @@ class EventsGateway {
     this.#sources.chat.delete(sessionId);
     for (const [client, membership] of this.#clients) {
       if (membership.sessionId === sessionId) {
+        membership.releaseFortune?.();
         client.close(4401, 'Sesion de Live cerrada');
       }
     }
@@ -133,6 +143,7 @@ class EventsGateway {
     this.#socketServer.off('connection', this.#onConnection);
 
     for (const client of this.#socketServer.clients) {
+      this.#clients.get(client)?.releaseFortune?.();
       client.terminate();
     }
 
@@ -167,6 +178,9 @@ class EventsGateway {
       return { entry: this.#sessions.authorizeChat(id, token), channel, replay: false };
     }
     const entry = this.#sessions.authorizeView(id, token);
+    if (channel === 'fortune') {
+      return { entry, channel, replay: false };
+    }
     return { entry, channel: 'view', replay: url.searchParams.get('replay') !== '0' };
   }
 
@@ -201,9 +215,13 @@ class EventsGateway {
 
     try {
       const release = this.#sessions.retain(entry.id);
-      const sources = channel === 'view' ? null : this.#sources[channel];
-      this.#clients.set(client, { sessionId: entry.id, channel });
+      const sources =
+        channel === 'view' || channel === 'fortune' ? null : this.#sources[channel];
+      const releaseFortune =
+        channel === 'fortune' ? entry.session.fortune.retain() : null;
+      this.#clients.set(client, { sessionId: entry.id, channel, releaseFortune });
       client.once('close', () => {
+        releaseFortune?.();
         this.#clients.delete(client);
         release();
         if (sources?.get(entry.id) === client) {
@@ -216,7 +234,12 @@ class EventsGateway {
         client.alive = true;
       });
       client.on('error', ignoreClientError);
-      this.#sendToClient(client, JSON.stringify(entry.session.status));
+      this.#sendToClient(
+        client,
+        JSON.stringify(
+          channel === 'fortune' ? entry.session.fortune.state : entry.session.status,
+        ),
+      );
       if (sources) {
         if (sources.has(entry.id)) {
           this.#sendSourceState(client, channel, false);

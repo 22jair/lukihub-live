@@ -198,3 +198,34 @@ test('Conector: omite la lectura de emotes mientras nadie los necesita', async (
   assert.deepEqual(received[0].emotes, [{ id: '12', image: '' }]);
   await connector.disconnect();
 });
+
+test('Conector: catálogo del LIVE y combo incremental de galleta comparten proveedor', async () => {
+  const fixture = sdkFixture(true);
+  const connector = await createTikTokConnectorFactory({
+    loadSdk: async () => fixture.sdk,
+  })('ari');
+  let requests = 0;
+  fixture.provider.fetchAvailableGifts = async () => {
+    requests++;
+    return { gifts: [{ id: 5879, name: 'Donita', diamond_count: 30 }] };
+  };
+  assert.deepEqual(await connector.getGiftCatalog(), [
+    { id: '5879', name: 'Donita', coins: 30 },
+  ]);
+  assert.equal(requests, 1);
+  const counts = [],
+    completed = [];
+  connector.subscribe({
+    fortuneGift: (gift) => counts.push(gift.count),
+    gift: (gift) => completed.push(gift.count),
+  });
+  const gift = { giftId: 5879, giftType: 1, groupId: 'g', user: { uniqueId: 'Pepito' } };
+  for (const count of [1, 2, 5]) {
+    fixture.provider.emit('rawGift', { ...gift, repeatCount: count, repeatEnd: false });
+  }
+  fixture.provider.emit('rawGift', { ...gift, repeatCount: 5, repeatEnd: true });
+  assert.deepEqual(counts, [1, 1, 3]);
+  assert.deepEqual(completed, [5]);
+  assert.equal(fixture.provider.listenerCount('rawGift'), 1);
+  await connector.disconnect();
+});

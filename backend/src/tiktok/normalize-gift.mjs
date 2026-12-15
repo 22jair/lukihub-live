@@ -3,7 +3,7 @@ const MAX_GIFT_COUNT = 10000;
 const DEDUPLICATION_TTL_MS = 15 * 60 * 1000;
 const MAX_REMEMBERED_GIFTS = 5000;
 
-function readCompletedGift(event) {
+function readCompletedGift(event, allowPartial = false) {
   if (!event || typeof event !== 'object') {
     return null;
   }
@@ -22,7 +22,7 @@ function readCompletedGift(event) {
   const isStreak = giftType === STREAK_GIFT_TYPE;
   const hasFinished = event.repeatEnd === true || event.repeatEnd === 1;
 
-  if (isStreak && !hasFinished) {
+  if (isStreak && !hasFinished && !allowPartial) {
     return null;
   }
 
@@ -101,8 +101,9 @@ function readGiftImageUrl(event) {
   return null;
 }
 
-function normalizeGiftEvent(event) {
-  const gift = readCompletedGift(event);
+function normalizeGiftEvent(event, incremental) {
+  const groupId = String(event?.groupId ?? '');
+  const gift = readCompletedGift(event, incremental && groupId !== '' && groupId !== '0');
 
   if (!gift) {
     return null;
@@ -135,7 +136,7 @@ function normalizeGiftEvent(event) {
 }
 
 function removeExpiredIdentities(seen, time) {
-  for (const [identity, receivedAt] of seen) {
+  for (const [identity, { time: receivedAt }] of seen) {
     if (time - receivedAt <= DEDUPLICATION_TTL_MS) {
       break;
     }
@@ -144,21 +145,22 @@ function removeExpiredIdentities(seen, time) {
   }
 }
 
-function rememberGift(seen, identity, time) {
+function rememberGift(seen, identity, time, count) {
+  seen.delete(identity);
   if (seen.size >= MAX_REMEMBERED_GIFTS) {
     const oldestIdentity = seen.keys().next().value;
     seen.delete(oldestIdentity);
   }
 
-  seen.set(identity, time);
+  seen.set(identity, { time, count });
 }
 
-/** Cada conexion recuerda sus propios regalos; solo cuenta el final de las rachas. */
-export function createGiftNormalizer({ now = Date.now } = {}) {
+/** La jarra cuenta rachas completas; la galleta puede consumir sus incrementos. */
+export function createGiftNormalizer({ now = Date.now, incremental = false } = {}) {
   const seen = new Map();
 
   return function normalizeGift(event) {
-    const gift = normalizeGiftEvent(event);
+    const gift = normalizeGiftEvent(event, incremental);
 
     if (!gift) {
       return null;
@@ -167,11 +169,19 @@ export function createGiftNormalizer({ now = Date.now } = {}) {
     const time = now();
     removeExpiredIdentities(seen, time);
 
+    if (incremental && gift.id.startsWith('streak:')) {
+      const delta = gift.count - (seen.get(gift.id)?.count ?? 0);
+      if (delta <= 0) {
+        return null;
+      }
+      rememberGift(seen, gift.id, time, gift.count);
+      return { ...gift, id: `${gift.id}:${gift.count}`, count: delta };
+    }
     if (seen.has(gift.id)) {
       return null;
     }
 
-    rememberGift(seen, gift.id, time);
+    rememberGift(seen, gift.id, time, gift.count);
 
     return gift;
   };

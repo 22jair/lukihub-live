@@ -84,6 +84,13 @@ function createFortunePanelHarness(reducedMotion) {
   }
   render();
   return {
+    inputProps(id) {
+      return find(tree, (node) => node.type === 'input' && node.props.id === id)[0].props;
+    },
+    changeInput(id, target) {
+      this.inputProps(id).onChange({ target });
+      render();
+    },
     chooseTheme(value) {
       find(
         tree,
@@ -118,6 +125,22 @@ function createFortunePanelHarness(reducedMotion) {
   };
 }
 
+test('Fondo: checkbox transparente deshabilita el color y recupera la elección anterior', () => {
+  const panel = createFortunePanelHarness(false);
+  const color = () => panel.inputProps('fortune-background-color');
+  assert.equal(color().value, '#463929');
+  assert.equal(color().disabled, false);
+  panel.chooseTheme('christmas');
+  assert.equal(color().value, '#2d5140');
+  panel.changeInput('fortune-background-color', { value: '#123456' });
+  panel.changeInput('fortune-transparent', { checked: true });
+  assert.equal(color().disabled, true);
+  assert.equal(panel.inputProps('fortune-transparent').checked, true);
+  panel.changeInput('fortune-transparent', { checked: false });
+  assert.equal(color().value, '#123456');
+  assert.equal(color().disabled, false);
+});
+
 test('Movimiento reducido: no monta nieve; desactivarlo requiere otra simulación', () => {
   const panel = createFortunePanelHarness(true);
   panel.chooseTheme('christmas');
@@ -127,6 +150,7 @@ test('Movimiento reducido: no monta nieve; desactivarlo requiere otra simulació
   panel.reveal();
   panel.setReducedMotion(false);
   assert.equal(panel.snowflakes().length, 0);
+  panel.reveal();
   panel.click('Simular donita de 30 puntos');
   assert.equal(panel.snowflakes().length, 12);
   assert.equal(panel.listenerCount(), 1);
@@ -148,6 +172,7 @@ test('Activar movimiento reducido durante la nevada retira los copos y su listen
   panel.reveal();
   panel.setReducedMotion(false);
   assert.equal(panel.snowflakes().length, 0);
+  panel.reveal();
   panel.click('Simular donita de 30 puntos');
   assert.equal(panel.snowflakes().length, 12);
   panel.click('Reiniciar vista');
@@ -155,7 +180,7 @@ test('Activar movimiento reducido durante la nevada retira los copos y su listen
   assert.equal(panel.listenerCount(), 0);
 });
 
-test('La demo y el panel muestran las 180 predicciones y su configuración sin servicios externos', () => {
+test('La demo pública muestra las 180 predicciones y su configuración sin servicios externos', () => {
   const { load } = createModuleLoader({
     fetch() {
       throw new Error('La demo no debe hacer peticiones');
@@ -166,17 +191,19 @@ test('La demo y el panel muestran las 180 predicciones y su configuración sin s
       }
     },
   });
-  for (const path of [
-    '../src/app/galleta/page.tsx',
-    '../src/app/panel/overlays/galleta/page.tsx',
-  ]) {
+  for (const path of ['../src/app/galleta/page.tsx']) {
     const page = load(path).default;
     const html = renderToStaticMarkup(page());
     assert.equal((html.match(/<li(?:\s|>)/g) || []).length, 180);
-    assert.equal((html.match(/type="checkbox"/g) || []).length, 6);
+    assert.equal((html.match(/type="checkbox"/g) || []).length, 7);
     assert.equal((html.match(/checked=""/g) || []).length, 7);
     assert.equal((html.match(/type="radio"/g) || []).length, 2);
     assert.match(html, /Estilo de la galleta/);
+    assert.match(
+      html,
+      /class="fortune-heading"><h2>Galleta de la suerte<\/h2><\/header>/,
+    );
+    assert.doesNotMatch(html, /fortune-footer|fortune-signature|fortune-for[" ]/);
     assert.match(html, /Clásico/);
     assert.match(html, /Navideño/);
     assert.match(html, /data-theme="classic"/);
@@ -185,7 +212,7 @@ test('La demo y el panel muestran las 180 predicciones y su configuración sin s
     assert.match(html, /Simular donita de 30 puntos/);
     assert.match(html, /Donita · 30 puntos/);
     assert.match(html, /Nombre del participante/);
-    assert.match(html, /value="María"/);
+    assert.match(html, /value="Pepito"/);
     assert.match(html, /contenido es predefinido y no se edita/);
     assert.doesNotMatch(
       html,
