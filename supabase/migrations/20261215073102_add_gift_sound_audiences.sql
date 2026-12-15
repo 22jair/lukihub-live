@@ -47,4 +47,3 @@ language sql stable security definer set search_path = '' as $$
   where source.id = p_id and source.kind = 'emote-audio' and source.link_token = p_key
     and p_key ~ '^[a-f0-9]{64}$'
 $$;
-
