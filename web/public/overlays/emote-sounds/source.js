@@ -19,8 +19,9 @@ const lastSticker = debug.querySelector('#last-sticker');
 const testButton = debug.querySelector('#test-audio');
 const retryButton = debug.querySelector('#retry-audio');
 debug.hidden = search.get('debug') !== '1';
+const blockedChannels = new Set();
 
-function describe(message, blocked = false) {
+function describe(message, blocked = blockedChannels.size > 0) {
   if (debug.hidden) return;
   status.textContent = message;
   retryButton.hidden = !blocked;
@@ -89,31 +90,55 @@ const clips = createClipCache(async (path, signal) => {
   return response.blob();
 });
 
-const playback = createPlayback({
-  audio: document.querySelector('audio'),
-  resolveClip: clips.resolve,
-  async prepareVoice(path, signal) {
-    const blob = await readSource(signal, path);
-    if (signal.aborted) throw new DOMException('Clip cancelado', 'AbortError');
-    if (blob.size > 2 * 1024 * 1024) throw new Error('Clip demasiado grande.');
-    return URL.createObjectURL(blob);
-  },
-  releaseVoice: (url) => URL.revokeObjectURL(url),
-  onTrace({ flow, traceId }, stage, outcome) {
-    traceVoice(flow, traceId, stage, outcome);
-  },
-  onState(state) {
-    if (state === 'blocked')
-      describe('El navegador bloqueó el audio. Pulsa Reintentar audio.', true);
-    if (state === 'error') describe('No se pudo reproducir el clip.');
-    if (state === 'load-error')
-      describe('No se pudo descargar el MP3. Repite la prueba.');
-    if (state === 'playing') describe('Reproduciendo sonido.');
-  },
-});
+async function prepareVoice(path, signal) {
+  const blob = await readSource(signal, path);
+  if (signal.aborted) throw new DOMException('Clip cancelado', 'AbortError');
+  if (blob.size > 2 * 1024 * 1024) throw new Error('Clip demasiado grande.');
+  return URL.createObjectURL(blob);
+}
+
+function createSourcePlayback(selector, channel) {
+  return createPlayback({
+    audio: document.querySelector(selector),
+    resolveClip: clips.resolve,
+    ...(channel === 'chat'
+      ? {
+          prepareVoice,
+          releaseVoice: (url) => URL.revokeObjectURL(url),
+        }
+      : {}),
+    onTrace({ flow, traceId }, stage, outcome) {
+      traceVoice(flow, traceId, stage, outcome);
+    },
+    onState(state) {
+      if (state === 'blocked') blockedChannels.add(channel);
+      else blockedChannels.delete(channel);
+      if (blockedChannels.size) {
+        describe('El navegador bloqueó el audio. Pulsa Reintentar audio.');
+        return;
+      }
+      if (state === 'error') describe('No se pudo reproducir el clip.');
+      if (state === 'load-error')
+        describe('No se pudo descargar el MP3. Repite la prueba.');
+      if (state === 'playing') describe('Reproduciendo sonido.');
+    },
+  });
+}
+
+const chatPlayback = createSourcePlayback('#chat-audio', 'chat');
+const giftPlayback = createSourcePlayback('#gift-audio', 'gifts');
+
+function stopPlayback() {
+  chatPlayback.stop();
+  giftPlayback.stop();
+  blockedChannels.clear();
+  retryButton.hidden = true;
+}
+
 function testSavedAudio() {
   if (!ready || !testRule) return;
-  playback.enqueue({
+  const player = testRule.giftId ? giftPlayback : chatPlayback;
+  player.enqueue({
     giftId: testRule.giftId,
     creatorId: testRule.creatorId,
     ids: [testRule.emoteId],
@@ -124,7 +149,9 @@ function testSavedAudio() {
 if (!debug.hidden) {
   testButton.addEventListener('click', testSavedAudio);
   retryButton.addEventListener('click', () => {
-    if (!playback.retryPlayback()) testSavedAudio();
+    const chatRetried = chatPlayback.retryPlayback();
+    const giftsRetried = giftPlayback.retryPlayback();
+    if (!chatRetried && !giftsRetried) testSavedAudio();
   });
 }
 
@@ -136,7 +163,12 @@ function reset() {
   if (!debug.hidden) lastSticker.textContent = 'Esperando un sticker del LIVE.';
   reading?.abort();
   clearTimeout(refreshTimer);
-  playback.setRules([]);
+  chatPlayback.setRules([]);
+  giftPlayback.setRules([]);
+  blockedChannels.clear();
+  retryButton.hidden = true;
+  runtimeRules = undefined;
+  runtimeGiftRules = undefined;
   clips.clear();
 }
 
@@ -150,13 +182,27 @@ function reconnect() {
   delay = Math.min(delay * 2, MAX_RETRY_BASE_MS);
 }
 
+function updateRulesDiagnostics(stickerRules, giftRules) {
+  if (debug.hidden) return;
+  const allRules = [...stickerRules, ...giftRules];
+  const liveRules = allRules.filter(
+    (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
+  );
+  testRule = liveRules[0] ?? allRules.find((rule) => rule.volume > 0);
+  testButton.disabled = !testRule;
+  describe(
+    liveRules.length
+      ? `Fuente activa. Stickers y regalos con audio activo: ${liveRules.length}.`
+      : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker o regalo de TikTok.',
+  );
+}
+
 async function refreshRules(initial = false) {
   reading?.abort();
   const controller = new AbortController();
   reading = controller;
   if (initial) {
     ready = false;
-    playback.setRules([]);
   }
   try {
     const data = await readSource(controller.signal);
@@ -165,23 +211,22 @@ async function refreshRules(initial = false) {
       socket.close();
       return;
     }
-    const serialized = JSON.stringify([data.rules, data.giftRules ?? []]);
-    if (!ready || serialized !== runtimeRules) {
-      playback.setRules(data.rules, data.giftRules ?? []);
+    const serialized = JSON.stringify(data.rules);
+    const serializedGifts = JSON.stringify(data.giftRules ?? []);
+    const chatChanged = serialized !== runtimeRules;
+    const giftsChanged = serializedGifts !== runtimeGiftRules;
+    if (chatChanged) {
+      chatPlayback.setRules(data.rules);
+      blockedChannels.delete('chat');
       runtimeRules = serialized;
-      if (!debug.hidden) {
-        const allRules = [...data.rules, ...(data.giftRules ?? [])];
-        const liveRules = allRules.filter(
-          (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
-        );
-        testRule = liveRules[0] ?? allRules.find((rule) => rule.volume > 0);
-        testButton.disabled = !testRule;
-        describe(
-          liveRules.length
-            ? `Fuente activa. Stickers y regalos con audio activo: ${liveRules.length}.`
-            : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker o regalo de TikTok.',
-        );
-      }
+    }
+    if (giftsChanged) {
+      giftPlayback.setRules([], data.giftRules ?? []);
+      blockedChannels.delete('gifts');
+      runtimeGiftRules = serializedGifts;
+    }
+    if (!ready || chatChanged || giftsChanged) {
+      updateRulesDiagnostics(data.rules, data.giftRules ?? []);
     }
     ready = true;
     clearTimeout(refreshTimer);
@@ -191,7 +236,8 @@ async function refreshRules(initial = false) {
   }
 }
 
-let runtimeRules = '';
+let runtimeRules;
+let runtimeGiftRules;
 
 function enqueueVoice(path, flow, traceId) {
   if (!isVoiceTraceId(traceId)) return;
@@ -199,7 +245,7 @@ function enqueueVoice(path, flow, traceId) {
     traceVoice(flow, traceId, 'queue', 'not-ready');
     return;
   }
-  playback.enqueuePreview(path, { flow, traceId });
+  chatPlayback.enqueuePreview(path, { flow, traceId });
 }
 
 function handleMessage(message) {
@@ -219,7 +265,7 @@ function handleMessage(message) {
     if (active) void refreshRules(true);
     else describe('En espera. Ya hay otra fuente de audio activa.');
   } else if (active && data.type === 'audio-rules-changed') {
-    void refreshRules(true);
+    void refreshRules();
   } else if (
     data.type === 'audio-voice-preview' &&
     typeof data.clipId === 'string' &&
@@ -245,14 +291,14 @@ function handleMessage(message) {
           ? `TikTok LIVE conectado${data.username ? ' · @' + data.username : ''}.`
           : 'TikTok LIVE sin conexión activa.';
     }
-    if (data.state !== 'connected') playback.stop();
+    if (data.state !== 'connected') stopPlayback();
   } else if (
     ready &&
     (data.type === 'audio-live-gift' ||
       (data.type === 'audio-gift' && data.test === true))
   ) {
     if (typeof data.giftId !== 'string' || !/^[1-9]\d{0,29}$/.test(data.giftId)) return;
-    const result = playback.enqueue(data);
+    const result = giftPlayback.enqueue(data);
     if (!debug.hidden && result !== 'duplicate')
       lastSticker.textContent = `Regalo ${data.giftId}. ${stickerResults[result]}`;
   } else if (ready && Array.isArray(data.ids)) {
@@ -260,7 +306,7 @@ function handleMessage(message) {
     const manual =
       data.type === 'audio-emotes' && (data.test === true || data.creatorId === 'demo');
     if (!live && !manual) return;
-    const result = playback.enqueue(data);
+    const result = chatPlayback.enqueue(data);
     if (!debug.hidden && live && result !== 'duplicate') {
       lastSticker.textContent = `Recibido: ${data.ids.slice(0, 4).join(', ')}. ${stickerResults[result]}`;
     }
