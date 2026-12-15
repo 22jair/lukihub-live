@@ -45,6 +45,43 @@ predicciones estáticas, la selección de categorías y la demo local en `/galle
 
 app/ conserva Server Components por defecto. Los formularios interactivos son Client Components; sus efectos cancelan solicitudes, temporizadores y sockets al desmontar. Las peticiones de Supabase no se comparten entre usuarios y los errores de carga no se convierten en un formulario vacío que sobrescriba datos.
 
+## Catálogo de regalos
+
+`/panel/regalos` permite buscar por nombre o ID, filtrar por país y rango de
+monedas, ordenar, copiar IDs y descargar imágenes. No requiere un LIVE conectado.
+
+La lista propia vive en `src/features/gifts/data/catalog.json` y las imágenes
+WebP en `public/gifts/`. Ambos se versionan y se sirven desde LukiHub. La página
+no consulta APIs externas ni utiliza imágenes remotas. La importación inicial
+conserva los 2.198 regalos (1.483 imágenes diferentes), sus IDs de TikTok, nombres,
+valores, regiones y disponibilidad global de la referencia facilitada el
+15 de diciembre de 2026: `https://lightstream.lat/api/gifts/normalized?all=true`.
+La fecha de importación queda en `importedAt`; los datos no se sincronizan solos.
+
+Para una futura importación explícita desde un archivo JSON ya exportado:
+
+```powershell
+node scripts/import-gifts.mjs C:/ruta/regalos.json
+```
+
+Ejecutar desde la raíz. El archivo de entrada usa los campos `id`, `giftName`,
+`pictureUrl`, `diamondCount`, `isGlobalGift` y `regions`. El importador valida la
+lista y descarga las imágenes antes de reemplazar el catálogo; reutiliza las
+imágenes ya importadas y no guarda URLs externas en los datos finales. No se
+ejecuta durante la compilación, el despliegue ni al abrir el panel.
+
+Si falla una descarga, el importador termina con error y conserva la lista
+anterior; al reintentar reutiliza las imágenes completas. El panel muestra un
+respaldo si una imagen no se puede cargar y avisa si el navegador impide copiar
+un ID. Un rango de monedas invertido muestra una indicación para corregirlo.
+
+Comprobar con `node --test web/test/gift-catalog.test.cjs`,
+`npm run typecheck:web`, `npm test` y `npm run build` desde la raíz. La prueba del
+catálogo verifica filtros, ordenación, acceso al estudio, paginación inicial,
+validación de la importación y existencia de todas las imágenes locales.
+La revisión visual con una cuenta invitada y la comprobación de copia y descarga
+en un navegador autenticado siguen siendo comprobaciones manuales.
+
 ## Árbol de la comunidad
 
 El editor está en /panel/overlays/arbol. Aplica la migración de live_tree_settings al Supabase del entorno para habilitar el guardado y el enlace privado. Cada cuenta tiene un árbol con cuatro filas. La vista previa refleja los cambios mientras editas.
