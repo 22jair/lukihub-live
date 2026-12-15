@@ -1,3 +1,4 @@
+import { readViewerAudience } from './viewer-audience.mjs';
 import { createGiftNormalizer } from './normalize-gift.mjs';
 import { normalizeChatComment } from './normalize-chat.mjs';
 import {
@@ -119,7 +120,7 @@ class TikTokConnector {
     const gift = this.#normalizeGift(event);
 
     if (gift) {
-      this.#notify('gift', gift);
+      this.#notify('gift', gift, readViewerAudience(event));
     }
   }
 
@@ -152,9 +153,9 @@ class TikTokConnector {
     }
   }
 
-  #notify(name, value) {
+  #notify(name, ...args) {
     for (const subscriber of this.#subscribers) {
-      subscriber[name]?.(value);
+      subscriber[name]?.(...args);
     }
   }
 

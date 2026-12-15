@@ -21,8 +21,8 @@ export function AudioSourceCard({ sourceUrl }: { sourceUrl: string }) {
     <section className={styles.sourceCard} aria-labelledby="audio-source-title">
       <h2 id="audio-source-title">Un enlace para todo el audio</h2>
       <p>
-        Úsalo una sola vez en LIVE Studio u OBS. Reproduce los sonidos de stickers y las
-        voces del catálogo.
+        Úsalo una sola vez en LIVE Studio u OBS. Reproduce los sonidos de stickers,
+        regalos y las voces del catálogo.
       </p>
       <label htmlFor="shared-audio-url">Enlace privado de la fuente</label>
       <input

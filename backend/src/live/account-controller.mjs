@@ -19,6 +19,8 @@ const actions = new Set([
   'emote-rules-changed',
   'emote-simulate',
   'emote-test',
+  'gift-test',
+  'gift-rules-changed',
   'voice-preview',
   'fortune-source',
   'fortune-settings',
@@ -130,6 +132,21 @@ class AccountController {
       return session.clearJar();
     } else if (action === 'voice-preview') {
       return this.#executeVoicePreview(credentials.id, session, payload);
+    } else if (action === 'gift-rules-changed') {
+      session.notifyAudioRulesChanged();
+      return { audioReady: this.#hasAudioSource(credentials.id) };
+    } else if (action === 'gift-test') {
+      if (!this.#hasAudioSource(credentials.id)) {
+        throw new RequestError('Abre primero tu fuente de audio.', 409);
+      }
+      if (
+        typeof payload?.giftId !== 'string' ||
+        !/^[1-9]\d{0,29}$/.test(payload.giftId)
+      ) {
+        throw new RequestError('Regalo no valido.', 400);
+      }
+      session.testGiftAudio(payload.giftId);
+      return { audioReady: true };
     } else if (action.startsWith('emote-')) {
       return this.#executeEmoteAction(action, credentials.id, session, payload);
     }

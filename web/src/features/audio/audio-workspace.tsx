@@ -8,6 +8,7 @@ import {
   studioAudioReader,
   studioAudioLibrary,
   studioAudioStickers,
+  studioAudioGifts,
   studioAudioVoices,
 } from '../studio/routes';
 import styles from './audio-workspace.module.css';
@@ -16,6 +17,7 @@ const sections = [
   { href: studioAudio, label: 'Fuente de audio' },
   { href: studioAudioLibrary, label: 'Mis audios' },
   { href: studioAudioStickers, label: 'Stickers' },
+  { href: studioAudioGifts, label: 'Regalos' },
   { href: studioAudioVoices, label: 'Voces del chat' },
   { href: studioAudioReader, label: 'Lectura en esta PC' },
 ];
@@ -60,7 +62,7 @@ export function AudioWorkspace() {
           <strong>Fuente de audio compartida</strong>
           <span>
             {connected === true
-              ? 'Conectada · reproduce stickers y voces del catálogo'
+              ? 'Conectada · reproduce stickers, regalos y voces del catálogo'
               : connected === false
                 ? 'Sin conectar · abre el enlace en LIVE Studio u OBS'
                 : connected === null

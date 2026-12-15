@@ -112,6 +112,7 @@ const playback = createPlayback({
 function testSavedAudio() {
   if (!ready || !testRule) return;
   playback.enqueue({
+    giftId: testRule.giftId,
     creatorId: testRule.creatorId,
     ids: [testRule.emoteId],
     test: true,
@@ -162,20 +163,21 @@ async function refreshRules(initial = false) {
       socket.close();
       return;
     }
-    const serialized = JSON.stringify(data.rules);
+    const serialized = JSON.stringify([data.rules, data.giftRules ?? []]);
     if (!ready || serialized !== runtimeRules) {
-      playback.setRules(data.rules);
+      playback.setRules(data.rules, data.giftRules ?? []);
       runtimeRules = serialized;
       if (!debug.hidden) {
-        const liveRules = data.rules.filter(
+        const allRules = [...data.rules, ...(data.giftRules ?? [])];
+        const liveRules = allRules.filter(
           (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
         );
-        testRule = liveRules[0] ?? data.rules.find((rule) => rule.volume > 0);
+        testRule = liveRules[0] ?? allRules.find((rule) => rule.volume > 0);
         testButton.disabled = !testRule;
         describe(
           liveRules.length
-            ? `Fuente activa. Stickers guardados con audio activo: ${liveRules.length}.`
-            : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker de TikTok.',
+            ? `Fuente activa. Stickers y regalos con audio activo: ${liveRules.length}.`
+            : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker o regalo de TikTok.',
         );
       }
     }
@@ -242,6 +244,15 @@ function handleMessage(message) {
           : 'TikTok LIVE sin conexión activa.';
     }
     if (data.state !== 'connected') playback.stop();
+  } else if (
+    ready &&
+    (data.type === 'audio-live-gift' ||
+      (data.type === 'audio-gift' && data.test === true))
+  ) {
+    if (typeof data.giftId !== 'string' || !/^[1-9]\d{0,29}$/.test(data.giftId)) return;
+    const result = playback.enqueue(data);
+    if (!debug.hidden && result !== 'duplicate')
+      lastSticker.textContent = `Regalo ${data.giftId}. ${stickerResults[result]}`;
   } else if (ready && Array.isArray(data.ids)) {
     const live = data.type === 'audio-live-emotes';
     const manual =

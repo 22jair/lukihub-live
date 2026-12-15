@@ -11,6 +11,7 @@ import {
   studioAudio,
   studioAudioLibrary,
   studioAudioStickers,
+  studioAudioGifts,
   studioAudioVoices,
 } from '../../../features/studio/routes';
 import styles from '../../../features/studio/studio.module.css';
@@ -33,7 +34,9 @@ export default async function AudioSourcePage() {
     <>
       <header className={styles.heading}>
         <h1>Fuente de audio</h1>
-        <p>Conecta una vez la fuente que reproduce stickers y voces del catálogo.</p>
+        <p>
+          Conecta una vez la fuente que reproduce stickers, regalos y voces del catálogo.
+        </p>
       </header>
       {link ? <AudioSourceCard sourceUrl={link} /> : <p role="alert">{message}</p>}
       <div className={styles.cards} style={{ marginTop: 20 }}>
@@ -44,6 +47,10 @@ export default async function AudioSourcePage() {
         <Link className={styles.cardLink} href={studioAudioStickers}>
           <h2>Configurar stickers</h2>
           <p>Asigna tus MP3 y define quién puede activar cada sonido.</p>
+        </Link>
+        <Link className={styles.cardLink} href={studioAudioGifts}>
+          <h2>Configurar regalos</h2>
+          <p>Elige qué sonido reproduce cada regalo al terminar su racha.</p>
         </Link>
         <Link className={styles.cardLink} href={studioAudioVoices}>
           <h2>Configurar voces</h2>

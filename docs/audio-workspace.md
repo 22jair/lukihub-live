@@ -1,6 +1,6 @@
 # Audio del estudio
 
-La sección **Audio** reúne la salida compartida de LIVE Studio u OBS y separa las tareas de configuración. La fuente privada existente reproduce tanto MP3 de stickers como voces del catálogo; la lectura con la voz del navegador ocurre en la PC que tiene abierta esa página.
+La sección **Audio** reúne la salida compartida de LIVE Studio u OBS y separa las tareas de configuración. La fuente privada existente reproduce MP3 de stickers y regalos, además de voces del catálogo; la lectura con la voz del navegador ocurre en la PC que tiene abierta esa página.
 
 ## Dónde se configura cada cosa
 
@@ -9,14 +9,15 @@ La sección **Audio** reúne la salida compartida de LIVE Studio u OBS y separa 
 | **Fuente de audio** (`/panel/audio`) | Copiar el único enlace privado, comprobar si hay una fuente conectada y abrir una prueba en navegador. |
 | **Mis audios** (`/panel/audio/mis-audios`) | Subir MP3 de hasta 2 MB y escucharlos desde una biblioteca compartida. |
 | **Stickers** (`/panel/audio/stickers`) | Sincronizar stickers, elegir un MP3 de Mis audios, ajustar volumen, espera y audiencia; probar en la fuente. |
+| **Regalos** (`/panel/audio/regalos`) | Buscar un regalo, asignarle un MP3 de Mis audios, ajustar volumen, espera y audiencia, pausar y probar el sonido. |
 | **Voces del chat** (`/panel/audio/voces`) | Buscar por nombre o comando, probar una voz aquí o en la fuente y editar su audiencia. |
 | **Lectura en esta PC** (`/panel/audio/lectura`) | Activar `!voz` o la lectura del chat con la síntesis del navegador y ajustar voz, volumen y velocidad locales. |
 
-El estado de la fuente aparece en las cinco vistas. La URL privada completa se muestra únicamente en **Fuente de audio**. Las direcciones anteriores `/panel/sonidos` y `/panel/chat-voz` redirigen a **Stickers** y **Lectura en esta PC**.
+El estado de la fuente aparece en las seis vistas. La URL privada completa se muestra únicamente en **Fuente de audio**. Las direcciones anteriores `/panel/sonidos` y `/panel/chat-voz` redirigen a **Stickers** y **Lectura en esta PC**.
 
 En **Mis audios**, pulsa **Subir MP3** y elige un archivo de hasta 2 MB. El archivo aparece en la biblioteca y **Escuchar** permite comprobarlo en esta PC. Después, abre **Stickers**, selecciona uno y elige el archivo en **Audio de mi biblioteca**; el volumen, la espera y la audiencia pertenecen a esa asignación. Los archivos ya existentes aparecen en la nueva pantalla sin volver a subirlos. La biblioteca requiere una sesión vigente, pero no un LIVE conectado ni una fuente de audio abierta. No necesita configuración ni migraciones adicionales.
 
-Si la biblioteca no carga, muestra un error con **Reintentar**. Una carga con extensión, contenido o tamaño inválidos se rechaza sin guardar el archivo. Si falla la escucha, se muestra el error; si el navegador impide reproducir automáticamente, utiliza el control de audio. En esta primera separación se mantienen la subida y la escucha; renombrar, eliminar archivos y configurar audio para regalos quedan fuera de este cambio.
+Si la biblioteca no carga, muestra un error con **Reintentar**. Una carga con extensión, contenido o tamaño inválidos se rechaza sin guardar el archivo. Si falla la escucha, se muestra el error; si el navegador impide reproducir automáticamente, utiliza el control de audio. En esta primera separación se mantienen la subida y la escucha; renombrar y eliminar archivos quedan fuera de este cambio.
 
 Cada voz del catálogo muestra un avatar pequeño en `web/public/voice-avatars/`. La ruta se declara junto a la `key`, el comando y el proveedor en `web/public/shared/chat-voices.mjs`, por lo que la imagen conserva la misma identidad que usa el sintetizador y la configuración de audiencia.
 Para añadir un avatar propio, guarda un archivo WebP con la clave de la voz como nombre y declara su ruta en la entrada del catálogo. Wendy Guevara usa wendy_guevara.webp. Si una voz no declara avatar, el catálogo le asigna la imagen predeterminada default.png de la misma carpeta.
@@ -25,19 +26,54 @@ Para añadir un avatar propio, guarda un archivo WebP con la clave de la voz com
 
 ```mermaid
 flowchart LR
-  Viewer[Comentario o sticker en TikTok] --> Live[Backend LIVE]
+  Viewer[Comentario, sticker o regalo en TikTok] --> Live[Backend LIVE]
   Live -->|Sticker permitido| Source[Fuente de audio en OBS o LIVE Studio]
+  Live -->|Regalo al terminar la racha| Source
   Live -->|Comando de voz permitido| Source
   Live -->|Sin fuente y lector activo| Browser[Lectura en esta PC]
   Settings[Stickers y Voces del chat] -->|Reglas independientes| Live
 ```
 
-La fuente sigue siendo un único reproductor: el enlace y las credenciales no cambian por mover los controles. Los stickers conservan sus reglas en `live_emote_sounds`; las voces conservan sus audiencias en `live_chat_voice_settings`. Los MP3 se gestionan por separado en `live_audio_assets`. La pantalla Mis audios usa `/api/audio-library` y no inicializa el reproductor ni sincroniza stickers. Stickers consulta la biblioteca actualizada fuera de su caché de reglas. No se combinan datos ni se requiere una migración. El estado compartido se consulta sin descargar la biblioteca de MP3 ni las reglas de stickers.
+La fuente sigue siendo un único reproductor: el enlace y las credenciales no cambian por mover los controles. Los regalos conservan sus reglas en `live_gift_sounds`; los stickers conservan sus reglas en `live_emote_sounds`; las voces conservan sus audiencias en `live_chat_voice_settings`. Los MP3 se gestionan por separado en `live_audio_assets`. La pantalla Mis audios usa `/api/audio-library` y no inicializa el reproductor ni sincroniza stickers. Stickers consulta la biblioteca actualizada fuera de su caché de reglas. La ampliación para regalos requiere la migración `20261215072019_add_live_gift_sounds.sql`, que añade sus reglas y permite a la fuente privada leer sus MP3. Conserva las reglas existentes de stickers. El estado compartido se consulta sin descargar la biblioteca de MP3 ni las reglas de stickers.
 
 Para escuchar una voz, elige **Escuchar voz** en el panel o **Probar en la fuente de Sonidos** con la fuente conectada. El volumen y la velocidad de **Lectura en esta PC** afectan a la síntesis local; la fuente de Sonidos tiene su propia reproducción. Mantén abierta **Lectura en esta PC** durante el directo. Su enlace hacia Voces del chat abre otra pestaña para que puedas configurar el catálogo sin detener el lector local.
 
 Si la fuente no aparece conectada, abre el enlace privado en LIVE Studio u OBS y verifica que el audio esté habilitado. Una pestaña de prueba puede ocupar el reproductor; ciérrala para que tome el turno la fuente de la transmisión. Si no cargan las reglas, revisa las migraciones existentes y la conexión a Supabase antes de guardar cambios.
 
+
+## Regalos con audio
+
+Abre **Audio → Regalos**, pulsa **Añadir regalo** y busca por nombre o ID en el selector visual. El filtro **Sin configurar** muestra los regalos que aún no tienen una asignación. El selector se cierra con Escape o con su botón de cierre y devuelve el foco a la pantalla de configuración. También puedes entrar desde **Configurar sonido** en una tarjeta del catálogo de Regalos; el enlace abre directamente su editor. Selecciona un MP3 de **Mis audios**, ajusta volumen (0–100 %), espera (0–30 s) y quién puede activar el sonido, y pulsa **Asignar sonido**. Para editar una asignación existente, usa **Guardar cambios**. Puedes asignar el mismo MP3 a varios regalos y stickers; cada asignación conserva sus ajustes y audiencia. La primera versión configura los regalos globales del catálogo existente.
+
+**Tus regalos** reúne las asignaciones en una lista lateral con imagen, archivo, audiencia e indicador de estado. El editor muestra el regalo seleccionado y agrupa audio, reproducción, audiencia y activación. En pantallas pequeñas la lista pasa encima del editor. Las acciones de escucha quedan junto al audio y el guardado tiene su propio pie; quitar una regla es una acción separada. Desmarca **Sonido activo** para pausarlo conservando la asignación, o usa **Quitar sonido** para eliminar solo la regla; el MP3 permanece en la biblioteca. **Escuchar aquí** usa la configuración guardada y **Probar en la fuente** envía únicamente audio: no agrega regalos a la jarra ni activa la galleta. Guarda los cambios antes de probarlos. **Abrir biblioteca** abre Mis audios en otra pestaña para conservar el regalo que estás configurando; al volver se actualizan los archivos disponibles.
+
+Las audiencias siguen exactamente el patrón de Stickers: **Moderadores**, **Suscriptores**, **Quiéreme** con nivel mínimo, o **Público**. Basta con cumplir una opción marcada; Público permite a cualquier espectador y desactiva las otras casillas. Las nuevas asignaciones comienzan con Moderadores y Suscriptores. Las asignaciones anteriores a la migración de audiencias conservan Público para mantener su comportamiento hasta que se editen.
+
+El editor (`AudienceFields`), el lector de formularios (`readAudienceForm`), las etiquetas (`audienceLabel`) y el evaluador (`allowsAudience`) son compartidos con Stickers. Cada regla de regalo almacena únicamente `audience` y `minimum_fan_level`; los grupos, sus nombres y su lógica siguen definidos en `live-audience.mjs`. Los roles del espectador se leen de las insignias del evento de TikTok y viajan solo en el evento de audio; no se guardan en la regla ni en la biblioteca. El nivel de Quiéreme vinculado a otro creador no concede acceso al sonido de este LIVE.
+
+La fuente evalúa la audiencia antes de deduplicar o aplicar la espera: un espectador sin permisos no consume el turno de otro que sí los tiene. Las pruebas manuales del propietario permiten escuchar una regla guardada sin simular la audiencia de un espectador, igual que en Stickers.
+
+Al recibir un regalo individual, la fuente reproduce su MP3 una vez. En una racha, reproduce una sola vez al terminar, aunque el total sea de 20 o más regalos. El normalizador existente descarta actualizaciones intermedias y duplicados. La espera se aplica por regalo para toda la cuenta, independientemente del espectador. Los eventos sin una fuente conectada no se acumulan para más tarde. Los MP3 sin asignación, las reglas pausadas, el volumen cero y los espectadores fuera de la audiencia no reproducen audio.
+
+Los regalos usan la misma cola que stickers y voces: un clip a la vez, hasta 50 pendientes y ocho segundos por clip. Si la cola se llena, se descarta la nueva reproducción. Cada regalo usa una clave diferente de las de stickers, por lo que sus esperas y eventos no se confunden.
+
+```mermaid
+flowchart LR
+  Panel[Audio: Regalos] -->|MP3 de Mis audios| Rules[Reglas por cuenta]
+  Rules -->|Fuente privada y URLs temporales| Player[Reproductor compartido]
+  TikTok[Regalo de TikTok] --> Normalize[Final de racha y deduplicación]
+  Normalize -->|audio-live-gift| Player
+  Test[Probar en la fuente] -->|audio-gift de prueba| Player
+```
+
+La migración `20261215073102_add_gift_sound_audiences.sql` amplía las reglas existentes con audiencia y nivel mínimo, valida ambos campos y los incluye en `giftRules` de la fuente. No copia los MP3 ni crea catálogos adicionales.
+
+La configuración se guarda mediante `/api/gift-sounds`, con sesión vigente, origen válido y acceso por propietario. `live_gift_sounds` referencia la biblioteca mediante una clave compuesta por cuenta y archivo. La fuente obtiene `giftRules` junto a las reglas de stickers y solo puede firmar archivos asignados a esa misma cuenta con runtime activo. El enlace de OBS o LIVE Studio se conserva.
+
+Si falla la carga, corrige la conexión o aplica la migración y pulsa **Reintentar**; el editor no guarda datos vacíos sobre una configuración que no pudo leerse. Si el backend no responde después de guardar, la regla se conserva y se avisa que la fuente actualizará al reconectar; una fuente conectada también consulta cambios cada minuto. Si falta la fuente al probar, abre el enlace privado y habilita su audio. La biblioteca y las reglas pueden consultarse sin un LIVE conectado; el panel intenta preparar el runtime para la fuente al abrirse.
+
 ## Comprobaciones
 
-Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Comprobar manualmente las cinco vistas en escritorio y móvil, la redirección de los enlaces anteriores, el estado de fuente conectada y desconectada, la subida y escucha de un MP3 en Mis audios, su asignación a un sticker y la prueba de una voz en la fuente, además de la lectura local en una pestaña separada.
+Ejecutar `npm run typecheck:web`, `npm test` y `npm run build`. Comprobar manualmente las seis vistas en escritorio y móvil, la redirección de los enlaces anteriores, el estado de fuente conectada y desconectada, la subida y escucha de un MP3 en Mis audios, su asignación a un sticker y un regalo, las pruebas de regalo y voz en la fuente y una racha real con espectadores permitidos y restringidos, además de la lectura local en una pestaña separada.
+
+Las pruebas automatizadas de regalos están en `backend/test/gift-audio.test.mjs`, `web/test/gift-sounds.test.cjs` y `web/test/emote-playback.test.cjs`. `supabase/tests/gift-sounds.sql` verifica RLS, validaciones y lectura por fuente en una transacción que termina en `ROLLBACK`; puede ejecutarse con `execute_sql` sobre el proyecto después de aplicar la migración.

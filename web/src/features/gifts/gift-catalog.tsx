@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import Link from 'next/link';
+import { studioAudioGifts } from '../studio/routes';
 import { defaultGiftFilters, filterGifts, type Gift, type GiftFilters } from './model';
 import styles from './gift-catalog.module.css';
 
@@ -82,6 +84,13 @@ function GiftCard({ gift }: { gift: Gift }) {
       </div>
       <div className={styles.availability}>
         <span className={styles.global}>◎ Global</span>
+        <Link
+          href={`${studioAudioGifts}?regalo=${gift.id}`}
+          className={styles.soundLink}
+          aria-label={`Configurar sonido de ${gift.name}`}
+        >
+          Configurar sonido
+        </Link>
       </div>
     </li>
   );

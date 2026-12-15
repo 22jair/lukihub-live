@@ -144,6 +144,7 @@
 }
 
 .content {
+  width: 100%;
   max-width: 1260px;
   padding: clamp(24px, 5vw, 56px) clamp(20px, 4vw, 48px) 56px;
   margin-inline: auto;

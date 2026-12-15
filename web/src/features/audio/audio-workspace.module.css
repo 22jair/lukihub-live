@@ -1,5 +1,7 @@
 .workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 18px;
   margin-bottom: 26px;
 }
@@ -16,6 +18,7 @@
 }
 .sourceBar div {
   display: grid;
+  min-width: 0;
   gap: 3px;
 }
 .sourceBar strong {

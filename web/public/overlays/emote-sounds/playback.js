@@ -51,18 +51,23 @@ export function createPlayback({
     playing?.finish(false);
   }
 
-  function setRules(items) {
+  function ruleKey(rule) {
+    return rule.giftId ? `gift:${rule.giftId}` : `${rule.creatorId}:${rule.emoteId}`;
+  }
+
+  function setRules(items, giftItems = []) {
     stop();
-    rules = new Map(items.map((rule) => [`${rule.creatorId}:${rule.emoteId}`, rule]));
+    rules = new Map([...items, ...giftItems].map((rule) => [ruleKey(rule), rule]));
     for (const key of lastPlayed.keys()) {
       if (!rules.has(key)) lastPlayed.delete(key);
     }
   }
 
-  function enqueue({ creatorId, ids, test, audience, deliveryId }) {
-    const delivery = deliveryId && `${creatorId}:${deliveryId}`;
+  function enqueue({ creatorId, ids, giftId, test, audience, deliveryId }) {
+    const delivery = deliveryId && `${giftId ? 'gift' : creatorId}:${deliveryId}`;
     if (delivery && recentDeliveries.has(delivery)) return 'duplicate';
-    const matches = ids.map((id) => rules.get(`${creatorId}:${id}`)).filter(Boolean);
+    const keys = giftId ? [`gift:${giftId}`] : ids.map((id) => `${creatorId}:${id}`);
+    const matches = keys.map((key) => rules.get(key)).filter(Boolean);
     if (!matches.length) return 'unassigned';
     const enabled = matches.filter((rule) => rule.enabled || test);
     if (!enabled.length) return 'paused';
@@ -72,7 +77,7 @@ export function createPlayback({
     if (!allowed.length) return 'restricted';
     const rule = allowed.find((candidate) => candidate.volume > 0);
     if (!rule) return 'muted';
-    const key = `${creatorId}:${rule.emoteId}`;
+    const key = ruleKey(rule);
     const started = now();
     if (!test && started - (lastPlayed.get(key) ?? -Infinity) < rule.cooldown * 1000)
       return 'cooldown';
