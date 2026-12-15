@@ -131,7 +131,7 @@ test('Galleta: cerrar todas las fuentes pausa y recargar conserva la lectura y l
   time.tick(1300 + 5000);
   const id = queue.state.active.id;
   releaseA();
-  assert.equal(queue.state.paused, false);
+  assert.equal(time.count(), 1, 'La lectura sigue activa mientras quede otra fuente');
   releaseB();
   assert.equal(queue.state.pending, 9999);
   assert.equal(time.count(), 0);

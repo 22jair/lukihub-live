@@ -14,7 +14,7 @@ export const defaultFortuneSettings = Object.freeze({
   categories: Object.freeze(categories.map(({ id }) => id)),
 });
 
-export function parseFortuneGift(value) {
+function parseFortuneGift(value) {
   if (
     !value ||
     typeof value !== 'object' ||

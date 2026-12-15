@@ -160,7 +160,6 @@ export function connectFortuneSource({
       }
       render(state);
     };
-    current.onerror = () => {};
     current.onclose = (event) => {
       if (disposed || socket !== current) return;
       socket = undefined;
@@ -180,14 +179,14 @@ export function connectFortuneSource({
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
-      if (disposed || controller.signal.aborted) return;
+      if (disposed) return;
       if ([401, 403, 404].includes(response.status)) {
         onError('El enlace de la galleta no es válido. Revisa el enlace privado.');
         return;
       }
       if (!response.ok) throw new Error('Fuente no disponible');
       const data = await response.json();
-      if (disposed || controller.signal.aborted) return;
+      if (disposed) return;
       if (!settings) {
         settings = parseFortuneSettings(data.settings);
         if (!settings) throw new Error('Configuración no disponible');
@@ -213,7 +212,7 @@ export function connectFortuneSource({
     clearSnow();
     if (avatarImage) avatarImage.onerror = null;
     if (socket) {
-      socket.onclose = socket.onmessage = socket.onopen = socket.onerror = null;
+      socket.onclose = socket.onmessage = socket.onopen = null;
       socket.close();
       socket = undefined;
     }

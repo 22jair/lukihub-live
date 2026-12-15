@@ -1,6 +1,5 @@
 import type { FortuneSettings } from './model.mjs';
 import type { FortunePhrase } from './phrases.mjs';
-export const FORTUNE_OPEN_MS: number;
 export const FORTUNE_READ_MS: number;
 export interface FortuneQueueState {
   type: 'fortune-state';
@@ -13,7 +12,6 @@ export interface FortuneQueueState {
     deadline: number;
   } | null;
   pending: number;
-  paused: boolean;
 }
 export class FortuneQueue {
   constructor(options?: {

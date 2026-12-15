@@ -6,7 +6,6 @@ export interface FortuneGift {
   id: string;
   name: string;
 }
-export function parseFortuneGift(value: unknown): FortuneGift | null;
 export interface FortuneSettings {
   theme: 'classic' | 'christmas';
   background: string;
