@@ -138,6 +138,26 @@ Las cuatro migraciones incluidas ya se aplicaron al proyecto configurado durante
 el desarrollo. En otro entorno deben aplicarse antes de publicar la web o
 conectar el LIVE, porque la conexión carga la regla guardada.
 
+## Organización del panel
+
+La página separa las tareas de preparar el overlay y probarlo. En escritorio,
+la columna izquierda reúne una vista previa con marco, el estado de la prueba y
+los campos de nombre/cantidad; permanece visible al recorrer la configuración en pantallas con altura suficiente.
+La derecha agrupa estilo, fondo, categorías y regalo, con Guardar al final de
+ese bloque. La vista móvil pasa a una columna, con controles adaptables.
+
+Los estilos se eligen mediante tarjetas con las ilustraciones existentes. El
+fondo transparente se reconoce por un damero que solo aparece en la vista del
+panel. El enlace privado y las instrucciones de OBS/LIVE Studio se despliegan
+en su propio bloque; la biblioteca de 180 predicciones también es desplegable.
+La simulación indica que es local para distinguirla de los regalos del directo.
+Los campos tienen etiquetas visibles y los controles admiten teclado y foco.
+
+Se aplica la skill de arquitectura de información para agrupar por tarea y
+reducir contenido secundario visible. Son cambios de JSX y CSS del panel: se
+reutilizan la cola, la persistencia, la fuente autónoma y las ilustraciones.
+No se incorporan dependencias, fuentes tipográficas remotas ni imágenes nuevas.
+La validación visual y la valoración de uso quedan a cargo del usuario.
 ## Diseño y estilos
 
 La galleta cerrada muestra únicamente el título grande **Galleta de la suerte**.

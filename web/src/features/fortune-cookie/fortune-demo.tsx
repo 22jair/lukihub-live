@@ -2,31 +2,52 @@ import { categories } from '../../../public/overlays/fortune-cookie/model.mjs';
 import { phrases } from '../../../public/overlays/fortune-cookie/phrases.mjs';
 import { FortunePanel } from './fortune-panel';
 import type { FortunePanelProps } from './fortune-panel';
-import studio from '../studio/studio.module.css';
 import styles from './fortune-panel.module.css';
 
 export function FortuneDemo(props: FortunePanelProps = {}) {
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-studio={Boolean(props.sourceUrl)}>
+      <nav className={styles.breadcrumb} aria-label="Ruta de la página">
+        <a href={props.sourceUrl ? '/panel/overlays' : '/'}>
+          {props.sourceUrl ? 'Overlays' : 'Inicio'}
+        </a>
+        <span aria-hidden="true">/</span>
+        <span>Galleta de la suerte</span>
+      </nav>
       <header className={styles.heading}>
-        <h1>Galleta de la suerte</h1>
-        <p>
-          Una pequeña sorpresa para tu comunidad. Elige un estilo y descubre tu fortuna.
-        </p>
+        <div>
+          <h1>Galleta de la suerte</h1>
+          <p>Convierte un regalo en una pequeña sorpresa para tu comunidad.</p>
+        </div>
+        <a className={styles.libraryLink} href="#fortune-library">
+          Explorar predicciones <span aria-hidden="true">↓</span>
+        </a>
       </header>
-      <div className={styles.layout}>
-        <FortunePanel {...props} />
-        <section className={studio.card} aria-labelledby="fortune-library">
-          <h2 id="fortune-library">Explora las 180 predicciones</h2>
-          <p>
-            30 por categoría. Puedes leerlas aquí; el contenido es predefinido y no se
-            edita.
-          </p>
+      <FortunePanel {...props} />
+      <section
+        id="fortune-library"
+        className={styles.libraryCard}
+        aria-label="Biblioteca de predicciones"
+      >
+        <details>
+          <summary className={styles.librarySummary}>
+            <span className={styles.sectionIcon} aria-hidden="true">
+              ✧
+            </span>
+            <span>
+              <strong>Explora las 180 predicciones</strong>
+              <small>30 por categoría. El contenido es predefinido y no se edita.</small>
+            </span>
+            <span className={styles.disclosureArrow} aria-hidden="true">
+              ⌄
+            </span>
+          </summary>
           <div className={styles.library}>
             {categories.map((category) => (
               <details key={category.id}>
                 <summary>
-                  {category.icon} {category.label} · 30 predicciones
+                  <span aria-hidden="true">{category.icon}</span> {category.label}
+                  <span className={styles.phraseCount}>30 predicciones</span>
                 </summary>
                 <ol>
                   {phrases
@@ -38,8 +59,8 @@ export function FortuneDemo(props: FortunePanelProps = {}) {
               </details>
             ))}
           </div>
-        </section>
-      </div>
+        </details>
+      </section>
     </div>
   );
 }
