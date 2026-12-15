@@ -144,6 +144,7 @@ test('Catálogo: actualiza el nombre del regalo seleccionado antes de guardar si
     const panel = createFortunePanelHarness(false, {
       props: {
         sourceUrl: 'https://live.test/source',
+        gifts: available ? [{ id: '5879', name: 'Doughnut' }] : [],
         initialSettings: {
           theme: 'classic',
           background: 'theme',
@@ -152,18 +153,11 @@ test('Catálogo: actualiza el nombre del regalo seleccionado antes de guardar si
         },
       },
       fetch: async (url, options) => {
-        if (url.endsWith('/gifts'))
-          return {
-            ok: true,
-            json: async () => ({
-              gifts: available ? [{ id: '5879', name: 'Doughnut' }] : [],
-            }),
-          };
+        assert.equal(url, '/api/fortune-cookie');
         saved = JSON.parse(options.body);
         return { ok: true, json: async () => ({}) };
       },
     });
-    await panel.clickAsync('Cargar regalos del LIVE');
     const expected = available ? 'Doughnut' : 'Donita';
     assert.ok(JSON.stringify(panel.giftOptions()).includes(expected));
     await panel.clickAsync('Guardar configuración');

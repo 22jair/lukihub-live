@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createTikTokConnectorFactory } from '../src/tiktok/connector.mjs';
+import { FortuneQueue } from '../../web/public/overlays/fortune-cookie/queue.mjs';
+import catalog from '../../web/src/features/gifts/data/catalog.json' with { type: 'json' };
 
 function sdkFixture(modern, { state, webClient } = {}) {
   let provider;
@@ -203,160 +205,67 @@ test('Conector: omite la lectura de emotes mientras nadie los necesita', async (
   await connector.disconnect();
 });
 
-test('Conector: catálogo del LIVE y combo incremental de galleta comparten proveedor', async () => {
+test('Conector: cinco Doughnut sin nombre y otros dos se encolan sin consultar un catálogo remoto', async () => {
+  const doughnut = catalog.gifts.find((gift) => gift.name === 'Doughnut');
+  assert.equal(doughnut.id, '5879');
+  assert.equal(doughnut.coins, 30);
+  const queue = new FortuneQueue();
+  queue.configure({
+    theme: 'classic',
+    categories: ['amor'],
+    gift: { id: doughnut.id, name: doughnut.name },
+  });
   const fixture = sdkFixture(true);
   const connector = await createTikTokConnectorFactory({
     loadSdk: async () => fixture.sdk,
   })('ari');
-  let requests = 0;
+  let catalogCalls = 0;
   fixture.provider.fetchAvailableGifts = async () => {
-    requests++;
-    return { gifts: [{ id: 5879, name: 'Doughnut', diamond_count: 30 }] };
+    catalogCalls++;
+    throw new Error('El LIVE no debe consultar el catálogo remoto');
   };
-  assert.deepEqual(await connector.getGiftCatalog(), [
-    { id: '5879', name: 'Doughnut', coins: 30 },
-  ]);
-  assert.equal(requests, 1);
-  assert.deepEqual(await connector.getGiftCatalog(), [
-    { id: '5879', name: 'Doughnut', coins: 30 },
-  ]);
-  assert.equal(requests, 1, 'El panel reutiliza el catálogo cargado');
-  const counts = [],
-    completed = [],
-    names = [],
-    completedNames = [];
+  const completed = [];
   connector.subscribe({
-    fortuneGift: (gift) => {
-      counts.push(gift.count);
-      names.push(gift.name);
-    },
-    gift: (gift) => {
-      completed.push(gift.count);
-      completedNames.push(gift.name);
-    },
+    fortuneGift: (gift) => queue.enqueue(gift),
+    gift: (gift) => completed.push(gift),
   });
-  const gift = {
-    giftId: 5879,
+  const combo = {
+    giftId: Number(doughnut.id),
     giftType: 1,
-    groupId: 'g',
+    groupId: 'first',
     user: { uniqueId: 'Pepito' },
-    gift: { name: 'Donita' },
   };
-  for (const count of [1, 2, 5]) {
-    fixture.provider.emit('rawGift', { ...gift, repeatCount: count, repeatEnd: false });
-  }
-  fixture.provider.emit('rawGift', { ...gift, repeatCount: 5, repeatEnd: true });
-  assert.deepEqual(counts, [1, 1, 3]);
-  assert.deepEqual(completed, [5]);
-  assert.deepEqual(names, ['Doughnut', 'Doughnut', 'Doughnut']);
-  assert.deepEqual(completedNames, ['Donita'], 'Conserva los nombres del flujo de jarra');
-  assert.equal(fixture.provider.listenerCount('rawGift'), 1);
-  await connector.disconnect();
-});
-
-test('Conector: un catálogo fallido o pendiente no bloquea LIVE y se puede reintentar', async () => {
-  for (const mode of ['failed', 'pending', 'disabled']) {
-    const fixture = sdkFixture(true);
-    const connector = await createTikTokConnectorFactory({
-      loadSdk: async () => fixture.sdk,
-    })('ari');
-    let requests = 0,
-      finish;
-    fixture.provider.fetchAvailableGifts = async () => {
-      requests++;
-      if (mode === 'pending') {
-        return new Promise((resolve) => {
-          finish = resolve;
-        });
-      }
-      throw new Error('Catálogo no disponible');
-    };
-    const gifts = [],
-      chats = [],
-      fortune = [];
-    connector.subscribe({
-      gift: (gift) => gifts.push(gift),
-      chat: (chat) => chats.push(chat),
-      fortuneGift: (gift) => fortune.push(gift),
-      wantsFortuneGifts: () => mode !== 'disabled',
-    });
-    let connected = false;
-    const connection = connector.connect().then(() => {
-      connected = true;
-    });
-    await new Promise(setImmediate);
-    assert.equal(connected, true, 'La conexión no espera el catálogo');
-    await connection;
-    assert.equal(requests, mode === 'disabled' ? 0 : 1);
-    fixture.provider.emit('rawGift', {
-      giftId: 5879,
-      giftType: 2,
-      msgId: '2',
-      giftName: 'Doughnut',
-    });
-    fixture.provider.emit('chat', { user: { uniqueId: 'Ana' }, comment: 'Hola' });
-    assert.equal(gifts.length, 2);
-    assert.equal(chats.length, 1);
-    assert.equal(fortune.at(-1).name, 'Doughnut');
-    const catalog = [{ id: 5879, name: 'Doughnut', diamond_count: 30 }];
-    if (mode === 'pending') {
-      const pending = connector.getGiftCatalog();
-      assert.equal(requests, 1, 'No duplica una consulta pendiente');
-      finish(catalog);
-      await pending;
-    } else {
-      fixture.provider.fetchAvailableGifts = async () => {
-        requests++;
-        return catalog;
-      };
+  const send = (repeatCount, repeatEnd = false) =>
+    fixture.provider.emit('rawGift', { ...combo, repeatCount, repeatEnd });
+  const connect = fixture.provider.connect.bind(fixture.provider);
+  fixture.provider.connect = async () => {
+    const state = await connect();
+    for (const count of [1, 2, 5, 5, 3]) {
+      send(count);
     }
-    assert.deepEqual(await connector.getGiftCatalog(), [
-      { id: '5879', name: 'Doughnut', coins: 30 },
-    ]);
-    assert.equal(requests, mode === 'failed' ? 2 : 1);
-    fixture.provider.emit('rawGift', {
-      giftId: 5879,
-      giftType: 2,
-      msgId: '3',
-      giftName: 'Donita',
-    });
-    assert.equal(fortune.at(-1).name, 'Doughnut');
-    assert.equal(gifts.at(-1).name, 'Donita');
-    await connector.disconnect();
-  }
-});
-
-test('Conector: el error de catálogo del SDK instalado no cambia el estado LIVE', async (t) => {
-  const sdk = await import('tiktok-live-connector');
-  t.mock.method(sdk.RouteConfig, 'fetchRoomGifts', async () => {
-    throw new Error('Catálogo caído');
-  });
-  let provider;
-  class Provider extends sdk.TikTokLiveConnection {
-    constructor(username, options) {
-      super(username, options);
-      provider = this;
-    }
-    async connect() {
-      return { roomId: '1' };
-    }
-    async disconnect() {}
-  }
-  const connector = await createTikTokConnectorFactory({
-    loadSdk: async () => ({ ...sdk, TikTokLiveConnection: Provider }),
-  })('ari');
-  let errors = 0;
-  connector.subscribe({
-    fortuneGift() {},
-    error() {
-      errors++;
-    },
-  });
+    send(5, true);
+    assert.equal(
+      queue.state.pending,
+      5,
+      'Cuenta desde el primer evento, antes de completar connect',
+    );
+    return state;
+  };
   await connector.connect();
-  await new Promise(setImmediate);
-  await assert.rejects(connector.getGiftCatalog(), /Catálogo caído/);
-  assert.equal(errors, 0, 'El SDK emite un aviso de catálogo, no un fallo del LIVE');
-  provider.emit(sdk.ControlEvent.ERROR, { info: 'WebSocket Error after connecting' });
-  assert.equal(errors, 1, 'Los errores del transporte se siguen notificando');
+  send(5, true);
+  assert.equal(queue.state.pending, 5, 'El cierre repetido no vuelve a sumar');
+  fixture.provider.emit('rawGift', {
+    ...combo,
+    groupId: 'second',
+    user: { uniqueId: 'Ana' },
+    repeatCount: 2,
+    repeatEnd: true,
+  });
+  assert.equal(queue.state.pending, 7);
+  assert.deepEqual(
+    completed.filter((gift) => gift.giftId === doughnut.id).map((gift) => gift.count),
+    [5, 2],
+  );
+  assert.equal(catalogCalls, 0);
   await connector.disconnect();
 });

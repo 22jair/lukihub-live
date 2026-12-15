@@ -14,7 +14,11 @@ const settings = {
 test('Panel carga preferencias y enlace de muestra sin iniciar el runtime LIVE', async () => {
   const calls = [];
   const { load } = createModuleLoader(
-    {},
+    {
+      fetch() {
+        throw new Error('El catálogo de la galleta es local');
+      },
+    },
     {
       '../../../../features/studio/access': {
         getStudioAccess: async () => ({ user: { id } }),
@@ -39,6 +43,8 @@ test('Panel carga preferencias y enlace de muestra sin iniciar el runtime LIVE',
   assert.equal((html.match(/type="checkbox"[^>]*checked=""/g) || []).length, 1);
   assert.match(html, /index.html\?overlay=.*#key=/);
   assert.match(html, /Guardar configuración/);
+  assert.match(html, /<option value="5879">Doughnut<\/option>/);
+  assert.doesNotMatch(html, /Cargar regalos|Cargando regalos/);
   assert.match(
     html,
     /background:radial-gradient\(ellipse at 50% 38%, #203e32, rgb\(21, 40, 33\) 75%\)/,

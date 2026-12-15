@@ -25,7 +25,13 @@ export class FortuneQueue {
   readonly state: FortuneQueueState;
   subscribe(listener: (state: FortuneQueueState) => void): () => void;
   configure(settings: FortuneSettings, revision?: number): void;
-  enqueue(gift: { name: string; user: string; id: string; count: number }): boolean;
+  enqueue(gift: {
+    giftId: string;
+    name: string;
+    user: string;
+    id: string;
+    count: number;
+  }): boolean;
   simulate(user: string, count?: number): void;
   retain(): () => void;
   clear(): void;

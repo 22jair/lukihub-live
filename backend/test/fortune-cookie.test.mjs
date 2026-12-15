@@ -65,9 +65,28 @@ test('Galleta: Doughnut activa por nombre aunque cambie el ID, sin depender del 
   };
   assert.equal(queue.enqueue(gift), true);
   assert.equal(queue.state.pending, 2);
-  assert.equal(queue.enqueue({ ...gift, giftId: '5879', name: 'Rose' }), false);
+  assert.equal(queue.enqueue({ ...gift, giftId: '5655', name: 'Rose' }), false);
   assert.equal(queue.enqueue({ ...gift, name: undefined }), false);
   assert.equal(queue.state.pending, 2);
+});
+
+test('Galleta: el ID guardado funciona sin nombre y con una etiqueta anterior', () => {
+  const { queue } = fixture();
+  queue.configure({ ...settings, gift: { id: '5879', name: 'Donita' } });
+  assert.equal(
+    queue.enqueue({ giftId: '5879', user: 'Pepito', count: 5, id: 'a' }),
+    true,
+  );
+  assert.equal(queue.state.pending, 5);
+  assert.equal(
+    queue.enqueue({ giftId: '5879', name: 'Doughnut', user: 'Ana', count: 2, id: 'b' }),
+    true,
+  );
+  assert.equal(
+    queue.enqueue({ giftId: '5655', name: 'Rose', user: 'Otra', count: 1, id: 'c' }),
+    false,
+  );
+  assert.equal(queue.state.pending, 7);
 });
 
 test('Galleta: 5 donitas y otras 2 conservan siete turnos alternados de 20 segundos', () => {
@@ -133,7 +152,7 @@ test('Galleta: cerrar todas las fuentes pausa y recargar conserva la lectura y l
 test('Galleta: espera sin lectores, filtra el nombre y no borra pendientes al cambiar la regla', () => {
   const { queue, time, gift } = fixture();
   assert.equal(
-    queue.enqueue({ giftId: '5879', name: 'Rose', user: 'X', count: 1, id: 'x' }),
+    queue.enqueue({ giftId: '5655', name: 'Rose', user: 'X', count: 1, id: 'x' }),
     false,
   );
   gift('Pepito', 2);
@@ -219,9 +238,6 @@ test(
           return { creatorId: 'creator', roomId: 'room' };
         },
         async disconnect() {},
-        async getGiftCatalog() {
-          return [{ id: '5879', name: 'Doughnut', coins: 30 }];
-        },
       }),
     });
     t.after(() => app.close());
@@ -257,10 +273,6 @@ test(
       payload: { settings, revision: 1 },
     });
     await control({ action: 'connect', account, username: 'streamer' });
-    assert.equal(
-      (await control({ action: 'gift-catalog', account })).gifts[0].id,
-      '5879',
-    );
     assert.equal(connections, 1);
     const clients = [];
     async function open(credentials, channel) {

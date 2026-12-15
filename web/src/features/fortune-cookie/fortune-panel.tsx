@@ -5,7 +5,6 @@ import {
   categories,
   defaultFortuneSettings,
   fortuneCardBackground,
-  parseFortuneGift,
 } from '../../../public/overlays/fortune-cookie/model.mjs';
 import type {
   CategoryId,
@@ -23,6 +22,7 @@ import { OverlaySource } from '../studio/overlay-source';
 export interface FortunePanelProps {
   initialSettings?: FortuneSettings;
   sourceUrl?: string;
+  gifts?: FortuneGift[];
 }
 
 const SNOWFLAKE_COUNT = 12;
@@ -31,6 +31,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 export function FortunePanel({
   initialSettings = defaultFortuneSettings,
   sourceUrl,
+  gifts = [],
 }: FortunePanelProps = {}) {
   const [selected, setSelected] = useState<CategoryId[]>(() => [
     ...initialSettings.categories,
@@ -39,9 +40,9 @@ export function FortunePanel({
   const opaqueBackground = useRef(
     initialSettings.background === 'transparent' ? 'theme' : initialSettings.background,
   );
-  const [gift, setGift] = useState(initialSettings.gift);
-  const [gifts, setGifts] = useState<FortuneGift[]>([]);
-  const [loadingGifts, setLoadingGifts] = useState(false);
+  const [gift, setGift] = useState(
+    () => gifts.find(({ id }) => id === initialSettings.gift?.id) ?? initialSettings.gift,
+  );
   const [quantity, setQuantity] = useState(1);
   const [pendingTurns, setPendingTurns] = useState(0);
   const [name, setName] = useState('Pepito');
@@ -61,7 +62,7 @@ export function FortunePanel({
   const isChristmas = theme === 'christmas';
   const defaultColor = isChristmas ? '#2d5140' : '#463929';
   const color = background.startsWith('#') ? background : defaultColor;
-  const locked = opening || saving || loadingGifts;
+  const locked = opening || saving;
   const themeRef = useRef(theme);
 
   useEffect(
@@ -169,40 +170,6 @@ export function FortunePanel({
   function reset() {
     queue.current?.clear();
     setSnowing(false);
-  }
-
-  async function loadGifts() {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setLoadingGifts(true);
-    setNotice('');
-    try {
-      const response = await fetch('/api/fortune-cookie/gifts', {
-        cache: 'no-store',
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data?.error || 'No se pudieron cargar los regalos.');
-      if (!controller.signal.aborted) {
-        const catalog: FortuneGift[] = (data.gifts ?? [])
-          .map((value: unknown) => parseFortuneGift(value))
-          .filter((value: FortuneGift | null): value is FortuneGift => value !== null);
-        setGifts(catalog);
-        setGift((current) => catalog.find((item) => item.id === current?.id) ?? current);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted)
-        setNotice(
-          error instanceof Error ? error.message : 'No se pudieron cargar los regalos.',
-        );
-    } finally {
-      if (request.current === controller) {
-        request.current = null;
-        setLoadingGifts(false);
-      }
-    }
   }
 
   function changeTheme(nextTheme: typeof theme) {
@@ -343,7 +310,7 @@ export function FortunePanel({
           </>
         )}
         {sourceUrl && (
-          <fieldset className={styles.background} disabled={saving || loadingGifts}>
+          <fieldset className={styles.background} disabled={saving}>
             <legend>Regalo de TikTok que abre la galleta</legend>
             <label>
               Regalo
@@ -364,13 +331,11 @@ export function FortunePanel({
                 ))}
               </select>
             </label>
-            <button type="button" className="secondary-link" onClick={loadGifts}>
-              {loadingGifts ? 'Cargando regalos…' : 'Cargar regalos del LIVE'}
-            </button>
             <p>
-              Conecta tu LIVE desde{' '}
-              <a href="/panel/configuracion/conexiones">Conexiones</a>, carga los regalos
-              y elige la donita real. Cada unidad tiene su turno de 20 segundos.
+              Elige un regalo del <a href="/panel/regalos">catálogo global</a>, por
+              ejemplo Doughnut (30 monedas). Después conecta tu LIVE desde{' '}
+              <a href="/panel/configuracion/conexiones">Conexiones</a>. Cada unidad tiene
+              su turno de 20 segundos.
             </p>
           </fieldset>
         )}

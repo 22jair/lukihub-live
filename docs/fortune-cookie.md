@@ -20,15 +20,13 @@ categorías guardados y se ofrece **Guardar configuración**. Solo se guarda esa
 configuración por cuenta; el nombre y los resultados de la demo no se persisten.
 `/galleta` sigue siendo una demo pública local que se reinicia al recargar.
 
-1. Conecta el LIVE desde `/panel/configuracion/conexiones` usando la conexión
+1. Abre `/panel/overlays/galleta`, elige **Doughnut** y pulsa **Guardar
+   configuración**. El selector usa el mismo catálogo local de `/panel/regalos`:
+   **ID `5879`, 30 monedas**. No necesitas conectar el LIVE para elegirlo.
+   Si un regalo guardado tiene un nombre anterior, el selector lo actualiza por ID
+   al abrir el panel; los regalos guardados que no estén en el catálogo se conservan.
+2. Conecta el LIVE desde `/panel/configuracion/conexiones` usando la conexión
    existente de la cuenta.
-2. Abre `/panel/overlays/galleta`, pulsa **Cargar regalos del LIVE**, elige el
-   regalo real **Doughnut** y pulsa **Guardar configuración**. La activación
-   compara el nombre del regalo elegido, ignorando mayúsculas y espacios externos;
-   no depende del ID ni del precio. El ID se conserva como referencia del selector.
-   Con la galleta activada, el conector carga el catálogo en segundo plano tras
-   conectar; el panel reutiliza esa consulta. Si el nombre del mismo ID cambió,
-   cargar los regalos actualiza también la selección que se guardará.
 3. Copia el enlace privado y ábrelo como fuente de navegador de 360 × 400 en
    OBS o LIVE Studio. La clave está en `#key=...`; no compartir el enlace.
 4. Recarga esa fuente después de guardar cambios de estilo, fondo, categorías
@@ -40,11 +38,19 @@ pública continúa funcionando sin iniciar sesión ni conectar un LIVE.
 **Simular donita de 30 puntos** y el campo de cantidad prueban la misma cola
 solo en la vista del panel; no envían regalos a OBS.
 
-El catálogo es opcional para conectar el LIVE: un fallo no interrumpe jarra,
-chat ni audio. **Cargar regalos del LIVE** permite reintentar una consulta fallida.
-La galleta usa los nombres del catálogo cargado y, si no está disponible, el
-nombre incluido en cada evento. Sin ninguno de esos nombres no puede aplicar
-la regla por nombre. No se consulta TikTok por regalo ni se abre otra conexión.
+La cola acepta el ID del regalo configurado, aunque el evento no incluya nombre,
+y también admite una coincidencia por nombre, ignorando mayúsculas y espacios
+externos. El precio no se usa para activar. Al normalizar se elige el primer
+nombre de texto que no esté vacío después de aplicar `trim()`.
+
+Se reutiliza `web/src/features/gifts/data/catalog.json`; el servidor envía al panel
+solo IDs y nombres. No se copia el catálogo ni sus imágenes a la fuente OBS.
+Se retiraron la consulta de regalos a TikTok, el botón de carga y su API/control
+interno. No hay espera de metadatos ni cola adicional de identificación: los
+regalos con el ID elegido se encolan desde el primer evento, incluso sin nombre.
+El SDK conserva `enableExtendedGiftInfo: false`; jarra, chat y audio no dependen
+del catálogo. Para actualizar sus datos, seguir el importador documentado en el
+[README de la web](../web/README.md#catálogo-de-regalos).
 
 ## Flujo entre componentes
 
@@ -276,12 +282,14 @@ el panel con preferencias, los permisos de las APIs, las 180 frases únicas
 con 30 por categoría y el filtrado y agotamiento de la bolsa antes de repetir.
 También cubren el caso de 5 + 2 donitas, los 20 segundos completos de lectura,
 pausa y reanudación, cambio de login, aislamiento de cuentas y canales con
-WebSockets reales, catálogo sin conexiones adicionales, incrementos de combos
-sin duplicados, activación por nombre aunque cambie el ID, recuperación de 503
+WebSockets reales, selección desde el catálogo local sin consultas remotas,
+incrementos de combos sin duplicados, activación por ID sin nombre y por nombre
+aunque cambie el ID, recuperación de 503
 y errores de red iniciales, cancelación al cerrar, reconexión sin sondeo y vuelta
-al diseño cerrado. También se comprueban los catálogos pendientes o fallidos sin
-bloquear el LIVE, el evento de error del SDK instalado y el nombre que el panel
-guarda después de actualizar el catálogo. Las pruebas del componente usan `matchMedia` y
+al diseño cerrado. También se comprueban cinco Doughnut sin nombre recibidos
+antes de completar la conexión, su cierre duplicado, los nombres vacíos con
+alternativas válidas y el nombre que el panel guarda desde el catálogo local.
+Las pruebas del componente usan `matchMedia` y
 reloj simulados para comprobar el montaje de copos con y sin movimiento reducido,
 los cambios de preferencia durante la nevada y la retirada de sus listeners.
 La integración está implementada. Falta validarla manualmente en OBS/LIVE Studio

@@ -117,12 +117,15 @@ function normalizeGiftEvent(event, incremental) {
   }
 
   const name =
-    (incremental ? event.extendedGiftInfo?.name : undefined) ??
-    event.gift?.name ??
-    event.giftDetails?.giftName ??
-    event.extendedGiftInfo?.name ??
-    event.giftName ??
-    'Regalo';
+    [
+      incremental ? event.extendedGiftInfo?.name : undefined,
+      event.gift?.name,
+      event.giftDetails?.giftName,
+      event.extendedGiftInfo?.name,
+      event.giftName,
+    ]
+      .find((value) => typeof value === 'string' && value.trim())
+      ?.trim() ?? 'Regalo';
   const imageUrl = incremental ? null : readGiftImageUrl(event);
 
   return {
@@ -131,7 +134,7 @@ function normalizeGiftEvent(event, incremental) {
     user: sender.username,
     giftId: gift.giftId,
     count: gift.count,
-    name: String(name),
+    name,
     ...(imageUrl ? { imageUrl } : {}),
   };
 }

@@ -99,18 +99,6 @@ class LiveSession {
     this.#fortuneSubscription = null;
   }
 
-  async getGiftCatalog() {
-    const attempt = this.#currentAttempt;
-    if (!attempt || this.#status.state !== 'connected') {
-      throw new RequestError('Conecta tu LIVE de TikTok para cargar sus regalos.', 409);
-    }
-    const gifts = await attempt.connector.getGiftCatalog();
-    if (!this.#isCurrentAttempt(attempt) || attempt.finished) {
-      throw new RequestError('La conexión cambió. Vuelve a cargar los regalos.', 409);
-    }
-    return gifts;
-  }
-
   get status() {
     return { ...this.#status };
   }
@@ -309,7 +297,6 @@ class LiveSession {
           this.#fortune.enqueue(event);
         }
       },
-      wantsFortuneGifts: () => this.#fortune.enabled,
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
       wantsChat: () => this.#hasChatSource() || this.#hasAudioSource(),

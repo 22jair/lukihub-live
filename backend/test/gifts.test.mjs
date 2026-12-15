@@ -2,6 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGiftNormalizer } from '../src/tiktok/normalize-gift.mjs';
 
+test('Nombres: salta valores vacíos y usa el primer texto válido en ambos normalizadores', () => {
+  const cases = [
+    { gift: { name: '' }, giftName: 'Doughnut' },
+    { extendedGiftInfo: { name: '' }, gift: { name: 'Doughnut' } },
+    {
+      extendedGiftInfo: { name: '   ' },
+      gift: { name: '  ' },
+      giftDetails: { giftName: ' Doughnut ' },
+    },
+    { gift: { name: 42 }, giftName: ' Doughnut ' },
+  ];
+  for (const incremental of [false, true]) {
+    for (const fields of cases) {
+      const normalize = createGiftNormalizer({ incremental });
+      const gift = normalize({ giftId: 5879, giftType: 2, msgId: 'one', ...fields });
+      assert.equal(gift.name, 'Doughnut');
+    }
+    const normalize = createGiftNormalizer({ incremental });
+    assert.equal(
+      normalize({ giftId: 5879, giftType: 2, msgId: 'two', giftName: '   ' }).name,
+      'Regalo',
+    );
+  }
+});
+
 test('Imagen: conserva el icono del evento moderno y respeta el final de la racha', () => {
   const normalize = createGiftNormalizer();
   const event = {

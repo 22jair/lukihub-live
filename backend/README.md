@@ -46,7 +46,7 @@ Si otro login reemplaza la cuenta, se elimina la suscripción anterior antes de 
 
 El evento interno gift contiene id, user, giftId, count, name e imageUrl opcional. Se admiten hasta 10000 regalos por paquete; las imágenes deben usar HTTPS sin credenciales y tener como máximo 4096 caracteres. La jarra valida y utiliza esas imágenes; el normalizador incremental de la galleta no las extrae. Las deduplicaciones son independientes. La fuente descarga las imágenes; Node no las sirve como proxy.
 
-`enableExtendedGiftInfo` permanece en `false`: el catálogo no condiciona la conexión LIVE. Con la galleta activada se carga en segundo plano tras conectar; el selector comparte la consulta pendiente o completada por conector, y puede reintentar una consulta fallida. El aviso `Failed to fetch room gifts.` del SDK se trata como fallo de metadatos; los errores del WebSocket siguen notificándose. La galleta compara el nombre configurado (por ejemplo, Doughnut), usando el catálogo cargado o los nombres del evento como alternativa; la jarra conserva su prioridad anterior. Si faltan ambos nombres, la regla por nombre no puede coincidir. No hay consultas adicionales por regalo ni conexiones adicionales a TikTok.
+`enableExtendedGiftInfo` permanece en `false`; el backend no consulta el catálogo remoto. El panel elige el regalo desde el catálogo local compartido con `/panel/regalos` y guarda ID/nombre (Doughnut: `5879`, 30 monedas). La galleta acepta ese ID aunque el evento no tenga nombre, o una coincidencia por nombre como alternativa. Los normalizadores saltan nombres vacíos o con solo espacios y conservan su orden de prioridad. Los combos sin nombre se contabilizan desde el primer evento, sin esperar metadatos ni crear otra cola. Los errores del proveedor se notifican normalmente. No hay consultas ni conexiones adicionales a TikTok por regalo.
 
 ## Memoria y transporte
 
@@ -77,12 +77,12 @@ Las pruebas usan proveedores y transportes controlados. Verifican reemplazo, log
 ## Galleta de la suerte
 
 La [guía de la galleta](../docs/fortune-cookie.md) describe la activación por
-regalo del catálogo real, el canal `fortune` y la cola en memoria por cuenta.
+regalo del catálogo local, el canal `fortune` y la cola en memoria por cuenta.
 La galleta consume incrementos nuevos de combos identificados; la jarra sigue
 recibiendo combos completos. Ambas reutilizan el mismo proveedor de TikTok.
 
-Las acciones firmadas `fortune-settings` y `fortune-source` cargan la regla;
-`gift-catalog` consulta regalos en la conexión existente. El canal `fortune`
+Las acciones firmadas `fortune-settings` y `fortune-source` cargan la regla.
+El canal `fortune`
 solo recibe su estado y no entrega regalos de jarra, audio o chat. La fuente
 recibe una instantánea al abrirse y conserva 20 segundos de lectura por turno.
 

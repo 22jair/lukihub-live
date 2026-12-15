@@ -20,7 +20,6 @@ const actions = new Set([
   'emote-simulate',
   'emote-test',
   'voice-preview',
-  'gift-catalog',
   'fortune-source',
   'fortune-settings',
 ]);
@@ -120,9 +119,6 @@ class AccountController {
     if (action === 'fortune-settings') {
       session.fortune.configure(payload?.settings, payload?.revision);
       return { ready: true };
-    }
-    if (action === 'gift-catalog') {
-      return { gifts: await session.getGiftCatalog() };
     }
     if (action === 'connect') {
       await session.connect(username);
