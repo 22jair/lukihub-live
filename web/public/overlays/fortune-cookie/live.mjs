@@ -20,6 +20,7 @@ export function connectFortuneSource({
   const paper = root.querySelector('.fortune-paper');
   const progress = root.querySelector('.fortune-timer');
   const bar = progress.querySelector('span');
+  const progressLabel = progress.querySelector('.fortune-timer-label');
   const motion = environment.matchMedia('(prefers-reduced-motion: reduce)');
   const avatar = root.querySelector('.fortune-avatar');
   const avatarImage = avatar.querySelector('img');
@@ -84,6 +85,8 @@ export function connectFortuneSource({
       return;
     const phrase = phrases.find((item) => item.id === active.phrase?.id);
     if (!phrase) return;
+    progressLabel.textContent =
+      state.pending > 0 ? 'Siguiente galleta' : 'Volviendo a la galleta';
     const stamp = `${active.id}:${active.phase}:${active.deadline}`;
     if (rendered === stamp) return;
     rendered = stamp;

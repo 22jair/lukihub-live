@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const id = '11111111-2222-3333-4444-555555555555';
 const token = 'a'.repeat(64);
 
-test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta al diseño cerrado', async () => {
+test('Fuente LIVE: apertura, barra de 15 segundos, cola sin reinicios y vuelta al diseño cerrado', async () => {
   const { connectFortuneSource } =
     await import('../public/overlays/fortune-cookie/live.mjs');
   const nodes = new Map(),
@@ -76,25 +76,27 @@ test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta a
     remainingMs: 1300,
     deadline: 1300,
   };
-  send({ type: 'fortune-state', active, pending: 6 });
+  send({ type: 'fortune-state', active, pending: 0 });
   assert.equal(root.dataset.phase, 'opening');
   assert.equal(node('.fortune-paper').hidden, true);
   send({
     type: 'fortune-state',
-    active: { ...active, phase: 'revealed', remainingMs: 20000, deadline: 21300 },
-    pending: 6,
+    active: { ...active, phase: 'revealed', remainingMs: 15000, deadline: 16300 },
+    pending: 0,
   });
   assert.equal(root.dataset.phase, 'revealed');
   assert.equal(node('.fortune-paper').hidden, false);
+  assert.equal(node('.fortune-timer-label').textContent, 'Volviendo a la galleta');
   assert.equal(node('.fortune-recipient').textContent, 'Pepito');
-  assert.match(node('span').style.animation, /20000ms linear 0ms/);
+  assert.match(node('span').style.animation, /15000ms linear 0ms/);
   node('span').style.animation = 'sin reiniciar';
   send({
     type: 'fortune-state',
-    active: { ...active, phase: 'revealed', remainingMs: 17000, deadline: 21300 },
+    active: { ...active, phase: 'revealed', remainingMs: 12000, deadline: 16300 },
     pending: 9,
   });
   assert.equal(node('span').style.animation, 'sin reiniciar');
+  assert.equal(node('.fortune-timer-label').textContent, 'Siguiente galleta');
   assert.equal(fetches, 1, 'Los regalos no añaden consultas HTTP');
   assert.equal(timers.size, 0, 'No hay sondeo en reposo');
   const late = sockets[0].onmessage;
@@ -110,7 +112,7 @@ test('Fuente LIVE: apertura, barra de 20 segundos, cola sin reinicios y vuelta a
   assert.equal(root.dataset.phase, 'revealed');
   send({
     type: 'fortune-state',
-    active: { ...active, phase: 'revealed', remainingMs: 15000, deadline: 50000 },
+    active: { ...active, phase: 'revealed', remainingMs: 10000, deadline: 50000 },
   });
   assert.match(node('span').style.animation, /linear -5000ms/);
   send({ type: 'fortune-state', active: null, pending: 0 });

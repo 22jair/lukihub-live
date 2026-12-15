@@ -6,7 +6,7 @@ sesión ni preparar el backend LIVE.
 
 En la misma página se eligen categorías, se escribe un nombre de muestra y se
 pulsa **Simular donita de 30 puntos**. La galleta se abre y revela una predicción. El
-mensaje permanece visible durante 20 segundos con una barra de tiempo. Después
+mensaje permanece visible durante 15 segundos con una barra de tiempo. Después
 abre el siguiente turno o vuelve al diseño cerrado. Se puede simular una cantidad
 de donitas y reiniciar la cola local. La donita y sus 30 puntos son únicamente un ejemplo para la demo.
 
@@ -74,14 +74,17 @@ sequenceDiagram
   TikTok-->>Node: Regalo o incremento de combo
   Node->>Node: Sumar cantidad y alternar personas
   Node-->>OBS: Apertura y predicción
-  Node-->>OBS: Lectura de 20 segundos con barra
+  Node-->>OBS: Lectura de 15 segundos con barra
   Node-->>OBS: Siguiente turno o galleta cerrada
 ```
 
 ## Cola y tiempo de lectura
 
 Cada unidad del regalo configurado genera un turno: 1,3 segundos de apertura
-más **20 segundos completos de lectura**. La barra disminuye durante esa lectura.
+más **15 segundos completos de lectura**. La barra disminuye durante esa lectura.
+La barra indica «Siguiente galleta» si hay turnos pendientes y «Volviendo a la
+galleta» al finalizar la cola. Recibir más regalos actualiza esa indicación sin
+reiniciar la lectura ni su barra.
 Con movimiento reducido, disminuye en pasos de un segundo, sin movimiento
 continuo. La apertura y la nieve siguen desactivadas; el contador no añade
 temporizadores JavaScript y conserva el tiempo restante al reconectar.
@@ -125,6 +128,8 @@ El fondo queda limitado al cuadro redondeado; el exterior sigue transparente.
 El color inicial corresponde al diseño del estilo: `#463929` en Clásico y
 `#2d5140` en Navideño. El color personalizado conserva un degradado radial y
 **Transparente para OBS** deshabilita el selector de color.
+También oculta el borde y las sombras del cuadro, conservando su tamaño y la
+decoración del estilo. Este comportamiento se aplica en el panel y en OBS.
 
 Se guardan estilo, fondo, categorías y el ID/nombre del regalo elegido. No se
 guardan nombres de participantes, resultados ni cola. La tabla
@@ -255,8 +260,8 @@ stateDiagram-v2
   Espera --> Abriendo: Simular con categorías activas
   Abriendo --> Resultado: Tras 1300 ms
   Abriendo --> Espera: Reiniciar vista
-  Resultado --> Abriendo: Siguiente turno tras 20 segundos
-  Resultado --> Espera: Sin pendientes tras 20 segundos
+  Resultado --> Abriendo: Siguiente turno tras 15 segundos
+  Resultado --> Espera: Sin pendientes tras 15 segundos
   Resultado --> Espera: Reiniciar vista
 ```
 
@@ -311,7 +316,7 @@ según su petición. No se han medido CPU/GPU ni memoria.
 Las pruebas automatizadas comprueban la demo pública sin servicios externos,
 el panel con preferencias, los permisos de las APIs, las 180 frases únicas
 con 30 por categoría y el filtrado y agotamiento de la bolsa antes de repetir.
-También cubren el caso de 5 + 2 donitas, los 20 segundos completos de lectura,
+También cubren el caso de 5 + 2 donitas, los 15 segundos completos de lectura,
 pausa y reanudación, cambio de login, aislamiento de cuentas y canales con
 WebSockets reales, selección desde el catálogo local sin consultas remotas,
 incrementos de combos sin duplicados, activación por ID sin nombre y por nombre

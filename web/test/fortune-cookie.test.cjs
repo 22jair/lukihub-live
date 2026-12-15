@@ -125,6 +125,11 @@ function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
     giftOptions() {
       return find(tree, (node) => node.type === 'select')[0].props.children;
     },
+    frameProps() {
+      return find(tree, (node) =>
+        node.props?.className?.split(' ').includes('fortune-card'),
+      )[0].props;
+    },
     reveal() {
       const callbacks = [...timers.values()];
       timers.clear();
@@ -206,14 +211,17 @@ test('Fondo: checkbox transparente deshabilita el color y recupera la elección 
   const color = () => panel.inputProps('fortune-background-color');
   assert.equal(color().value, '#463929');
   assert.equal(color().disabled, false);
+  assert.equal(panel.frameProps()['data-transparent'], false);
   panel.chooseTheme('christmas');
   assert.equal(color().value, '#2d5140');
   panel.changeInput('fortune-background-color', { value: '#123456' });
   panel.changeInput('fortune-transparent', { checked: true });
   assert.equal(color().disabled, true);
+  assert.equal(panel.frameProps()['data-transparent'], true);
   assert.equal(panel.inputProps('fortune-transparent').checked, true);
   panel.changeInput('fortune-transparent', { checked: false });
   assert.equal(color().value, '#123456');
+  assert.equal(panel.frameProps()['data-transparent'], false);
   assert.equal(color().disabled, false);
 });
 

@@ -197,6 +197,7 @@ export function FortunePanel({
               className={`${styles.cookieFrame} fortune-card`}
               style={{ background: fortuneCardBackground(background) }}
               data-theme={theme}
+              data-transparent={background === 'transparent'}
             >
               <div className="fortune-scene" data-phase={phase} data-theme={theme}>
                 {isChristmas && (
@@ -282,9 +283,16 @@ export function FortunePanel({
                       role="progressbar"
                       aria-label="Tiempo de la predicción"
                       aria-valuemin={0}
-                      aria-valuemax={20}
+                      aria-valuemax={15}
                     >
-                      <span key={result?.phrase.id} />
+                      <p className="fortune-timer-label">
+                        {pendingTurns > 0
+                          ? 'Siguiente galleta'
+                          : 'Volviendo a la galleta'}
+                      </p>
+                      <div className="fortune-timer-track">
+                        <span key={result?.phrase.id} />
+                      </div>
                     </div>
                   )}
                 </article>
@@ -300,7 +308,7 @@ export function FortunePanel({
             {opening
               ? 'Abriendo la galleta…'
               : phase === 'revealed'
-                ? `Predicción visible durante 20 segundos. En espera: ${pendingTurns}.`
+                ? `Predicción visible durante 15 segundos. En espera: ${pendingTurns}.`
                 : 'Tu galleta está lista. Prueba un regalo para abrirla.'}
           </p>
         </div>
@@ -513,7 +521,7 @@ export function FortunePanel({
                     </select>
                   </label>
                   <p className={styles.helper}>
-                    Cada unidad abre una galleta y muestra su predicción durante 20
+                    Cada unidad abre una galleta y muestra su predicción durante 15
                     segundos. <a href="/panel/regalos">Ver catálogo de regalos ↗</a>
                   </p>
                 </fieldset>

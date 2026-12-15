@@ -84,7 +84,7 @@ recibiendo combos completos. Ambas reutilizan el mismo proveedor de TikTok.
 Las acciones firmadas `fortune-settings` y `fortune-source` cargan la regla.
 El canal `fortune`
 solo recibe su estado y no entrega regalos de jarra, audio o chat. La fuente
-recibe una instantánea al abrirse y conserva 20 segundos de lectura por turno.
+recibe una instantánea al abrirse y conserva 15 segundos de lectura por turno.
 
 Cerrar todas las fuentes pausa la cola. Los pendientes sobreviven a recargas
 y cambios de login mientras viva el proceso Node; reiniciarlo los elimina.

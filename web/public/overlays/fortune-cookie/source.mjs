@@ -25,6 +25,7 @@ function start() {
     settings = saved;
     const card = document.querySelector('.fortune-source-card');
     card.dataset.theme = settings.theme;
+    card.dataset.transparent = String(settings.background === 'transparent');
     card.style.background = fortuneCardBackground(settings.background) ?? '';
     const scene = document.querySelector('.fortune-scene');
     const christmas = settings.theme === 'christmas';
