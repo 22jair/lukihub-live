@@ -34,7 +34,7 @@ flowchart LR
   Settings[Stickers y Voces del chat] -->|Reglas independientes| Live
 ```
 
-La fuente sigue siendo un único reproductor: el enlace y las credenciales no cambian por mover los controles. Los regalos conservan sus reglas en `live_gift_sounds`; los stickers conservan sus reglas en `live_emote_sounds`; las voces conservan sus audiencias en `live_chat_voice_settings`. Los MP3 se gestionan por separado en `live_audio_assets`. La pantalla Mis audios usa `/api/audio-library` y no inicializa el reproductor ni sincroniza stickers. Stickers consulta la biblioteca actualizada fuera de su caché de reglas. La ampliación para regalos requiere la migración `20261215072019_add_live_gift_sounds.sql`, que añade sus reglas y permite a la fuente privada leer sus MP3. Conserva las reglas existentes de stickers. El estado compartido se consulta sin descargar la biblioteca de MP3 ni las reglas de stickers.
+La fuente conserva un solo enlace privado y una conexión de eventos, con dos reproductores internos: uno para regalos y otro para stickers y voces. Los regalos conservan sus reglas en `live_gift_sounds`; los stickers conservan sus reglas en `live_emote_sounds`; las voces conservan sus audiencias en `live_chat_voice_settings`. Los MP3 se gestionan por separado en `live_audio_assets`. La pantalla Mis audios usa `/api/audio-library` y no inicializa el reproductor ni sincroniza stickers. Stickers consulta la biblioteca actualizada fuera de su caché de reglas. La ampliación para regalos requiere la migración `20261215072019_add_live_gift_sounds.sql`, que añade sus reglas y permite a la fuente privada leer sus MP3. Conserva las reglas existentes de stickers. El estado compartido se consulta sin descargar la biblioteca de MP3 ni las reglas de stickers.
 
 Para escuchar una voz, elige **Escuchar voz** en el panel o **Probar en la fuente de Sonidos** con la fuente conectada. El volumen y la velocidad de **Lectura en esta PC** afectan a la síntesis local; la fuente de Sonidos tiene su propia reproducción. Mantén abierta **Lectura en esta PC** durante el directo. Su enlace hacia Voces del chat abre otra pestaña para que puedas configurar el catálogo sin detener el lector local.
 
@@ -57,15 +57,22 @@ Al recibir un regalo individual, la fuente reproduce su MP3 una vez. En un combo
 
 La espera se aplica entre combos o regalos independientes del mismo tipo para toda la cuenta, independientemente del espectador; los incrementos de un combo ya aceptado no se descartan por esa espera. Para escuchar también todos los envíos independientes consecutivos, configura la espera en cero. El identificador del combo incluye el intento de conexión para no mezclar reconexiones. Los eventos sin una fuente conectada no se acumulan para más tarde. Los MP3 sin asignación, las reglas pausadas, el volumen cero y los espectadores fuera de la audiencia no reproducen audio.
 
-Los regalos usan la misma cola que stickers y voces: un clip a la vez, hasta 50 pendientes y ocho segundos por clip. Si un incremento supera el espacio libre, se encolan las reproducciones que caben y se descarta el resto; la prueba de la fuente avisa que el combo se encoló parcialmente o que la cola está llena. El panel también indica este límite. Los identificadores recordados se limitan a 512 entregas y 512 combos en memoria. Cada regalo usa una clave diferente de las de stickers, por lo que sus esperas y eventos no se confunden. Esta corrección de transporte y reproducción no requiere migraciones.
+Los regalos tienen su propio reproductor y cola FIFO, independientes de stickers y voces. Un regalo puede sonar mientras se reproduce una voz o un sticker, sin esperar a que termine ni interrumpirlo. Dentro del canal de regalos se reproduce un clip a la vez, por lo que las unidades del combo conservan el orden. Stickers y voces siguen compartiendo su cola original. Cada canal admite un clip activo, hasta 50 pendientes y ocho segundos por clip; llenar uno no ocupa espacio en el otro. Si un incremento de regalos supera el espacio libre de su canal, se encolan las reproducciones que caben y se descarta el resto; la prueba de la fuente avisa que el combo se encoló parcialmente o que la cola está llena. El panel también indica este límite. Los identificadores recordados se limitan a 512 entregas por reproductor y 512 combos en el de regalos.
+
+Ambos reproductores reutilizan el mismo motor `createPlayback`, la biblioteca y una caché privada de cuatro MP3. Si necesitan el mismo archivo a la vez, comparten su descarga; cancelar uno no la aborta mientras el otro la necesite. La fuente conserva una sola lectura de configuración por actualización y un WebSocket. Cambiar reglas de regalos detiene solo su canal; cambiar reglas de stickers detiene solo stickers y voces. Desconectar el LIVE, perder la fuente activa, reconectar o cerrar la página cancela los dos canales. El botón **Reintentar audio** recupera los canales bloqueados por el navegador. Esta separación no requiere migraciones ni cambiar el enlace de OBS o LIVE Studio; recarga la fuente tras publicar la nueva versión. Reduce la espera causada por el otro canal, pero no elimina el tiempo de llegada desde TikTok ni la primera descarga del MP3.
 
 ```mermaid
 flowchart LR
   Panel[Audio: Regalos] -->|MP3 de Mis audios| Rules[Reglas por cuenta]
-  Rules -->|Fuente privada y URLs temporales| Player[Reproductor compartido]
+  Rules -->|Configuración y URLs temporales| Source
+  subgraph Source[Una fuente privada y un WebSocket]
+    Cache[Caché compartida de MP3] --> Gifts[Reproductor y cola de regalos]
+    Cache --> Chat[Reproductor y cola de stickers y voces]
+  end
   TikTok[Regalo de TikTok] --> Normalize[Incrementos y deduplicación compartidos]
-  Normalize -->|audio-live-gift| Player
-  Test[Probar en la fuente] -->|audio-gift de prueba| Player
+  Normalize -->|audio-live-gift| Gifts
+  Test[Probar en la fuente] -->|audio-gift de prueba| Gifts
+  Events[Stickers y voces] --> Chat
 ```
 
 La migración `20261215073102_add_gift_sound_audiences.sql` amplía las reglas existentes con audiencia y nivel mínimo, valida ambos campos y los incluye en `giftRules` de la fuente. No copia los MP3 ni crea catálogos adicionales.

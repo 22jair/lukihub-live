@@ -22,7 +22,8 @@ export function AudioSourceCard({ sourceUrl }: { sourceUrl: string }) {
       <h2 id="audio-source-title">Un enlace para todo el audio</h2>
       <p>
         Úsalo una sola vez en LIVE Studio u OBS. Reproduce los sonidos de stickers,
-        regalos y las voces del catálogo.
+        regalos y las voces del catálogo. Los regalos tienen su propia cola y pueden sonar
+        junto a una voz o un sticker.
       </p>
       <label htmlFor="shared-audio-url">Enlace privado de la fuente</label>
       <input
