@@ -359,8 +359,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fortune-scene * {
+  .fortune-scene *:not(.fortune-timer > span) {
     animation: none !important;
+  }
+  .fortune-timer > span {
+    animation-timing-function: steps(20, end) !important;
   }
 }
 

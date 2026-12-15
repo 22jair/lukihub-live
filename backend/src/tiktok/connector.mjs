@@ -15,7 +15,7 @@ function createProvider(sdk, username, signApiKey) {
 
   return new Provider(username, {
     processInitialData: false,
-    enableExtendedGiftInfo: true,
+    enableExtendedGiftInfo: false,
     ...(signApiKey ? { signApiKey } : {}),
   });
 }
@@ -42,6 +42,8 @@ class TikTokConnector {
   #normalizeGift = createGiftNormalizer();
   #normalizeFortuneGift = createGiftNormalizer({ incremental: true });
   #listeners;
+  #catalog;
+  #catalogRequest;
 
   constructor(provider, events, username) {
     this.#provider = provider;
@@ -63,6 +65,15 @@ class TikTokConnector {
 
   async connect() {
     const state = await this.#provider.connect();
+    if (
+      [...this.#subscribers].some(
+        (listener) => listener.fortuneGift && listener.wantsFortuneGifts?.() !== false,
+      )
+    ) {
+      void this.getGiftCatalog().catch(() => {
+        // Los metadatos son opcionales; el panel permite volver a cargarlos.
+      });
+    }
     const roomId = state?.roomId ?? this.#provider.roomId;
     const roomInfo = state?.roomInfo ?? this.#provider.roomInfo;
     const creatorId =
@@ -91,6 +102,21 @@ class TikTokConnector {
   }
 
   async getGiftCatalog() {
+    if (!this.#catalogRequest) {
+      this.#catalogRequest = this.#loadGiftCatalog()
+        .then((gifts) => {
+          this.#catalog = gifts;
+          return gifts;
+        })
+        .catch((error) => {
+          this.#catalogRequest = undefined;
+          throw error;
+        });
+    }
+    return this.#catalogRequest;
+  }
+
+  async #loadGiftCatalog() {
     const fetchGifts =
       this.#provider.fetchAvailableGifts ?? this.#provider.getAvailableGifts;
     const available = this.#provider.availableGifts;
@@ -133,7 +159,16 @@ class TikTokConnector {
       [events.emote, (event) => this.#handleEmote(event, 'emote')],
       [events.chat, (event) => this.#handleChat(event)],
       [events.disconnected, () => this.#notify('disconnected')],
-      [events.error, () => this.#notify('error')],
+      [
+        events.error,
+        (error) => {
+          // El SDK también emite este aviso al rechazar la consulta opcional.
+          if (error?.info === 'Failed to fetch room gifts.') {
+            return;
+          }
+          this.#notify('error');
+        },
+      ],
       [events.ended, () => this.#notify('ended')],
     ];
   }
@@ -141,6 +176,10 @@ class TikTokConnector {
   #handleGift(event) {
     const fortuneGift = this.#normalizeFortuneGift(event);
     if (fortuneGift) {
+      const metadata = this.#catalog?.find((gift) => gift.id === fortuneGift.giftId);
+      if (metadata) {
+        fortuneGift.name = metadata.name;
+      }
       this.#notify('fortuneGift', fortuneGift);
     }
     const gift = this.#normalizeGift(event);

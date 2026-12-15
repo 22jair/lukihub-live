@@ -171,6 +171,21 @@ test('Galleta: incrementos de combo no dependen de repeatEnd ni cuentan duplicad
   );
 });
 
+test('Galleta: normalizar incrementos no lee las imágenes del regalo', () => {
+  const normalize = createGiftNormalizer({ incremental: true });
+  const gift = normalize({
+    giftId: 5879,
+    giftType: 2,
+    msgId: '1',
+    giftName: 'Doughnut',
+    get giftPictureUrl() {
+      throw new Error('La galleta no utiliza imágenes del regalo');
+    },
+  });
+  assert.equal(gift.name, 'Doughnut');
+  assert.equal(Object.hasOwn(gift, 'imageUrl'), false);
+});
+
 test(
   'Galleta LIVE: una conexión, fuentes aisladas, recarga y nuevo login conservan pendientes',
   { timeout: 10000 },

@@ -185,12 +185,13 @@ export function FortunePanel({
       const data = await response.json();
       if (!response.ok)
         throw new Error(data?.error || 'No se pudieron cargar los regalos.');
-      if (!controller.signal.aborted)
-        setGifts(
-          (data.gifts ?? [])
-            .map((value: unknown) => parseFortuneGift(value))
-            .filter((value: FortuneGift | null): value is FortuneGift => value !== null),
-        );
+      if (!controller.signal.aborted) {
+        const catalog: FortuneGift[] = (data.gifts ?? [])
+          .map((value: unknown) => parseFortuneGift(value))
+          .filter((value: FortuneGift | null): value is FortuneGift => value !== null);
+        setGifts(catalog);
+        setGift((current) => catalog.find((item) => item.id === current?.id) ?? current);
+      }
     } catch (error) {
       if (!controller.signal.aborted)
         setNotice(

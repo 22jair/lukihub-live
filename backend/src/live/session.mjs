@@ -309,6 +309,7 @@ class LiveSession {
           this.#fortune.enqueue(event);
         }
       },
+      wantsFortuneGifts: () => this.#fortune.enabled,
       wantsEmotes: () => this.#isDiscovering() || this.#hasAudioSource(),
       emotes: (message) => this.#publishEmotes(attempt, message),
       wantsChat: () => this.#hasChatSource() || this.#hasAudioSource(),

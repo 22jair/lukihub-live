@@ -26,8 +26,9 @@ configuración por cuenta; el nombre y los resultados de la demo no se persisten
    regalo real **Doughnut** y pulsa **Guardar configuración**. La activación
    compara el nombre del regalo elegido, ignorando mayúsculas y espacios externos;
    no depende del ID ni del precio. El ID se conserva como referencia del selector.
-   El conector carga los metadatos al conectar y el panel reutiliza ese catálogo,
-   sin consultar TikTok por cada regalo ni abrir otra conexión.
+   Con la galleta activada, el conector carga el catálogo en segundo plano tras
+   conectar; el panel reutiliza esa consulta. Si el nombre del mismo ID cambió,
+   cargar los regalos actualiza también la selección que se guardará.
 3. Copia el enlace privado y ábrelo como fuente de navegador de 360 × 400 en
    OBS o LIVE Studio. La clave está en `#key=...`; no compartir el enlace.
 4. Recarga esa fuente después de guardar cambios de estilo, fondo, categorías
@@ -38,6 +39,12 @@ Sin regalo seleccionado, las donitas reales no activan la galleta. La demo
 pública continúa funcionando sin iniciar sesión ni conectar un LIVE.
 **Simular donita de 30 puntos** y el campo de cantidad prueban la misma cola
 solo en la vista del panel; no envían regalos a OBS.
+
+El catálogo es opcional para conectar el LIVE: un fallo no interrumpe jarra,
+chat ni audio. **Cargar regalos del LIVE** permite reintentar una consulta fallida.
+La galleta usa los nombres del catálogo cargado y, si no está disponible, el
+nombre incluido en cada evento. Sin ninguno de esos nombres no puede aplicar
+la regla por nombre. No se consulta TikTok por regalo ni se abre otra conexión.
 
 ## Flujo entre componentes
 
@@ -69,6 +76,9 @@ sequenceDiagram
 
 Cada unidad del regalo configurado genera un turno: 1,3 segundos de apertura
 más **20 segundos completos de lectura**. La barra disminuye durante esa lectura.
+Con movimiento reducido, disminuye en pasos de un segundo, sin movimiento
+continuo. La apertura y la nieve siguen desactivadas; el contador no añade
+temporizadores JavaScript y conserva el tiempo restante al reconectar.
 No se interrumpe la predicción actual al recibir otro regalo. Después se abre
 el siguiente turno; si no quedan pendientes, vuelve a la galleta cerrada.
 
@@ -269,7 +279,9 @@ pausa y reanudación, cambio de login, aislamiento de cuentas y canales con
 WebSockets reales, catálogo sin conexiones adicionales, incrementos de combos
 sin duplicados, activación por nombre aunque cambie el ID, recuperación de 503
 y errores de red iniciales, cancelación al cerrar, reconexión sin sondeo y vuelta
-al diseño cerrado. Las pruebas del componente usan `matchMedia` y
+al diseño cerrado. También se comprueban los catálogos pendientes o fallidos sin
+bloquear el LIVE, el evento de error del SDK instalado y el nombre que el panel
+guarda después de actualizar el catálogo. Las pruebas del componente usan `matchMedia` y
 reloj simulados para comprobar el montaje de copos con y sin movimiento reducido,
 los cambios de preferencia durante la nevada y la retirada de sus listeners.
 La integración está implementada. Falta validarla manualmente en OBS/LIVE Studio

@@ -123,7 +123,7 @@ function normalizeGiftEvent(event, incremental) {
     event.extendedGiftInfo?.name ??
     event.giftName ??
     'Regalo';
-  const imageUrl = readGiftImageUrl(event);
+  const imageUrl = incremental ? null : readGiftImageUrl(event);
 
   return {
     type: 'gift',

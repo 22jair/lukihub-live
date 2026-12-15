@@ -6,7 +6,7 @@ const base = '../public/overlays/fortune-cookie/';
 
 // Ejecuta el componente real: los hooks solo mantienen estado y efectos entre
 // renders; matchMedia y el reloj son los límites del navegador simulados.
-function createFortunePanelHarness(reducedMotion) {
+function createFortunePanelHarness(reducedMotion, { props, fetch } = {}) {
   const slots = [];
   const listeners = new Set();
   const timers = new Map();
@@ -27,6 +27,7 @@ function createFortunePanelHarness(reducedMotion) {
   let timerId = 0;
   const { load } = createModuleLoader(
     {
+      fetch,
       window: {
         matchMedia(query) {
           assert.equal(query, '(prefers-reduced-motion: reduce)');
@@ -74,7 +75,7 @@ function createFortunePanelHarness(reducedMotion) {
   function render() {
     cursor = 0;
     pending = [];
-    tree = FortunePanel();
+    tree = FortunePanel(props);
     pending.forEach((effect) => effect());
   }
   function find(node, predicate) {
@@ -105,6 +106,18 @@ function createFortunePanelHarness(reducedMotion) {
       )[0].props.onClick();
       render();
     },
+    async clickAsync(label) {
+      const action = find(
+        tree,
+        (node) => node.type === 'button' && node.props.children === label,
+      )[0].props.onClick();
+      render();
+      await action;
+      render();
+    },
+    giftOptions() {
+      return find(tree, (node) => node.type === 'select')[0].props.children;
+    },
     reveal() {
       const callbacks = [...timers.values()];
       timers.clear();
@@ -124,6 +137,39 @@ function createFortunePanelHarness(reducedMotion) {
     },
   };
 }
+
+test('Catálogo: actualiza el nombre del regalo seleccionado antes de guardar sin otra selección', async () => {
+  for (const available of [true, false]) {
+    let saved;
+    const panel = createFortunePanelHarness(false, {
+      props: {
+        sourceUrl: 'https://live.test/source',
+        initialSettings: {
+          theme: 'classic',
+          background: 'theme',
+          categories: ['amor'],
+          gift: { id: '5879', name: 'Donita' },
+        },
+      },
+      fetch: async (url, options) => {
+        if (url.endsWith('/gifts'))
+          return {
+            ok: true,
+            json: async () => ({
+              gifts: available ? [{ id: '5879', name: 'Doughnut' }] : [],
+            }),
+          };
+        saved = JSON.parse(options.body);
+        return { ok: true, json: async () => ({}) };
+      },
+    });
+    await panel.clickAsync('Cargar regalos del LIVE');
+    const expected = available ? 'Doughnut' : 'Donita';
+    assert.ok(JSON.stringify(panel.giftOptions()).includes(expected));
+    await panel.clickAsync('Guardar configuración');
+    assert.deepEqual(saved.gift, { id: '5879', name: expected });
+  }
+});
 
 test('Fondo: checkbox transparente deshabilita el color y recupera la elección anterior', () => {
   const panel = createFortunePanelHarness(false);
