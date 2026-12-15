@@ -2,7 +2,7 @@ import { defaultFortuneSettings, parseFortuneSettings } from './model.mjs';
 import { createPhraseBag } from './phrase-bag.mjs';
 
 const FORTUNE_OPEN_MS = 1300;
-export const FORTUNE_READ_MS = 20000;
+export const FORTUNE_READ_MS = 15000;
 
 // Una cantidad por persona evita crear miles de objetos para un combo.
 export class FortuneQueue {

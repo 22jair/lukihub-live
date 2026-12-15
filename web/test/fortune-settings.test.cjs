@@ -315,6 +315,10 @@ test('Fuente autónoma lee una vez y espera cerrada con el estilo guardado', asy
           : 'radial-gradient(ellipse at 50% 38%, #203e32, rgb(21, 40, 33) 75%)',
     );
     assert.equal(node('.fortune-source-card').dataset.theme, 'christmas');
+    assert.equal(
+      node('.fortune-source-card').dataset.transparent,
+      String(background === 'transparent'),
+    );
     assert.equal(node('.fortune-source-card').hidden, false);
     assert.equal(environment.document.body.style.backgroundColor, undefined);
     assert.equal(scene.hidden, false);

@@ -89,7 +89,7 @@ test('Galleta: el ID guardado funciona sin nombre y con una etiqueta anterior', 
   assert.equal(queue.state.pending, 7);
 });
 
-test('Galleta: 5 donitas y otras 2 conservan siete turnos alternados de 20 segundos', () => {
+test('Galleta: 5 donitas y otras 2 conservan siete turnos alternados de 15 segundos', () => {
   const { queue, time, gift } = fixture();
   const release = queue.retain();
   gift('Pepito', 5);
@@ -104,7 +104,7 @@ test('Galleta: 5 donitas y otras 2 conservan siete turnos alternados de 20 segun
     assert.equal(active.phase, 'opening');
     time.tick(1300);
     assert.equal(queue.state.active.phase, 'revealed');
-    time.tick(19999);
+    time.tick(14999);
     assert.equal(queue.state.active.id, active.id);
     time.tick(1);
   }
@@ -137,9 +137,9 @@ test('Galleta: cerrar todas las fuentes pausa y recargar conserva la lectura y l
   assert.equal(time.count(), 0);
   time.tick(60000);
   assert.equal(queue.state.active.id, id);
-  assert.equal(queue.state.active.remainingMs, 15000);
+  assert.equal(queue.state.active.remainingMs, 10000);
   const resume = queue.retain();
-  time.tick(14999);
+  time.tick(9999);
   assert.equal(queue.state.active.id, id);
   time.tick(1);
   assert.notEqual(queue.state.active.id, id);
@@ -164,7 +164,7 @@ test('Galleta: espera sin lectores, filtra el nombre y no borra pendientes al ca
   assert.equal(gift('Otra', 1), false);
   const release = queue.retain();
   assert.equal(queue.state.active.user, 'Pepito');
-  time.tick(21300 * 2);
+  time.tick(16300 * 2);
   assert.equal(queue.state.active, null);
   assert.equal(queue.state.pending, 0);
   release();

@@ -24,7 +24,7 @@ La fuente no usa cookies ni sessionStorage: su enlace privado resuelve credencia
 
 La [guía de la galleta de la suerte](../docs/fortune-cookie.md) explica las 180
 predicciones estáticas, la configuración guardada, la demo local en `/galleta`
-y la fuente privada con regalos reales de TikTok, cola por persona y 20 segundos
+y la fuente privada con regalos reales de TikTok, cola por persona y 15 segundos
 de lectura por predicción.
 
 | Archivo                                      | Responsabilidad                                                     |

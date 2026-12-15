@@ -16,6 +16,10 @@
   background: radial-gradient(ellipse at 50% 38%, #2d5140, #142c24 75%);
   box-shadow: inset 0 0 0 3px #ffffff08;
 }
+.fortune-card[data-transparent='true'] {
+  border-color: transparent;
+  box-shadow: none;
+}
 .fortune-source-card {
   display: grid;
   place-items: center;
@@ -101,7 +105,7 @@
   width: 78%;
   aspect-ratio: 3 / 2;
   left: 11%;
-  top: 22%;
+  top: calc(50% - 26cqw);
 }
 .fortune-half {
   position: absolute;
@@ -359,11 +363,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fortune-scene *:not(.fortune-timer > span) {
+  .fortune-scene *:not(.fortune-timer-track > span) {
     animation: none !important;
   }
-  .fortune-timer > span {
-    animation-timing-function: steps(20, end) !important;
+  .fortune-timer-track > span {
+    animation-timing-function: steps(15, end) !important;
   }
 }
 
@@ -376,10 +380,12 @@
   color: #e4c17f;
 }
 .fortune-heading h2 {
+  display: block;
   margin: 0;
   font-size: 8cqw;
   font-weight: 600;
   line-height: 1.15;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 .fortune-scene[data-theme='christmas'] .fortune-heading {
@@ -388,18 +394,28 @@
 }
 
 .fortune-timer {
-  height: 4px;
   margin-top: 4cqw;
+}
+.fortune-timer-label {
+  margin: 0 0 2cqw;
+  color: var(--fortune-ink);
+  font:
+    500 3cqw system-ui,
+    sans-serif;
+  text-align: center;
+}
+.fortune-timer-track {
+  height: 6px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--fortune-tag);
 }
-.fortune-timer > span {
+.fortune-timer-track > span {
   display: block;
   height: 100%;
   background: var(--fortune-accent);
   transform-origin: left;
-  animation: fortune-countdown 20s linear forwards;
+  animation: fortune-countdown 15s linear forwards;
 }
 @keyframes fortune-countdown {
   from {
