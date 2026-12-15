@@ -2,6 +2,7 @@ import { overlays } from '../catalog/overlays';
 
 export const studioHome = '/panel';
 export const studioOverlays = '/panel/overlays';
+export const studioGifts = '/panel/regalos';
 export const studioSounds = '/panel/sonidos';
 export const studioChatVoice = '/panel/chat-voz';
 export const studioAudio = '/panel/audio';
@@ -13,6 +14,7 @@ export const studioConnections = '/panel/configuracion/conexiones';
 const studioDestinations = new Set<string>([
   studioHome,
   studioOverlays,
+  studioGifts,
   studioSounds,
   studioChatVoice,
   studioAudio,

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { overlays } from '../../features/catalog/overlays';
 import { getStudioAccess } from '../../features/studio/access';
-import { studioAudio, studioHome } from '../../features/studio/routes';
+import { studioAudio, studioGifts, studioHome } from '../../features/studio/routes';
 import styles from '../../features/studio/studio.module.css';
 
 export default async function StudioPage() {
@@ -23,6 +23,10 @@ export default async function StudioPage() {
         <Link className={styles.cardLink} href={studioAudio}>
           <h2>Audio</h2>
           <p>Configura la fuente compartida, los stickers y las voces del chat.</p>
+        </Link>
+        <Link className={styles.cardLink} href={studioGifts}>
+          <h2>Regalos</h2>
+          <p>Consulta imágenes, IDs y monedas de los regalos globales de TikTok.</p>
         </Link>
       </div>
     </>

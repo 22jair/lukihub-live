@@ -7,6 +7,7 @@ import { overlays } from '../catalog/overlays';
 import {
   studioHome,
   studioOverlays,
+  studioGifts,
   studioAudio,
   studioAudioStickers,
   studioAudioVoices,
@@ -47,6 +48,7 @@ export function StudioNavigation() {
           {link(studioAudioVoices, 'Voces del chat')}
           {link(studioAudioReader, 'Lectura en esta PC')}
         </div>
+        {link(studioGifts, 'Regalos')}
         <p className={styles.groupLabel}>Configuración</p>
         {link(studioConnections, 'Conexiones')}
       </>
