@@ -12,7 +12,6 @@ export class LiveControlError extends Error {
   constructor(
     public code: 'LIVE_SESSION_REPLACED' | 'LIVE_UNAVAILABLE',
     message: string,
-    public status = 503,
   ) {
     super(message);
   }
@@ -81,7 +80,6 @@ export async function controlBackend(
       typeof data?.error === 'string'
         ? data.error
         : 'El backend de Live no está disponible.',
-      response.status,
     );
   }
   return data;
