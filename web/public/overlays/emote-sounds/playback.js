@@ -17,8 +17,8 @@ export function createPlayback({
 }) {
   let rules = new Map();
   const lastPlayed = new Map();
-  const recentDeliveries = new Set();
-  const acceptedStreaks = new Set();
+  const recentDeliveries = new Map();
+  const acceptedStreaks = new Map();
   const queue = [];
   let playing;
   let retry;
@@ -42,6 +42,10 @@ export function createPlayback({
 
   function stop() {
     acceptedStreaks.clear();
+    cancelPlayback();
+  }
+
+  function cancelPlayback() {
     discardPending('cancelled');
     track(retry?.clip, 'playback', 'cancelled');
     if (retry?.clip.prepared)
@@ -59,17 +63,21 @@ export function createPlayback({
   }
 
   function setRules(items, giftItems = []) {
-    stop();
+    cancelPlayback();
     rules = new Map([...items, ...giftItems].map((rule) => [ruleKey(rule), rule]));
+    for (const [streak, key] of acceptedStreaks) {
+      const rule = rules.get(key);
+      if (!rule?.enabled || rule.volume <= 0) acceptedStreaks.delete(streak);
+    }
     for (const key of lastPlayed.keys()) {
       if (!rules.has(key)) lastPlayed.delete(key);
     }
   }
 
-  function remember(set, value) {
-    set.delete(value);
-    set.add(value);
-    if (set.size > MAX_RECENT_DELIVERIES) set.delete(set.values().next().value);
+  function remember(entries, key, value = true) {
+    entries.delete(key);
+    entries.set(key, value);
+    if (entries.size > MAX_RECENT_DELIVERIES) entries.delete(entries.keys().next().value);
   }
 
   function enqueue({
@@ -117,7 +125,7 @@ export function createPlayback({
     if (!queued) return 'full';
     if (!test) lastPlayed.set(key, started);
     if (delivery) remember(recentDeliveries, delivery);
-    if (streak && !test) remember(acceptedStreaks, streak);
+    if (streak && !test) remember(acceptedStreaks, streak, key);
     return queued < repetitions ? 'partial' : 'queued';
   }
 
@@ -153,10 +161,10 @@ export function createPlayback({
     return add(clip);
   }
 
-  async function play(clip, existingUrl) {
+  async function play(clip) {
     const controller = new AbortController();
     let timer = clip.prepared ? undefined : setTimeout(() => fail(), MAX_LOAD_MS);
-    let url = existingUrl;
+    let url;
     let retainVoice = false;
     const state = { finish, clip };
     playing = state;
@@ -184,7 +192,7 @@ export function createPlayback({
       if (playing !== state) return;
       if (error?.name === 'NotAllowedError') {
         retainVoice = true;
-        retry = { clip, url };
+        retry = { clip };
         track(clip, 'playback', 'blocked');
         onState('blocked');
         finish(false);
@@ -199,7 +207,7 @@ export function createPlayback({
     audio.addEventListener('ended', finish);
     audio.addEventListener('error', fail);
     try {
-      url ??= clip.prepared
+      url = clip.prepared
         ? await clip.prepared
         : await resolveClip(clip.rule.path, controller.signal);
       if (playing !== state) return;
@@ -218,9 +226,9 @@ export function createPlayback({
 
   function retryPlayback() {
     if (!retry) return false;
-    const { clip, url } = retry;
+    const { clip } = retry;
     retry = undefined;
-    void play(clip, url);
+    void play(clip);
     return true;
   }
 

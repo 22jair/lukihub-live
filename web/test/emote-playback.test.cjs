@@ -523,6 +523,147 @@ test('Actualizar reglas de un canal no cancela el audio ni los pendientes del ot
   assert.deepEqual(source.giftsPlayed, ['blob:rose.mp3', 'blob:new-rose.mp3']);
 });
 
+test('Actualizar otro regalo conserva la aceptación del combo durante su cooldown', async (t) => {
+  const source = await independentSource(t);
+  source.data.giftRules = [
+    { ...source.data.giftRules[0], cooldown: 30 },
+    { ...source.data.giftRules[0], giftId: '2' },
+  ];
+  source.emit({ type: 'audio-rules-changed' });
+  await settle();
+  const gift = { type: 'audio-live-gift', giftId: '5655', streakId: 'combo', count: 1 };
+  source.emit({ ...gift, deliveryId: 'one' });
+  await settle();
+  source.data.giftRules[1] = { ...source.data.giftRules[1], volume: 80 };
+  source.emit({ type: 'audio-rules-changed' });
+  await settle();
+  source.emit({ ...gift, deliveryId: 'two' });
+  assert.match(source.elements.get('#last-sticker').textContent, /Audio enviado/);
+  await settle();
+  assert.equal(source.giftsPlayed.length, 2);
+  source.emit({ ...gift, streakId: 'new-combo', deliveryId: 'three' });
+  assert.match(source.elements.get('#last-sticker').textContent, /tiempo de espera/);
+  source.data.giftRules[0] = { ...source.data.giftRules[0], enabled: false };
+  source.emit({ type: 'audio-rules-changed' });
+  await settle();
+  source.emit({ ...gift, deliveryId: 'four' });
+  assert.match(source.elements.get('#last-sticker').textContent, /pausa/);
+  source.data.giftRules[0] = { ...source.data.giftRules[0], enabled: true };
+  source.emit({ type: 'audio-rules-changed' });
+  await settle();
+  source.emit({ ...gift, deliveryId: 'five' });
+  assert.match(source.elements.get('#last-sticker').textContent, /tiempo de espera/);
+});
+
+test('Reintentar un MP3 expulsado por el otro canal vuelve a resolver una URL válida', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const { createClipCache } =
+    await import('../public/overlays/emote-sounds/clip-cache.js');
+  const valid = new Set();
+  const downloads = [];
+  let sequence = 0;
+  const cache = createClipCache(
+    async (path) => {
+      downloads.push(path);
+      return { size: 128 };
+    },
+    {
+      createObjectURL() {
+        const url = `blob:${++sequence}`;
+        valid.add(url);
+        return url;
+      },
+      revokeObjectURL: (url) => valid.delete(url),
+    },
+  );
+  const giftAudio = testAudio();
+  const chatAudio = testAudio();
+  const states = [];
+  let blocked = true;
+  giftAudio.play = async () => {
+    if (blocked) throw new DOMException('autoplay', 'NotAllowedError');
+    if (!valid.has(giftAudio.src)) throw new Error('URL revocada');
+  };
+  const gifts = createPlayback({
+    audio: giftAudio,
+    resolveClip: cache.resolve,
+    onState: (state) => states.push(state),
+  });
+  const chat = createPlayback({
+    audio: chatAudio,
+    resolveClip: cache.resolve,
+    onState() {},
+  });
+  t.after(() => {
+    gifts.stop();
+    chat.stop();
+    cache.clear();
+  });
+  const rule = { enabled: true, volume: 65, cooldown: 0, audience: 'public' };
+  gifts.setRules([], [{ ...rule, giftId: '5655', path: 'rose.mp3' }]);
+  chat.setRules(
+    ['a', 'b', 'c', 'd'].map((id) => ({
+      ...rule,
+      creatorId: '10',
+      emoteId: id,
+      path: id,
+    })),
+  );
+  gifts.enqueue({ giftId: '5655', count: 2 });
+  await settle();
+  assert.deepEqual(states, ['blocked']);
+  for (const id of ['a', 'b', 'c', 'd']) {
+    chat.enqueue({ creatorId: '10', ids: [id] });
+    await settle();
+    chatAudio.dispatchEvent(new Event('ended'));
+    await settle();
+  }
+  assert.equal(valid.has('blob:1'), false);
+  blocked = false;
+  assert.equal(gifts.retryPlayback(), true);
+  await settle();
+  assert.deepEqual(states, ['blocked', 'playing']);
+  giftAudio.dispatchEvent(new Event('ended'));
+  await settle();
+  assert.deepEqual(states, ['blocked', 'playing', 'playing']);
+  assert.deepEqual(downloads, ['rose.mp3', 'a', 'b', 'c', 'd', 'rose.mp3']);
+});
+
+test('Reintentar una voz bloqueada reutiliza el audio preparado sin canjearlo otra vez', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = testAudio();
+  let blocked = true;
+  let prepared = 0;
+  const released = [];
+  audio.play = async () => {
+    if (blocked) throw new DOMException('autoplay', 'NotAllowedError');
+  };
+  const playback = createPlayback({
+    audio,
+    onState() {},
+    prepareVoice: async () => {
+      prepared++;
+      return 'blob:voice';
+    },
+    releaseVoice: (url) => released.push(url),
+    resolveClip: async () => {
+      throw new Error('La voz ya está preparada');
+    },
+  });
+  t.after(() => playback.stop());
+  playback.enqueuePreview('voice-preview:ticket');
+  await settle();
+  assert.deepEqual(released, []);
+  blocked = false;
+  assert.equal(playback.retryPlayback(), true);
+  await settle();
+  assert.equal(audio.src, 'blob:voice');
+  assert.equal(prepared, 1);
+  audio.dispatchEvent(new Event('ended'));
+  await settle();
+  assert.deepEqual(released, ['blob:voice']);
+});
+
 test('Un canal bloqueado permite reproducir el otro y reintentar sin perder su cola', async (t) => {
   const source = await independentSource(t);
   let blocked = true;

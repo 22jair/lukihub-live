@@ -75,6 +75,10 @@ flowchart LR
   Events[Stickers y voces] --> Chat
 ```
 
+Al actualizar las reglas, se conserva la aceptación de los combos asociados a regalos que siguen activos y con volumen. Cambiar otro regalo no hace que sus incrementos vuelvan a caer en la espera entre combos. Cada incremento continúa evaluando los permisos actuales; pausar, silenciar o quitar la regla elimina su aceptación, y desconectar limpia todos los combos aceptados. La actualización mantiene el comportamiento existente de cancelar la reproducción y los pendientes del canal modificado.
+
+Si el navegador bloquea un MP3, el reintento vuelve a resolver su archivo en la caché: reutiliza la URL vigente o descarga el MP3 otra vez si el otro canal lo expulsó. No guarda una URL revocada para reutilizarla. Las voces preparadas mantienen su recurso propio hasta reproducirse o cancelarse; reintentarlas no vuelve a canjear su ticket.
+
 La migración `20261215073102_add_gift_sound_audiences.sql` amplía las reglas existentes con audiencia y nivel mínimo, valida ambos campos y los incluye en `giftRules` de la fuente. No copia los MP3 ni crea catálogos adicionales.
 
 La configuración se guarda mediante `/api/gift-sounds`, con sesión vigente, origen válido y acceso por propietario. `live_gift_sounds` referencia la biblioteca mediante una clave compuesta por cuenta y archivo. La fuente obtiene `giftRules` junto a las reglas de stickers y solo puede firmar archivos asignados a esa misma cuenta con runtime activo. El enlace de OBS o LIVE Studio se conserva.
