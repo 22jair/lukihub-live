@@ -63,7 +63,9 @@ export function AudioLibraryPanel() {
       const result = await sendAudioLibraryAction(action, controller.signal, form);
       if (controller.signal.aborted) return;
       if (action === 'upload') {
-        setNotice('Audio guardado en tu biblioteca. Ya puedes asignarlo a un sticker.');
+        setNotice(
+          'Audio guardado en tu biblioteca. Ya puedes asignarlo a un sticker o regalo.',
+        );
         setRevision((value) => value + 1);
       } else if (preview.current) {
         setPreviewName(fileName);

@@ -18,6 +18,171 @@ const sourceScript = readFileSync(
 ).replace(/^import[\s\S]*?;\r?\n/gm, '');
 const settle = () => new Promise(setImmediate);
 
+test('Regalos: comparten cola con stickers y voces, con volumen, espera y deduplicación independientes', async () => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push([audio.src, audio.volume]);
+  const playback = createPlayback({
+    audio,
+    resolveClip: async (path) => path,
+    onState() {},
+  });
+  const gift = {
+    giftId: '2',
+    path: 'gift.mp3',
+    enabled: true,
+    volume: 45,
+    cooldown: 3,
+    audience: 'public',
+  };
+  playback.setRules(
+    [
+      {
+        creatorId: '1',
+        emoteId: '2',
+        path: 'sticker.mp3',
+        audience: 'public',
+        enabled: true,
+        volume: 65,
+        cooldown: 3,
+      },
+    ],
+    [gift],
+  );
+  assert.equal(playback.enqueue({ giftId: '2', deliveryId: 'one' }), 'queued');
+  assert.equal(playback.enqueue({ giftId: '2', deliveryId: 'one' }), 'duplicate');
+  assert.equal(playback.enqueue({ giftId: '2', deliveryId: 'two' }), 'cooldown');
+  assert.equal(playback.enqueue({ creatorId: '1', ids: ['2'] }), 'queued');
+  playback.enqueuePreview('voice.mp3');
+  await settle();
+  assert.deepEqual(played, [['gift.mp3', 0.45]]);
+  audio.dispatchEvent(new Event('ended'));
+  await settle();
+  audio.dispatchEvent(new Event('ended'));
+  await settle();
+  assert.deepEqual(played, [
+    ['gift.mp3', 0.45],
+    ['sticker.mp3', 0.65],
+    ['voice.mp3', 1],
+  ]);
+  playback.setRules([], [{ ...gift, enabled: false }]);
+  assert.equal(playback.enqueue({ giftId: '2' }), 'paused');
+  assert.equal(playback.enqueue({ giftId: '2', test: true }), 'queued');
+  playback.stop();
+  playback.setRules([], [{ ...gift, volume: 0 }]);
+  assert.equal(playback.enqueue({ giftId: '2' }), 'muted');
+  assert.equal(playback.enqueue({ giftId: '99' }), 'unassigned');
+  playback.stop();
+});
+
+test('Regalos: usa las mismas reglas de audiencia que stickers antes de deduplicar o aplicar espera', async () => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const cases = [
+    ['public', undefined, null, 'queued'],
+    ['moderators', undefined, null, 'restricted'],
+    ['moderators', { moderator: true }, null, 'queued'],
+    ['moderators', { subscriber: true }, null, 'restricted'],
+    ['subscribers', { moderator: true }, null, 'restricted'],
+    ['subscribers', { subscriber: true }, null, 'queued'],
+    ['moderators_and_subscribers', { moderator: true }, null, 'queued'],
+    ['moderators_and_subscribers', { subscriber: true }, null, 'queued'],
+    ['fan_club', { fanLevel: 19 }, 20, 'restricted'],
+    ['fan_club', { fanLevel: 20 }, 20, 'queued'],
+    ['moderators_and_fan_club', { moderator: true }, 20, 'queued'],
+  ];
+  for (const [audience, viewer, minimumFanLevel, expected] of cases) {
+    const audio = new EventTarget();
+    audio.pause = audio.load = audio.removeAttribute = () => {};
+    audio.play = async () => {};
+    const playback = createPlayback({
+      audio,
+      resolveClip: async (path) => path,
+      onState() {},
+    });
+    playback.setRules(
+      [],
+      [
+        {
+          giftId: '2',
+          path: 'gift.mp3',
+          volume: 65,
+          cooldown: 3,
+          enabled: true,
+          audience,
+          minimumFanLevel,
+        },
+      ],
+    );
+    assert.equal(
+      playback.enqueue({ giftId: '2', audience: viewer, deliveryId: 'same' }),
+      expected,
+      audience,
+    );
+    if (expected === 'restricted') {
+      assert.equal(
+        playback.enqueue({
+          giftId: '2',
+          audience: { moderator: true, subscriber: true, fanLevel: 20 },
+          deliveryId: 'same',
+        }),
+        'queued',
+      );
+    }
+    playback.stop();
+  }
+});
+
+test('La fuente carga y reproduce reglas de regalos sin exigir reglas de stickers', async (t) => {
+  const { createPlayback } = await import('../public/overlays/emote-sounds/playback.js');
+  const audio = new EventTarget();
+  audio.pause = audio.load = audio.removeAttribute = () => {};
+  const played = [];
+  audio.play = async () => played.push(audio.src);
+  const source = mountSoundSource(t, {
+    createPlayback,
+    audio,
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        session: 'runtime',
+        token: 'token',
+        rules: [],
+        giftRules: [
+          {
+            giftId: '5655',
+            path: 'rose.mp3',
+            enabled: true,
+            volume: 65,
+            cooldown: 0,
+            audience: 'moderators',
+          },
+        ],
+      }),
+    }),
+  });
+  await settle();
+  source.emit({ type: 'audio-source', active: true });
+  await settle();
+  source.emit({ type: 'audio-live-gift', giftId: '5655', deliveryId: 'one' });
+  await settle();
+  assert.deepEqual(played, []);
+  source.emit({
+    type: 'audio-live-gift',
+    giftId: '5655',
+    deliveryId: 'one',
+    audience: { moderator: true },
+  });
+  await settle();
+  assert.deepEqual(played, ['blob:rose.mp3']);
+  audio.dispatchEvent(new Event('ended'));
+  await settle();
+  source.emit({ type: 'audio-gift', giftId: '5655', test: true });
+  await settle();
+  assert.deepEqual(played, ['blob:rose.mp3', 'blob:rose.mp3']);
+});
+
 function mountSoundSource(t, { createPlayback, audio, ...overrides }) {
   const elements = new Map();
   const debug = {

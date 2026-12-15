@@ -47,41 +47,55 @@ test('Mis stickers muestra el MP3 de cada regla y espera que el usuario abra el 
   assert.match(html, /href="\/panel\/audio\/mis-audios"/);
 });
 
-test('El editor marca las audiencias guardadas y Público desactiva las demás', () => {
-  const { load } = createModuleLoader();
-  const { SoundForm } = load(
-    '../src/features/emote-sounds/components/sound-rule-form.tsx',
-  );
-  const props = {
-    assets: [],
-    emote: { id: '20', creatorId: '10', username: 'ari', image: '' },
-    ready: true,
-  };
-  const html = renderToStaticMarkup(
-    createElement(SoundForm, {
-      ...props,
-      rule: { audience: 'moderators_and_fan_club', minimumFanLevel: 20 },
-    }),
-  );
-  assert.match(html, /name="audience" value="moderators_and_fan_club"/);
-  for (const group of ['Moderadores', 'Quiéreme']) {
-    assert.match(html, new RegExp(`<input[^>]*checked=""[^>]*\\/>${group}<\\/label>`));
-  }
-  assert.match(html, /<input type="checkbox"\/>Suscriptores<\/label>/);
-  assert.match(html, /name="minimumFanLevel"[^>]*value="20"/);
-  const publicHtml = renderToStaticMarkup(
-    createElement(SoundForm, { ...props, rule: { audience: 'public' } }),
-  );
-  assert.match(publicHtml, /name="audience" value="public"/);
-  assert.match(publicHtml, /<input[^>]*checked=""[^>]*\/>Público<\/label>/);
-  for (const group of ['Moderadores', 'Suscriptores', 'Quiéreme']) {
-    assert.match(
-      publicHtml,
-      new RegExp(`<input[^>]*disabled=""[^>]*\\/>${group}<\\/label>`),
+for (const editor of [
+  {
+    name: 'sticker',
+    module: '../src/features/emote-sounds/components/sound-rule-form.tsx',
+    component: 'SoundForm',
+    identity: {
+      emote: { id: '20', creatorId: '10', username: 'ari', image: '' },
+      ready: true,
+    },
+  },
+  {
+    name: 'regalo',
+    module: '../src/features/gift-sounds/gift-sound-form.tsx',
+    component: 'GiftSoundForm',
+    identity: { gift: { id: '20', name: 'Rosa', coins: 1, image: '', global: true } },
+  },
+]) {
+  test(`El editor de ${editor.name} conserva las mismas audiencias y Público desactiva las demás`, () => {
+    const { load } = createModuleLoader();
+    const Editor = load(editor.module)[editor.component];
+    const props = { assets: [], ...editor.identity };
+    const initialHtml = renderToStaticMarkup(createElement(Editor, props));
+    assert.match(initialHtml, /name="audience" value="moderators_and_subscribers"/);
+    const html = renderToStaticMarkup(
+      createElement(Editor, {
+        ...props,
+        rule: { audience: 'moderators_and_fan_club', minimumFanLevel: 20 },
+      }),
     );
-  }
-  assert.doesNotMatch(publicHtml, /name="minimumFanLevel"/);
-});
+    assert.match(html, /name="audience" value="moderators_and_fan_club"/);
+    for (const group of ['Moderadores', 'Quiéreme']) {
+      assert.match(html, new RegExp(`<input[^>]*checked=""[^>]*\\/>${group}<\\/label>`));
+    }
+    assert.match(html, /<input type="checkbox"\/>Suscriptores<\/label>/);
+    assert.match(html, /name="minimumFanLevel"[^>]*value="20"/);
+    const publicHtml = renderToStaticMarkup(
+      createElement(Editor, { ...props, rule: { audience: 'public' } }),
+    );
+    assert.match(publicHtml, /name="audience" value="public"/);
+    assert.match(publicHtml, /<input[^>]*checked=""[^>]*\/>Público<\/label>/);
+    for (const group of ['Moderadores', 'Suscriptores', 'Quiéreme']) {
+      assert.match(
+        publicHtml,
+        new RegExp(`<input[^>]*disabled=""[^>]*\\/>${group}<\\/label>`),
+      );
+    }
+    assert.doesNotMatch(publicHtml, /name="minimumFanLevel"/);
+  });
+}
 
 test('La selección de casillas guarda una combinación independiente del orden', () => {
   const { audienceFromGroups } = require('../public/shared/live-audience.mjs');

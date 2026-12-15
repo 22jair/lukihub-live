@@ -49,8 +49,13 @@ export async function resolveAudioSource(id: string, key: string) {
   if (!data) return null;
   const token = createSourceToken(data);
   return token
-    ? { session: data.session as string, token, rules: data.rules }
-    : { session: null, token: null, rules: [] };
+    ? {
+        session: data.session as string,
+        token,
+        rules: data.rules,
+        giftRules: data.giftRules ?? [],
+      }
+    : { session: null, token: null, rules: [], giftRules: [] };
 }
 
 export async function signSourceClip(id: string, key: string, path: string) {

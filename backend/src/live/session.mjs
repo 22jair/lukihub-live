@@ -176,6 +176,10 @@ class LiveSession {
     });
   }
 
+  testGiftAudio(giftId) {
+    this.#publish({ type: 'audio-gift', giftId, test: true });
+  }
+
   testChatVoice(clipId, traceId) {
     this.#publish({ type: 'audio-voice-preview', clipId, traceId });
   }
@@ -291,7 +295,7 @@ class LiveSession {
 
   #createEventHandlers(attempt) {
     return {
-      gift: (event) => this.#publishGift(attempt, event),
+      gift: (event, audience) => this.#publishGift(attempt, event, audience),
       fortuneGift: (event) => {
         if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
           this.#fortune.enqueue(event);
@@ -307,9 +311,17 @@ class LiveSession {
     };
   }
 
-  #publishGift(attempt, event) {
+  #publishGift(attempt, event, audience) {
     if (this.#isCurrentAttempt(attempt) && !attempt.finished) {
       this.#publish(event);
+      if (this.#hasAudioSource() && this.#status.state === 'connected') {
+        this.#publish({
+          type: 'audio-live-gift',
+          giftId: event.giftId,
+          deliveryId: `${attempt.id}:${event.id}`,
+          audience: scopeViewerAudience(audience, attempt.creatorId),
+        });
+      }
     }
   }
 

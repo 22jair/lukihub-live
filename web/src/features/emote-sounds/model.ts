@@ -1,8 +1,3 @@
-import {
-  AUDIENCE_GROUPS,
-  DEFAULT_AUDIENCE,
-  audienceGroups,
-} from '../../../public/shared/live-audience.mjs';
 import type { AudienceRule } from '../../../public/shared/live-audience.mjs';
 
 export { AUDIO_BUCKET, MAX_AUDIO_BYTES } from '../audio-library/model';
@@ -10,17 +5,7 @@ export type { AudioAsset } from '../audio-library/model';
 export const MAX_STICKERS_PER_REMOVAL = 1500;
 export const DEMO_EMOTE = { creatorId: 'demo', id: 'demo', username: '', image: '' };
 
-export function soundAudienceLabel(rule: SoundRule) {
-  const audience = rule.audience ?? DEFAULT_AUDIENCE;
-  if (audience === 'public') return 'Público';
-  return audienceGroups(audience)
-    .map((group) =>
-      group === 'fan_club'
-        ? `Quiéreme nivel ${rule.minimumFanLevel}+`
-        : AUDIENCE_GROUPS[group],
-    )
-    .join(' · ');
-}
+export { audienceLabel as soundAudienceLabel } from '../audience/label';
 
 export interface DetectedEmote {
   creatorId: string;

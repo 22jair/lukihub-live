@@ -1,9 +1,9 @@
 import { getAudioAssets } from '../../../features/audio-library/repository';
 import { readAudioForm } from '../../../features/audio-library/read-form';
 import {
-  isAudience,
-  parseAudienceRule,
-} from '../../../../public/shared/live-audience.mjs';
+  AudienceInputError,
+  readAudienceForm,
+} from '../../../features/audience/read-form';
 import { getAppOrigin } from '../../../features/auth/config';
 import { createServerAuthClient } from '../../../features/auth/server';
 import { controlBackend, LiveControlError } from '../../../features/live/backend-control';
@@ -79,7 +79,8 @@ function json(data: unknown, status = 200) {
 }
 
 function failure(error: unknown) {
-  if (error instanceof SoundInputError) return json({ error: error.message }, 400);
+  if (error instanceof SoundInputError || error instanceof AudienceInputError)
+    return json({ error: error.message }, 400);
   return json(
     {
       error:
@@ -96,16 +97,7 @@ function readSetting(value: FormDataEntryValue | null, max: number) {
 }
 
 function readAudience(form: FormData) {
-  const audience = form.get('audience');
-  if (audience === null) return {};
-  if (!isAudience(audience)) throw new SoundInputError('Elige una audiencia válida.');
-
-  const level = form.get('minimumFanLevel');
-  const minimumFanLevel =
-    typeof level === 'string' && /^[1-9]\d{0,2}$/.test(level) ? Number(level) : null;
-  const rule = parseAudienceRule(audience, minimumFanLevel);
-  if (!rule) throw new SoundInputError('Ingresa un nivel mínimo válido de Quiéreme.');
-  return rule;
+  return form.get('audience') === null ? {} : readAudienceForm(form);
 }
 
 export async function GET(request: Request) {

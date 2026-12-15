@@ -7,6 +7,7 @@ export const studioSounds = '/panel/sonidos';
 export const studioChatVoice = '/panel/chat-voz';
 export const studioAudio = '/panel/audio';
 export const studioAudioLibrary = '/panel/audio/mis-audios';
+export const studioAudioGifts = '/panel/audio/regalos';
 export const studioAudioStickers = '/panel/audio/stickers';
 export const studioAudioVoices = '/panel/audio/voces';
 export const studioAudioReader = '/panel/audio/lectura';
@@ -20,6 +21,7 @@ const studioDestinations = new Set<string>([
   studioChatVoice,
   studioAudio,
   studioAudioLibrary,
+  studioAudioGifts,
   studioAudioStickers,
   studioAudioVoices,
   studioAudioReader,
