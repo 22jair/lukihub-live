@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import Link from 'next/link';
+import { studioAudioLibrary } from '../../studio/routes';
 import { DEMO_EMOTE, getEmoteKey } from '../model';
 import type { DetectedEmote } from '../model';
 import { sendSoundAction, useSoundSettings } from './use-sound-settings';
@@ -66,16 +68,13 @@ export function EmoteSoundsPanel() {
     try {
       const result = await sendSoundAction(action, controller.signal, form);
       if (controller.signal.aborted) return false;
-      if ((action === 'preview' || action === 'listen') && preview.current) {
+      if (action === 'preview' && preview.current) {
         setPreviewUrl(result.url);
         preview.current.src = result.url;
-        preview.current.volume = action === 'listen' ? 0.65 : (rule?.volume ?? 65) / 100;
+        preview.current.volume = (rule?.volume ?? 65) / 100;
         await preview.current
           .play()
           .catch(() => setNotice('Pulsa reproducir en el control de audio.'));
-      } else if (action === 'upload') {
-        setRevision((value) => value + 1);
-        setNotice('Audio guardado en tu biblioteca.');
       } else if (action === 'sync-start' || action === 'sync-stop') {
         setSyncId(result.syncing ? String(form.get('syncId')) : '');
         setRevision((value) => value + 1);
@@ -167,61 +166,14 @@ export function EmoteSoundsPanel() {
   return (
     <div className={styles.layout}>
       <div className={styles.workspace}>
-        <section className={styles.card} aria-label="Biblioteca de audios">
-          <div className={styles.libraryHead}>
-            <div>
-              <h2>Mis audios</h2>
-              <p className={styles.hint}>Archivos MP3 de hasta 2 MB.</p>
-            </div>
-            <label className={styles.upload}>
-              <span aria-hidden="true">＋</span> Subir MP3
-              <input
-                type="file"
-                accept=".mp3,audio/mpeg"
-                disabled={busy}
-                onChange={(event) => {
-                  const input = event.currentTarget;
-                  const clip = input.files?.[0];
-                  if (!clip) return;
-                  const form = new FormData();
-                  form.set('clip', clip);
-                  input.value = '';
-                  void run('upload', form);
-                }}
-              />
-            </label>
-          </div>
-          {settings?.assets.length === 0 && (
-            <p className={styles.empty}>
-              Tu biblioteca está vacía. Sube tu primer sonido para asignarlo a un sticker.
-            </p>
-          )}
-          {settings && (
-            <ul className={styles.library}>
-              {settings.assets.map((asset) => (
-                <li key={asset.path}>
-                  <span>{asset.fileName}</span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Escuchar ${asset.fileName}`}
-                    onClick={() => {
-                      const form = new FormData();
-                      form.set('path', asset.path);
-                      void run('listen', form);
-                    }}
-                  >
-                    Escuchar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
         <section className={styles.card} aria-label="Configurar stickers">
           <div className={styles.stickerHeading}>
             <div>
               <h2>Mis stickers</h2>
+              <p className={styles.hint}>
+                Elige sonidos de tu biblioteca.{' '}
+                <Link href={studioAudioLibrary}>Subir y escuchar en Mis audios</Link>.
+              </p>
               <p className={styles.hint} role="status">
                 {syncId
                   ? 'Buscando stickers nuevos en el chat del LIVE.'

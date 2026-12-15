@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { studioAudioLibrary } from '../../studio/routes';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { AudienceFields, useAudienceEditor } from '../../audience/audience-fields';
@@ -45,7 +47,10 @@ export function SoundForm({ assets, emote, rule, ready, busy, run }: SoundFormPr
             ))}
           </select>
         </label>
-        <p className={styles.hint}>La fuente reproduce hasta 8 segundos por clip.</p>
+        <p className={styles.hint}>
+          La fuente reproduce hasta 8 segundos por clip.{' '}
+          <Link href={studioAudioLibrary}>Gestionar Mis audios</Link>.
+        </p>
         <div className={styles.options}>
           <label>
             <span className={styles.volume}>

@@ -9,6 +9,7 @@ import {
   studioOverlays,
   studioGifts,
   studioAudio,
+  studioAudioLibrary,
   studioAudioStickers,
   studioAudioVoices,
   studioAudioReader,
@@ -44,6 +45,7 @@ export function StudioNavigation() {
         </div>
         {link(studioAudio, 'Audio', true)}
         <div className={styles.subnav}>
+          {link(studioAudioLibrary, 'Mis audios')}
           {link(studioAudioStickers, 'Stickers')}
           {link(studioAudioVoices, 'Voces del chat')}
           {link(studioAudioReader, 'Lectura en esta PC')}
