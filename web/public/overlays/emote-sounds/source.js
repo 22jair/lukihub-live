@@ -125,11 +125,11 @@ function createSourcePlayback(selector, channel) {
   });
 }
 
-const playback = createSourcePlayback('#chat-audio', 'chat');
+const chatPlayback = createSourcePlayback('#chat-audio', 'chat');
 const giftPlayback = createSourcePlayback('#gift-audio', 'gifts');
 
 function stopPlayback() {
-  playback.stop();
+  chatPlayback.stop();
   giftPlayback.stop();
   blockedChannels.clear();
   retryButton.hidden = true;
@@ -137,7 +137,7 @@ function stopPlayback() {
 
 function testSavedAudio() {
   if (!ready || !testRule) return;
-  const player = testRule.giftId ? giftPlayback : playback;
+  const player = testRule.giftId ? giftPlayback : chatPlayback;
   player.enqueue({
     giftId: testRule.giftId,
     creatorId: testRule.creatorId,
@@ -149,7 +149,7 @@ function testSavedAudio() {
 if (!debug.hidden) {
   testButton.addEventListener('click', testSavedAudio);
   retryButton.addEventListener('click', () => {
-    const chatRetried = playback.retryPlayback();
+    const chatRetried = chatPlayback.retryPlayback();
     const giftsRetried = giftPlayback.retryPlayback();
     if (!chatRetried && !giftsRetried) testSavedAudio();
   });
@@ -163,7 +163,7 @@ function reset() {
   if (!debug.hidden) lastSticker.textContent = 'Esperando un sticker del LIVE.';
   reading?.abort();
   clearTimeout(refreshTimer);
-  playback.setRules([]);
+  chatPlayback.setRules([]);
   giftPlayback.setRules([]);
   blockedChannels.clear();
   retryButton.hidden = true;
@@ -180,6 +180,21 @@ function reconnect() {
   // El margen de hasta 25 % evita que varias fuentes reintenten juntas.
   timer = setTimeout(connect, delay * (1 + Math.random() * 0.25));
   delay = Math.min(delay * 2, MAX_RETRY_BASE_MS);
+}
+
+function updateRulesDiagnostics(stickerRules, giftRules) {
+  if (debug.hidden) return;
+  const allRules = [...stickerRules, ...giftRules];
+  const liveRules = allRules.filter(
+    (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
+  );
+  testRule = liveRules[0] ?? allRules.find((rule) => rule.volume > 0);
+  testButton.disabled = !testRule;
+  describe(
+    liveRules.length
+      ? `Fuente activa. Stickers y regalos con audio activo: ${liveRules.length}.`
+      : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker o regalo de TikTok.',
+  );
 }
 
 async function refreshRules(initial = false) {
@@ -201,7 +216,7 @@ async function refreshRules(initial = false) {
     const chatChanged = serialized !== runtimeRules;
     const giftsChanged = serializedGifts !== runtimeGiftRules;
     if (chatChanged) {
-      playback.setRules(data.rules);
+      chatPlayback.setRules(data.rules);
       blockedChannels.delete('chat');
       runtimeRules = serialized;
     }
@@ -211,19 +226,7 @@ async function refreshRules(initial = false) {
       runtimeGiftRules = serializedGifts;
     }
     if (!ready || chatChanged || giftsChanged) {
-      if (!debug.hidden) {
-        const allRules = [...data.rules, ...(data.giftRules ?? [])];
-        const liveRules = allRules.filter(
-          (rule) => rule.creatorId !== 'demo' && rule.enabled && rule.volume > 0,
-        );
-        testRule = liveRules[0] ?? allRules.find((rule) => rule.volume > 0);
-        testButton.disabled = !testRule;
-        describe(
-          liveRules.length
-            ? `Fuente activa. Stickers y regalos con audio activo: ${liveRules.length}.`
-            : 'Fuente activa. Falta asignar un audio activo con volumen a un sticker o regalo de TikTok.',
-        );
-      }
+      updateRulesDiagnostics(data.rules, data.giftRules ?? []);
     }
     ready = true;
     clearTimeout(refreshTimer);
@@ -242,7 +245,7 @@ function enqueueVoice(path, flow, traceId) {
     traceVoice(flow, traceId, 'queue', 'not-ready');
     return;
   }
-  playback.enqueuePreview(path, { flow, traceId });
+  chatPlayback.enqueuePreview(path, { flow, traceId });
 }
 
 function handleMessage(message) {
@@ -303,7 +306,7 @@ function handleMessage(message) {
     const manual =
       data.type === 'audio-emotes' && (data.test === true || data.creatorId === 'demo');
     if (!live && !manual) return;
-    const result = playback.enqueue(data);
+    const result = chatPlayback.enqueue(data);
     if (!debug.hidden && live && result !== 'duplicate') {
       lastSticker.textContent = `Recibido: ${data.ids.slice(0, 4).join(', ')}. ${stickerResults[result]}`;
     }
